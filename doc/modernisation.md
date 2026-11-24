@@ -56,6 +56,16 @@ l'historique git de la branche `modernisation-interface`.
 - `manage.py update` désactivée : elle réinstallait la version d'origine par-dessus.
 - Numéro de version `VERSION_ECOLLE` (3.0.0.dev), affiché dans le pied de page.
 
+## 5. Corrections (commit « Correction du tableau des notes ECTS sans matière »)
+
+- `NoteECTS.objects.note` (`accueil/models/autre.py`) renvoie désormais toujours une ligne par élève
+  au même format, qu'il existe ou non des matières ECTS. Avant, pour une classe **sans matière
+  ECTS** : en 1ère année, la page des notes ECTS du professeur principal plantait (erreur 500) et
+  celle du secrétariat n'affichait qu'une ligne, avec la note globale d'un autre élève ; en 2ème
+  année, la note de 1ère année s'affichait dans la colonne « sur les 2 ans ». Le gestionnaire ne
+  renvoie plus l'indicateur « pas de matière », devenu inutile, et la branche correspondante du
+  gabarit `colleur/ectsnotes.html` est supprimée. Bug présent dans la version d'origine.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

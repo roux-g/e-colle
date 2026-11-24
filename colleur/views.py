@@ -702,7 +702,7 @@ def ectsnotes(request,id_classe):
     if not matieres.exists() and not pp:
         return HttpResponseForbidden("Vous n'êtes pas habilité à attribuer des crédits ECTS aux élèves de cette classe")
     listNotes = list("ABCDEF")
-    nomat, listeNotes = NoteECTS.objects.note(classe,matieres)
+    listeNotes = NoteECTS.objects.note(classe,matieres)
     form = SelectEleveForm(classe,request.POST or None)
     if form.is_valid():
         if 'global' in request.POST:
@@ -717,7 +717,7 @@ def ectsnotes(request,id_classe):
     nbsemestres=[]
     for matiere in matieres:
         nbsemestres.append(int(matiere.semestre1 is not None)+int(matiere.semestre2 is not None))
-    return render(request,'colleur/ectsnotes.html',{'modif':is_colleur_modif_ects(request.user),'annee2': classe.annee == 2, 'nomat': nomat,'pp':pp,'classe':classe,'matieres':matieres,'listeNotes':listeNotes,'listNotes':listNotes,'form':form,'nbsemestres':nbsemestres})
+    return render(request,'colleur/ectsnotes.html',{'modif':is_colleur_modif_ects(request.user),'annee2': classe.annee == 2,'pp':pp,'classe':classe,'matieres':matieres,'listeNotes':listeNotes,'listNotes':listNotes,'form':form,'nbsemestres':nbsemestres})
 
 @user_passes_test(is_colleur_ects, login_url='accueil')
 def ectsnotesmodif(request,id_matiere,chaine_eleves):

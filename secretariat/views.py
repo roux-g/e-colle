@@ -714,11 +714,11 @@ def ectsnotes(request,id_classe):
     classe = get_object_or_404(Classe,pk=id_classe)
     matieres = MatiereECTS.objects.filter(classe=classe).order_by('nom','precision')
     listNotes = list("ABCDEF")
-    nomat, listeNotes = NoteECTS.objects.note(classe,matieres)
+    listeNotes = NoteECTS.objects.note(classe,matieres)
     nbsemestres=[]
     for matiere in matieres:
         nbsemestres.append(int(matiere.semestre1 is not None)+int(matiere.semestre2 is not None))
-    return render(request,'secretariat/ectsnotes.html',{'eleves':Eleve.objects.filter(classe=classe),'nomat': nomat,'classe':classe, 'annee2':classe.annee == 2,'matieres':matieres,'listeNotes':listeNotes,'listNotes':listNotes,'nbsemestres':nbsemestres})
+    return render(request,'secretariat/ectsnotes.html',{'eleves':Eleve.objects.filter(classe=classe),'classe':classe, 'annee2':classe.annee == 2,'matieres':matieres,'listeNotes':listeNotes,'listNotes':listNotes,'nbsemestres':nbsemestres})
 
 @user_passes_test(is_secret_ects, login_url='login_secret')
 def ectscredits(request,id_classe,form=None):

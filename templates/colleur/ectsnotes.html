@@ -44,14 +44,7 @@
 		{% endif %}
 	{% endfor %}
 	</tr>
-	{% if pp and nomat %}
-	{% for note,widget in listeNotes|tzip:form.eleve %}
-	<tr>
-		<td>{{widget}}</td>
-		<td>{% if note != None %}{{listNotes|lookup:note.note}}{% endif %}</td>
-	</tr>
-	{% endfor %}
-	{% else %} {% if pp %}
+	{% if pp %}
 	{% for notes,widget in listeNotes|tzip:form.eleve %}
 	<tr>
 		<td>{{widget}}</td>
@@ -84,7 +77,6 @@
 		{% endfor %}
 	</tr>
 	{% endfor %}
-	{% endif %}
 	{% endif %}
 	<tr class="plusclair">
 		<td><label for ="check_{{matiere.pk}}">Tout cocher</label><br/><input type="checkbox" id="check"/></td>

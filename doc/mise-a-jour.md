@@ -193,6 +193,7 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
 - Fichiers statiques : tout est dans `public/` (servi directement par Apache), pas de
   `collectstatic`. Le dossier `public/ckeditor/` a disparu.
 - Pas de nouveau réglage dans `config.py`.
+- Correction : page des notes ECTS en erreur ou fausse pour une classe sans matière ECTS.
 
 ## Annexe A — Environnement virtuel Python
 

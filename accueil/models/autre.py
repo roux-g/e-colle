@@ -257,14 +257,12 @@ class NoteECTSManager(models.Manager):
             with connection.cursor() as cursor:
                 cursor.execute(requete2,(classe.pk,))
                 notester = dictfetchall(cursor)
-        if listeNotes:
-            if classe.annee == 1:
-                return False, list(zip(zip(*[note for note in listeNotes]), notes))
-            else:
-                return False, list(zip(zip(*[note for note in listeNotes]), notes, notesbis, notester))
+        # une ligne par élève : (notes par matière, note globale de l'année[, note globale de 1ère année,
+        # note globale sur 3 ans]) ; même structure s'il n'y a encore aucune matière ECTS
+        notesmatieres = list(zip(*listeNotes)) if listeNotes else [()] * len(notes)
         if classe.annee == 1:
-            return True, [notes]
-        return False, zip(notes,notesbis)
+            return list(zip(notesmatieres, notes))
+        return list(zip(notesmatieres, notes, notesbis, notester))
 
     def noteEleves(self,matiere,listeEleves):
         requete = "SELECT u.first_name prenom, u.last_name nom, ne1.note semestre1, ne2.note semestre2\
