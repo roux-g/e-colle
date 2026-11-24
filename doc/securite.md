@@ -24,7 +24,7 @@ python3 manage.py check --deploy
 
 ## Critique
 
-**C1. Code, configuration et sauvegardes potentiellement servis par le site Apache par défaut — à faire.**
+**C1. Code, configuration et sauvegardes potentiellement servis par le site Apache par défaut — corrigé (configuration Apache fournie), à faire (serveur).**
 `apacheconf.py` installe e-colle par un lien `/var/www/html/e-colle`, c'est-à-dire dans la racine du
 site Apache par défaut de Debian/Ubuntu (`000-default`), que `install.py` ne désactive pas. Si ce
 site est actif, toute requête qui ne porte pas le nom de domaine d'e-colle (accès par adresse IP,
@@ -35,6 +35,15 @@ service apache2 reload`, ou bien ajouter dans la configuration globale d'Apache
 `<Directory /var/www/html/e-colle> Require all denied </Directory>` (les accès légitimes passent par
 le site e-colle, qui n'est pas concerné). Si l'exposition est avérée : changer la clé secrète, le
 mot de passe de la base et ceux des comptes `admin` et `Secrétariat`.
+
+Les configurations Apache fournies (`e-colle.conf`, `e-collessl.conf` et leurs variantes Windows)
+contiennent désormais ce bloc `Require all denied`, placé hors de `<VirtualHost>` pour valoir pour
+tous les sites ; le site e-colle rouvre seulement `wsgi.py`, `public/` et `media/`. Une nouvelle
+installation est donc protégée même si le site par défaut reste actif. Sur un serveur existant, la
+configuration en service (`/etc/apache2/sites-available/e-colle.conf`) n'est pas mise à jour
+automatiquement : y recopier ce bloc, ou désactiver le site par défaut. Le bloc n'a pas été essayé
+sur un vrai Apache : après l'avoir recopié, lancer `sudo apache2ctl configtest`, puis vérifier
+que le site e-colle, une image de `/static/` et une pièce jointe s'ouvrent toujours.
 
 ## Élevé
 

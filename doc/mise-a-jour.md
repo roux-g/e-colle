@@ -206,7 +206,9 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
     actifs si le module `headers` est chargé (`sudo a2enmod headers`). Reporter ces lignes dans
     `/etc/apache2/sites-available/e-colle.conf`, qui n'est pas mis à jour automatiquement ;
   - vérifier que le site Apache par défaut ne sert pas le dossier d'e-colle (point C1 de
-    `securite.md`) ;
+    `securite.md`). Les configurations fournies l'interdisent désormais par un bloc
+    `<Directory …> Require all denied` placé en tête de fichier : le reporter aussi dans
+    `/etc/apache2/sites-available/e-colle.conf`, puis `sudo apache2ctl configtest` ;
   - changer la clé secrète déconnecte tous les utilisateurs (application mobile comprise), sans
     autre conséquence.
 - Correction : `manage.py initdata` écrivait `PASSWORDMIN` et `PASSWORDSPEC` en commentaire, et

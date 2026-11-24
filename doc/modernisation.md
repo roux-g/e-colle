@@ -98,6 +98,9 @@ Rapport complet, avec les actions restant à faire sur le serveur : [securite.md
   des messages limités aux classes de l'expéditeur.
 - Fichiers déposés : extension prise dans une liste fermée (un `.html` déposé n'est plus servi
   comme une page du site), noms aléatoires tirés avec `secrets` ; en-têtes Apache sur `media/`.
+- Configurations Apache : le dossier d'e-colle est interdit à tous les autres sites (bloc
+  `Require all denied` hors de `<VirtualHost>`), pour que le site par défaut ne puisse pas servir
+  `config.py` ni les sauvegardes ; les variantes Windows rouvrent explicitement `media/`.
 - Réglages : `SecurityMiddleware`, nouveaux réglages `HTTPS`, `SECURE_HSTS_SECONDS`,
   `DUREE_SESSION_WEB` (sessions du navigateur de 12 h, accueil/securite.py) ; contrôles
   `check --deploy` propres à e-colle ; `initdata` génère une clé secrète par défaut.
