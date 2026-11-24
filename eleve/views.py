@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
 from django.db.models import Max
 from datetime import date, datetime
+from django.utils.dateparse import parse_date, parse_time
 from pdf.pdf import Pdf
 from ecolle.settings import MEDIA_URL, IMAGEMAGICK, MEDIA_ROOT
 from django.http import Http404, HttpResponseForbidden
@@ -135,22 +136,24 @@ def devoirs(request):
 	if form.is_valid():
 		matiere=form.cleaned_data['matiere']
 	devoirs = Devoir.objects.devoirsEleves(request.user.eleve, matiere)
-	hui = date.today()
-	heure = datetime.time(datetime.today())
-	return render(request,"eleve/devoirs.html", {'form': form, 'classe':classe, 'devoirs':devoirs, 'matiere': matiere, 'hui': hui, "heure": heure})
+	for devoir in devoirs:
+		# en SQL brut, SQLite renvoie les dates et heures sous forme de chaînes
+		if isinstance(devoir['a_rendre_jour'], str):
+			devoir['a_rendre_jour'] = parse_date(devoir['a_rendre_jour'])
+		if isinstance(devoir['a_rendre_heure'], str):
+			devoir['a_rendre_heure'] = parse_time(devoir['a_rendre_heure'])
+		devoir['modifiable'] = not Devoir.limite_passee(devoir['a_rendre_jour'], devoir['a_rendre_heure'])
+	return render(request,"eleve/devoirs.html", {'form': form, 'classe':classe, 'devoirs':devoirs, 'matiere': matiere})
 
 @user_passes_test(is_eleve, login_url='accueil')
 def depotCopie(request, id_devoir):
 	"""envoie vers un formulaire pour deposer sa copie pour le devoir dont l'id est id_devoir"""
 	devoir = get_object_or_404(Devoir, pk=id_devoir, classe=request.user.eleve.classe)
-	a_rendre = datetime.combine(devoir.a_rendre_jour, devoir.a_rendre_heure)
 	rendu = DevoirRendu.objects.filter(eleve = request.user.eleve, devoir = devoir)
 	oldfile = False
 	if rendu.exists():
 		# on vérifie que la date pour rendre le devoir n'est pas déjà passée:
-		hui = date.today()
-		heure = datetime.time(datetime.today())
-		if not(devoir.a_rendre_jour > hui or devoir.a_rendre_jour == hui and devoir.a_rendre_heure > heure):
+		if devoir.date_limite_passee():
 			return HttpResponseForbidden("Vous avez déjà rendu votre devoir et la date limite est passée")
 		copie = rendu.first()
 		oldfile=os.path.join(MEDIA_ROOT,copie.fichier.name) 

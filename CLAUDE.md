@@ -53,7 +53,8 @@ garder cette langue.
     nouvelle page déclenche une action par simple lien (GET), l'ajouter à `EXCLUSIONS` ;
   - `test_texte_riche`, `test_messagerie`, `test_ects`, `test_migrations` (`makemigrations --check`) ;
   - `test_securite` : contrôles d'accès corrigés par la revue de sécurité, fichiers déposés,
-    durée des sessions, en-têtes, contrôles `check --deploy`.
+    durée des sessions, en-têtes, contrôles `check --deploy` ;
+  - `test_corrections` : bugs corrigés (planches, date limite des devoirs, API mobile, recherche).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 

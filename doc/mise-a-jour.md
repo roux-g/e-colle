@@ -212,6 +212,10 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
 - Correction : `manage.py initdata` écrivait `PASSWORDMIN` et `PASSWORDSPEC` en commentaire, et
   conservait par défaut la clé secrète publiée dans le dépôt.
 - Correction : page des notes ECTS en erreur ou fausse pour une classe sans matière ECTS.
+- Corrections (rien à faire sur le serveur) : page « planches » du professeur en erreur dès qu'un
+  colleur est choisi ; dépôt de copie en erreur pour un devoir sans date limite ; copies corrigées
+  absentes de l'application mobile côté colleur ; recherche de colleurs par nom qui ignorait le
+  filtre de matière ou de classe et les majuscules.
 - Tests automatisés (`python manage.py test`, dossier `tests/`) : rien à faire sur le serveur.
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
   installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).

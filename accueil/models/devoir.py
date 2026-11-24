@@ -1,5 +1,6 @@
 from django.db import models
-from datetime import timedelta, time
+from datetime import timedelta, time, datetime
+from django.utils.dateparse import parse_date, parse_time
 from .contenttype import ContentTypeRestrictedFileField
 from secrets import choice
 from django.db.models.signals import post_delete
@@ -90,6 +91,25 @@ class Devoir(models.Model):
 
     def __str__(self):
         return "Devoir n°{} / {} / {}".format(self.numero, self.classe, self.matiere)
+
+    @staticmethod
+    def limite_passee(jour, heure, maintenant=None):
+        """Vrai si la date limite de rendu (jour, heure) est passée. Sans jour, il n'y a pas de date
+        limite ; sans heure, la copie peut être rendue jusqu'à la fin du jour. Accepte aussi les
+        chaînes renvoyées par certaines bases en SQL brut."""
+        if isinstance(jour, str):
+            jour = parse_date(jour)
+        if isinstance(heure, str):
+            heure = parse_time(heure)
+        if jour is None:
+            return False
+        maintenant = maintenant or datetime.now()
+        if heure is None:
+            return maintenant.date() > jour
+        return maintenant >= datetime.combine(jour, heure)
+
+    def date_limite_passee(self):
+        return Devoir.limite_passee(self.a_rendre_jour, self.a_rendre_heure)
 
 class DevoirRendu(models.Model):
     def update_name(instance, filename):

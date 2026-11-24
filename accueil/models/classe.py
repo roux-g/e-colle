@@ -53,7 +53,7 @@ class ColleurManager(models.Manager):
         if classe is not None:
             where.append("cl.id = %s")
         if pattern:
-            where.append("LOWER(u.first_name) LIKE %s OR LOWER(u.last_name) LIKE %s")
+            where.append("(LOWER(u.first_name) LIKE %s OR LOWER(u.last_name) LIKE %s)")
         if where:
             where = "WHERE " + " AND ".join(where)
         else:
@@ -85,7 +85,7 @@ class ColleurManager(models.Manager):
                   LEFT OUTER JOIN accueil_classe cl
                   ON cc.classe_id = cl.id""", where)
         with transaction.atomic():
-            arguments = [x.id for x in (matiere, classe) if x is not None] + 2*(["%{}%".format(pattern)] if pattern else [])
+            arguments = [x.id for x in (matiere, classe) if x is not None] + 2*(["%{}%".format(pattern.lower())] if pattern else [])
             with connection.cursor() as cursor:
                 cursor.execute(requete, arguments)
                 colleurs = dictfetchall(cursor)

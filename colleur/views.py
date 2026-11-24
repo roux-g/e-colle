@@ -1173,12 +1173,13 @@ def profPlanches(request):
     if colleur is None:
         classes = [prof.classe for prof in profs]
     else:
-        classes = [prof.classe for prof in profs if prof.classe in colleur.classes.all() and matiere in colleur.matiere.all()]
+        classes_colleur = set(colleur.classes.all())
+        classes = [prof.classe for prof in profs if prof.classe in classes_colleur]
     planches = []
     for classe in classes:
         planchesclasses = Planche.objects.filter(classes=classe,matiere=matiere)
         if colleur is not None:
-            planchesclasses.filter(colleur=colleur)
+            planchesclasses = planchesclasses.filter(colleur=colleur)
         planchesclasses = planchesclasses.order_by('semaine__lundi','jour','colleur','heure')
         planches.append(planchesclasses)
     form = PlancheProfForm(matiere,classes,request.POST or None,initial=initial)

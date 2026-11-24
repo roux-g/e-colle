@@ -104,6 +104,23 @@ Rapport complet, avec les actions restant à faire sur le serveur : [securite.md
 - API mobile : `strftime('%s')` (propre à Linux) remplacé par `timestamp()`, même valeur.
 - Aucun effet sur la base (pas de migration) ; formats de réponse de l'API mobile inchangés.
 
+## 9. Corrections de bugs relevés pendant la revue (commit « Corrections : planches, date limite des devoirs, API mobile, recherche de colleurs »)
+
+Bugs présents dans la version d'origine, couverts par `tests/test_corrections.py` :
+
+- `profPlanches` (`colleur/views.py`) : erreur 500 dès qu'un colleur était choisi
+  (`colleur.matiere` au lieu de `colleur.matieres`), et le filtre par colleur n'était pas appliqué
+  (résultat de `.filter()` non réaffecté).
+- Dépôt de copie par un élève (`eleve/views.py` `depotCopie`) : erreur 500 pour un devoir sans
+  date ou sans heure limite. Nouvelle méthode `Devoir.limite_passee` : sans date, pas de limite ;
+  sans heure, rendu possible jusqu'à la fin du jour. La page des devoirs l'utilise aussi (le lien
+  « Modifier votre copie » disparaissait pour un devoir sans date limite, et l'heure limite ne
+  s'affichait pas sous SQLite, qui renvoie les heures en chaînes en SQL brut).
+- API mobile `documentsprof` : la liste des copies corrigées contenait les copies rendues.
+- `Colleur.objects.listeColleurs` (recherche de l'administrateur) : `A AND B OR C` sans
+  parenthèses, donc le filtre de matière ou de classe était ignoré pour une recherche sur le nom
+  de famille ; le terme cherché n'était pas mis en minuscules.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

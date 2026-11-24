@@ -678,7 +678,7 @@ def documents_prof(request):
     for prof in profs:
         devoir = Devoir.objects.filter(classe = prof.classe, matiere = prof.matiere)
         devoirsrendus += list(DevoirRendu.objects.filter(devoir__in=devoir).values())
-        devoirscorriges += list(DevoirRendu.objects.filter(devoir__in=devoir).values())
+        devoirscorriges += list(DevoirCorrige.objects.filter(devoir__in=devoir).values())
         devoirs += list(devoir.values())
         cours += list(Cours.objects.filter(classe = prof.classe, matiere = prof.matiere).values())
         tds += list(TD.objects.filter(classe = prof.classe, matiere = prof.matiere).values())
