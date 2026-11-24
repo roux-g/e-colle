@@ -142,7 +142,7 @@ def devoirs(request):
 @user_passes_test(is_eleve, login_url='accueil')
 def depotCopie(request, id_devoir):
 	"""envoie vers un formulaire pour deposer sa copie pour le devoir dont l'id est id_devoir"""
-	devoir = get_object_or_404(Devoir, pk=id_devoir)
+	devoir = get_object_or_404(Devoir, pk=id_devoir, classe=request.user.eleve.classe)
 	a_rendre = datetime.combine(devoir.a_rendre_jour, devoir.a_rendre_heure)
 	rendu = DevoirRendu.objects.filter(eleve = request.user.eleve, devoir = devoir)
 	oldfile = False

@@ -1,5 +1,8 @@
 from django.db import models
-from random import choice
+from secrets import choice
+from .contenttype import extension_sure
+
+EXTENSIONS_PHOTO = {"jpg", "jpeg", "png", "gif", "webp"}
 
 def texte_aleatoire(taille):
     return "".join(choice("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789") for i in range(taille))
@@ -7,7 +10,7 @@ def texte_aleatoire(taille):
 class Eleve(models.Model):
     def update_photo(instance, filename):
         """Renvoie l'url vers le fichier photo"""
-        return "photos/photo{}.{}".format(texte_aleatoire(20),filename.split('.')[-1])
+        return "photos/photo{}.{}".format(texte_aleatoire(20), extension_sure(filename, EXTENSIONS_PHOTO, "jpg"))
     classe = models.ForeignKey("Classe",related_name="classeeleve",on_delete=models.PROTECT)
     groupe = models.ForeignKey("Groupe", null=True,related_name="groupeeleve", on_delete=models.SET_NULL)
     groupe2 = models.ForeignKey("Groupe", null=True,related_name="groupe2eleve", on_delete=models.SET_NULL)

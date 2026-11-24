@@ -3,6 +3,15 @@ from django.forms import ImageField
 from django.forms import forms
 from django.utils.translation import gettext_lazy as _
 
+def extension_sure(nom_fichier, autorisees, defaut):
+    """Renvoie l'extension (en minuscules) de nom_fichier si elle fait partie de `autorisees`,
+    `defaut` sinon. Les fichiers de media/ sont servis directement par Apache, qui choisit le type
+    MIME d'après l'extension : un fichier .html ou .svg déposé serait affiché comme une page du
+    site et pourrait exécuter du JavaScript (XSS). Le type annoncé par le navigateur lors du dépôt
+    n'est pas fiable, d'où cette liste fermée."""
+    extension = nom_fichier.rsplit(".", 1)[-1].lower() if "." in nom_fichier else ""
+    return extension if extension in autorisees else defaut
+
 def fileformat(taille):
     if taille < 1000:
         return "{} bytes".format(taille)

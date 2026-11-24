@@ -350,8 +350,7 @@ def answer(request, message_id, answerAll):
         Destinataire.objects.bulk_create(destinataires)
         reponse.listedestinataires = listedestinataires
         reponse.save()
-    return HttpResponse(json.dumps({'pk': reponse.pk, 'date': int(reponse.date.strftime(
-        '%s')), 'listedestinataires': reponse.listedestinataires, 'titre': reponse.titre, 'corps': reponse.corps, 'pj': reponse.pj if reponse.pj else ""}))
+    return HttpResponse(json.dumps({'pk': reponse.pk, 'date': int(reponse.date.timestamp()), 'listedestinataires': reponse.listedestinataires, 'titre': reponse.titre, 'corps': reponse.corps, 'pj': reponse.pj if reponse.pj else ""}))
 
 # ------------------------- PARTIE COLLEURS ----------------------------
 
@@ -415,10 +414,10 @@ def addsinglegrade(request):
         or 'draft_id' not in request.POST:
         raise Http404
     if request.POST['pk'] != "0":
-        note = get_object_or_404(Note, pk=int(request.POST['pk']))
+        note = get_object_or_404(Note, pk=int(request.POST['pk']), colleur=user.colleur)
     elif request.POST['draft_id'] != "0":
         try:
-            note = Note.objects.get(pk=int(request.POST['draft_id']))
+            note = Note.objects.get(pk=int(request.POST['draft_id']), colleur=user.colleur)
         except Exception:
             note = Note()
     else:
@@ -438,7 +437,7 @@ def addsinglegrade(request):
         note.eleve = None
         note.note = 21
     else:
-        note.eleve = get_object_or_404(Eleve, pk=request.POST['student'])
+        note.eleve = get_object_or_404(Eleve, pk=request.POST['student'], classe=note.classe)
     note.rattrapee = False if request.POST['catchup'] == "false" else True
     if not note.rattrapee:
         note.date_colle = note.semaine.lundi + timedelta(days = note.jour)
@@ -493,9 +492,9 @@ def addgroupgrades(request):
     note1.note = int(request.POST['grade1'])
     note2.note = int(request.POST['grade2'])
     note3.note = int(request.POST['grade3'])
-    note1.eleve = None if request.POST['student1'] == "0" else get_object_or_404(Eleve, pk=request.POST['student1'])
-    note2.eleve = None if request.POST['student2'] == "0" else get_object_or_404(Eleve, pk=request.POST['student2'])
-    note3.eleve = None if request.POST['student3'] == "0" else get_object_or_404(Eleve, pk=request.POST['student3'])
+    note1.eleve = None if request.POST['student1'] == "0" else get_object_or_404(Eleve, pk=request.POST['student1'], classe=note1.classe)
+    note2.eleve = None if request.POST['student2'] == "0" else get_object_or_404(Eleve, pk=request.POST['student2'], classe=note1.classe)
+    note3.eleve = None if request.POST['student3'] == "0" else get_object_or_404(Eleve, pk=request.POST['student3'], classe=note1.classe)
     if note1.eleve is None and note1.note != -1:
         note1.note = 21
     if note2.eleve is None and note2.note != -1:
@@ -554,7 +553,7 @@ def adddraftgrades(request):
             else: # sinon on essaie d'enregistrer la note
                 if draft_id != 0:
                     try:
-                        note = Note.objects.get(pk=draft_id)
+                        note = Note.objects.get(pk=draft_id, colleur=user.colleur)
                     except Exception:
                         note = Note()
                 else:
@@ -568,7 +567,7 @@ def adddraftgrades(request):
                     note.note = int(request.POST['grade{}'.format(i)])
                     note.rattrapee = False if request.POST['catchup{}'.format(i)] == "false" else True
                     eleve_id = int(request.POST['student{}'.format(i)])
-                    note.eleve = None if eleve_id == 0 else Eleve.objects.get(pk = eleve_id)
+                    note.eleve = None if eleve_id == 0 else Eleve.objects.get(pk = eleve_id, classe = note.classe)
                     date_colle = int(request.POST['date{}'.format(i)])
                 except Exception:
                     listeNotesId.append(0)
@@ -652,6 +651,10 @@ def addmessage(request):
                 destinataires |= {colleur.user for colleur in Colleur.objects.filter(classes__pk = pk, matieres__pk = matiere_pk)}
             except Exception:
                 pass
+    # comme dans le formulaire web : seulement les élèves et colleurs des classes de l'expéditeur
+    classes = [user.eleve.classe] if user.eleve else list(user.colleur.classes.all())
+    autorises = set(User.objects.filter(Q(eleve__classe__in=classes) | Q(colleur__classes__in=classes)))
+    destinataires &= autorises
     if not destinataires:
             return HttpResponse("Il faut au moins un destinataire")
     else:
@@ -659,8 +662,7 @@ def addmessage(request):
         message = Message(auteur=user,listedestinataires="; ".join(["{} {}".format(destinataire.first_name.title(),destinataire.last_name.upper()) for destinataire in destinataires]),titre=request.POST['title'],corps=request.POST['body'])
         message.save()
         Destinataire.objects.bulk_create([Destinataire(user=personne,message=message) for personne in destinataires])
-    return HttpResponse(json.dumps({'pk': message.pk, 'date': int(message.date.strftime(
-        '%s')), 'listedestinataires': message.listedestinataires, 'titre': message.titre, 'corps': message.corps}))
+    return HttpResponse(json.dumps({'pk': message.pk, 'date': int(message.date.timestamp()), 'listedestinataires': message.listedestinataires, 'titre': message.titre, 'corps': message.corps}))
 
 def documents_prof(request):
     user = request.user

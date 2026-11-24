@@ -1,7 +1,7 @@
 from django.db import models
 from datetime import timedelta, time
 from .contenttype import ContentTypeRestrictedFileField
-from random import choice
+from secrets import choice
 from django.db.models.signals import post_delete
 from django.db import connection 
 from django.dispatch import receiver

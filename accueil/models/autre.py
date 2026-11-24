@@ -7,11 +7,15 @@ from ecolle.settings import MEDIA_ROOT, IMAGEMAGICK, BDD, \
                             HEURE_DEBUT, HEURE_FIN, INTERVALLE
 from PIL import Image
 from django.db.models import Sum, F
-from random import choice
-from .contenttype import ContentTypeRestrictedFileField
+from secrets import choice
+from .contenttype import ContentTypeRestrictedFileField, extension_sure
 from .eleve import Eleve
 
 semaine = ["lundi", "mardi","mercredi","jeudi","vendredi","samedi","dimanche"]
+
+# extensions conservées pour les pièces jointes (les autres deviennent .bin, voir extension_sure)
+EXTENSIONS_PJ = {"txt", "csv", "doc", "docx", "jpg", "jpeg", "png", "odp", "ods", "odt", "ppt", "pptx",
+                 "rar", "rtf", "xls", "xlsx", "pdf", "zip", "7z"}
 
 def texte_aleatoire(taille):
     return "".join(choice("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789") for i in range(taille))
@@ -106,7 +110,7 @@ class Information(models.Model):
 
 class Message(models.Model):
     def update_name(instance, filename):
-        return "pj/pj{}.{}".format(texte_aleatoire(20), filename.split(".")[-1])
+        return "pj/pj{}.{}".format(texte_aleatoire(20), extension_sure(filename, EXTENSIONS_PJ, "bin"))
     date = models.DateTimeField(auto_now_add=True)
     auteur = models.ForeignKey("User", null=True, on_delete=models.CASCADE, related_name="messagesenvoyes")
     hasAuteur = models.BooleanField(default=True)

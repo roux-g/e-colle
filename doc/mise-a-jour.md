@@ -111,6 +111,8 @@ sudo -H python3 -m pip install -r requirements.txt
 # 6. Mise à niveau de la base
 python3 manage.py migrate
 python3 manage.py check
+python3 manage.py check --deploy          # avertissements de sécurité : voir doc/securite.md
+#   si le site est en HTTPS, ajouter HTTPS = True dans ecolle/config.py
 
 # 7. Bascule : l'ancien dossier est conservé sous le nom e-colle-ancien
 cd ..
@@ -192,7 +194,23 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
 - Migrations ajoutées : `0034_user_theme`, `0035_message_corps_20000` (aucune perte de données).
 - Fichiers statiques : tout est dans `public/` (servi directement par Apache), pas de
   `collectstatic`. Le dossier `public/ckeditor/` a disparu.
-- Pas de nouveau réglage dans `config.py`.
+- **Sécurité** (rapport complet : [securite.md](securite.md)) :
+  - nouveaux réglages facultatifs, avec valeur par défaut dans `config_default.py` : `HTTPS`
+    (mettre `True` si le site est en HTTPS : cookies réservés au HTTPS), `SECURE_HSTS_SECONDS`
+    (HSTS, seulement avec `HTTPS = True`), `DUREE_SESSION_WEB` (12 h par défaut : les sessions
+    ouvertes dans le navigateur ne durent plus un an ; l'application mobile n'est pas concernée) ;
+  - `python3 manage.py check --deploy` signale en plus une clé secrète restée celle du dépôt
+    (`ecolle.W001`), `HTTPS = False` (`ecolle.W002`) et un mot de passe initial jamais changé pour
+    `admin` ou `Secrétariat` (`ecolle.W003`) : traiter ces avertissements ;
+  - configuration Apache (`e-colle.conf`, `e-collessl.conf`) : en-têtes de sécurité sur `media/`,
+    actifs si le module `headers` est chargé (`sudo a2enmod headers`). Reporter ces lignes dans
+    `/etc/apache2/sites-available/e-colle.conf`, qui n'est pas mis à jour automatiquement ;
+  - vérifier que le site Apache par défaut ne sert pas le dossier d'e-colle (point C1 de
+    `securite.md`) ;
+  - changer la clé secrète déconnecte tous les utilisateurs (application mobile comprise), sans
+    autre conséquence.
+- Correction : `manage.py initdata` écrivait `PASSWORDMIN` et `PASSWORDSPEC` en commentaire, et
+  conservait par défaut la clé secrète publiée dans le dépôt.
 - Correction : page des notes ECTS en erreur ou fausse pour une classe sans matière ECTS.
 - Tests automatisés (`python manage.py test`, dossier `tests/`) : rien à faire sur le serveur.
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une

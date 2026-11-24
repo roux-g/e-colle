@@ -2,7 +2,8 @@ from django.core.management.base import BaseCommand
 from ecolle.settings import CHEMINVERSECOLLE
 import os
 import re
-from random import choice
+from secrets import choice
+from ecolle import config_default as defauts
 from ecolle.config_default import *
 try:
     from ecolle.config import *
@@ -115,7 +116,11 @@ class Command(BaseCommand):
         self.stdout.write("-"*20)
         loop = True
         while loop:
-            secret_key = input("Générer une nouvelle clé secrète? O/N (N): ")
+            # la clé publiée dans le dépôt (config_default.py) n'est jamais conservée par défaut
+            cle_publique = SECRET_KEY == defauts.SECRET_KEY
+            secret_key = input("Générer une nouvelle clé secrète? O/N ({}): ".format("O" if cle_publique else "N"))
+            if secret_key == "":
+                secret_key = "O" if cle_publique else "N"
             if secret_key in "oOnN":
                 loop = False
             else:
@@ -230,12 +235,12 @@ class Command(BaseCommand):
                     .format(HEURE_DEBUT if heure_debut == "" else heure_debut))
                 fichier.write("HEURE_FIN = {} # heure de fin des colles (en minutes depuis minuit)\n"\
                     .format(HEURE_FIN if heure_fin == "" else heure_fin))
-                fichier.write("INTERVALLE = {} # intervalle entre 2 créneaux (en minutes)"\
+                fichier.write("INTERVALLE = {} # intervalle entre 2 créneaux (en minutes)\n"\
                     .format(INTERVALLE if intervalle == "" else intervalle))
-                fichier.write("PASSWORDMIN = {} # taille minimale des mots de passe"\
+                fichier.write("PASSWORDMIN = {} # taille minimale des mots de passe\n"\
                     .format(PASSWORDMIN if passwordmin == "" else passwordmin))
                 fichier.write("PASSWORDSPEC = {} # None si pas d'autres conditions, sinon [nombre minimum de minuscules ASCII,\
-                 nombre minimum de majuscule ASCII, nombre minimum de chiffres, nombre minimum de caractères de ponctuation]"\
+                 nombre minimum de majuscule ASCII, nombre minimum de chiffres, nombre minimum de caractères de ponctuation]\n"\
                     .format(PASSWORDSPEC if passwordspec == "" else passwordspec))
         except Exception as e:
             print(e)

@@ -179,7 +179,10 @@ def noteSuppr(request,id_note):
 
 @user_passes_test(is_colleur, login_url='accueil')
 def trombinoscope(request,id_classe):
-    return trombinoscopePdf(id_classe)
+    classe = get_object_or_404(Classe, pk=id_classe)
+    if classe not in request.user.colleur.classes.all():
+        raise Http404
+    return trombinoscopePdf(classe.pk)
 
 @user_passes_test(is_colleur, login_url='accueil')
 def resultat(request,id_classe):
@@ -413,6 +416,8 @@ def creneauDupli(request,id_creneau,id_semin,id_semax):
 def ajaxcompat(request,id_classe):
     """Renvoie une chaîne de caractères récapitulant les incompatibilités du colloscope de la classe dont l'id est id_classe"""
     classe=get_object_or_404(Classe,pk=id_classe)
+    if classe not in request.user.colleur.classes.all():
+        raise Http404
     return mixteajaxcompat(classe)
 
 @user_passes_test(is_colleur, login_url='accueil')
@@ -901,7 +906,9 @@ def devoirSuppr(request,id_devoir):
 def depotCopie(request, id_devoir, id_eleve):
     """envoie vers un formulaire pour deposer la copie corrigée de l'élève dont l'id est id_eleve pour le devoir dont l'id est id_devoir"""
     devoir = get_object_or_404(Devoir, pk=id_devoir)
-    eleve = get_object_or_404(Eleve, pk=id_eleve)
+    if not is_prof(request.user,devoir.matiere,devoir.classe):
+        raise Http404
+    eleve = get_object_or_404(Eleve, pk=id_eleve, classe=devoir.classe)
     copiecorrige = DevoirCorrige.objects.filter(eleve = eleve, devoir = devoir)
     oldfile = False
     if copiecorrige.exists():
@@ -922,6 +929,8 @@ def depotCopie(request, id_devoir, id_eleve):
 def depotCopies(request, id_devoir):
     """envoie vers un formulaire pour deposer sous forme de zip les copies corrigés de certains élèves (voire tous)"""
     devoir = get_object_or_404(Devoir, pk=id_devoir)
+    if not is_prof(request.user,devoir.matiere,devoir.classe):
+        raise Http404
     form=CopiesForm(devoir, request.POST or None,request.FILES or None)
     if form.is_valid():
         form.save()
@@ -932,7 +941,7 @@ def depotCopies(request, id_devoir):
 def ramasseCopies(request, id_devoir):
     """renvoie une achive zip de toutes les copies du devoir dont l'id est id_devoir"""
     devoir = get_object_or_404(Devoir,pk=id_devoir)
-    if all(not is_prof(request.user,devoir.matiere,devoir.classe) for matiere in request.user.colleur.matieres.all()):
+    if not is_prof(request.user,devoir.matiere,devoir.classe):
         raise Http404
     copies = DevoirRendu.objects.filter(devoir=devoir)
     if copies.exists():
@@ -1111,11 +1120,11 @@ def plancheAjout(request):
         return redirect('colleur_planches')
     return render(request,"colleur/plancheajout.html",{"form":form,"matiere":matiere,"modif":False})
 
-user_passes_test(is_colleur, login_url='accueil')
+@user_passes_test(is_colleur, login_url='accueil')
 def plancheModif(request, id_planche):
     """renvoie la page de modification de planches individuelle"""
     matiere = get_object_or_404(Matiere,pk=request.session['matiere'],planche=True,colleur=request.user.colleur)
-    planche = get_object_or_404(Planche,pk=id_planche)
+    planche = get_object_or_404(Planche,pk=id_planche,colleur=request.user.colleur)
     form=PlancheForm(matiere,request.user.colleur,request.POST or None,instance=planche)
     if form.is_valid():
         form.save()
@@ -1125,14 +1134,14 @@ def plancheModif(request, id_planche):
 @user_passes_test(is_colleur, login_url='accueil')
 def plancheSuppr(request,id_planche):
     """supprime la planche dont l'id est id_planche"""
-    planche = get_object_or_404(Planche,pk=id_planche)
+    planche = get_object_or_404(Planche,pk=id_planche,colleur=request.user.colleur)
     planche.delete()
     return redirect('colleur_planches')
 
 @user_passes_test(is_colleur, login_url='accueil')
 def plancheVide(request,id_planche):
     """vide la planche dont l'id est id_planche (elève l'élève qui y est inscrit)"""
-    planche = get_object_or_404(Planche,pk=id_planche)
+    planche = get_object_or_404(Planche,pk=id_planche,colleur=request.user.colleur)
     planche.eleve = None
     planche.commentaire = None
     planche.save()
@@ -1188,6 +1197,6 @@ def majEleves(request,classes_id):
     matiere = get_object_or_404(Matiere, pk=request.session['matiere'])
     classes = classes_id.split("-")
     classes = [int(x) for x in classes]
-    classes = Classe.objects.filter(matieres = matiere, pk__in = classes)
+    classes = request.user.colleur.classes.filter(matieres = matiere, pk__in = classes)
     eleves = Eleve.objects.filter(classe__in = classes).order_by("classe__nom","user__last_name","user__first_name").values("pk","classe__nom","user__first_name","user__last_name")
     return HttpResponse(json.dumps([{'pk':eleve['pk'], 'nom': "{} {} ({})".format(eleve['user__first_name'].title(), eleve['user__last_name'].upper(), eleve['classe__nom'])} for eleve in eleves]))

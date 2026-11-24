@@ -51,7 +51,9 @@ garder cette langue.
     (au plus 3 pages par vue, hors suppressions, PDF, CSV, sauvegardes, AJAX) ; échoue sur toute
     erreur 500. Rejoué avec les options ECTS / modifications par le secrétariat activées. Si une
     nouvelle page déclenche une action par simple lien (GET), l'ajouter à `EXCLUSIONS` ;
-  - `test_texte_riche`, `test_messagerie`, `test_ects`, `test_migrations` (`makemigrations --check`).
+  - `test_texte_riche`, `test_messagerie`, `test_ects`, `test_migrations` (`makemigrations --check`) ;
+  - `test_securite` : contrôles d'accès corrigés par la revue de sécurité, fichiers déposés,
+    durée des sessions, en-têtes, contrôles `check --deploy`.
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -128,6 +130,17 @@ Points clés du domaine :
 - Numéro de version : `VERSION_ECOLLE` dans `ecolle/settings.py`, affiché dans le pied de page. Le
   faire évoluer à chaque livraison, avec une entrée dans les notes de version.
 - `manage.py update` (mise à jour automatique d'origine) est volontairement désactivée.
+
+## Sécurité
+
+- Rapport de revue et actions restantes : [doc/securite.md](doc/securite.md).
+- Toute vue qui reçoit un identifiant (classe, élève, devoir, note, planche…) doit vérifier qu'il
+  appartient à l'utilisateur ou à ses classes (filtrer dans `get_object_or_404`), y compris dans
+  `app_mobile/`.
+- Un nom de fichier déposé ne doit jamais reprendre l'extension fournie par l'utilisateur sans la
+  filtrer (`extension_sure`, `accueil/models/contenttype.py`) : `media/` est servi par Apache.
+- Les réglages de sécurité (`HTTPS`, `DUREE_SESSION_WEB`…) et les contrôles `check --deploy`
+  propres à e-colle sont dans `ecolle/settings.py` et `accueil/securite.py`.
 
 ## Pièges connus
 

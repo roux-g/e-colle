@@ -21,3 +21,6 @@ HEURE_FIN = 1200 # heure de fin des colles (en minutes depuis minuit)
 INTERVALLE = 30 # intervalle entre 2 créneaux (en minutes)
 PASSWORDMIN = 10 # taille minimale des mots de passe
 PASSWORDSPEC = None # None si pas d'autres conditions, sinon [nombre minimum de minuscules ASCII, nombre minimum de majuscules ASCII, nombre minimum de chiffres, nombre minimum de caractères de ponctuation]
+HTTPS = False # True si e-colle est servi en HTTPS : cookies de session et CSRF réservés au HTTPS
+SECURE_HSTS_SECONDS = 0 # HSTS (durée en secondes, par ex. 31536000) : seulement si HTTPS = True et le certificat est durable
+DUREE_SESSION_WEB = 43200 # durée (en secondes) d'une session ouverte depuis le navigateur, comptée depuis la dernière activité enregistrée ; l'application mobile garde des sessions d'un an

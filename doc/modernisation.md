@@ -88,6 +88,22 @@ viennent de la commande `demo`. Aucun code de l'application n'a été modifié p
   sont supprimées : Django calcule désormais le chemin absolu de chaque application.
 - Aucun effet sur la base ni sur les URL.
 
+## 8. Revue de sécurité (commit « Revue de sécurité : contrôles d'accès, fichiers déposés, réglages »)
+
+Rapport complet, avec les actions restant à faire sur le serveur : [securite.md](securite.md).
+
+- Contrôles d'accès ajoutés : copies corrigées (`depotCopie`, `depotCopies`), planches d'un autre
+  colleur, trombinoscope et listes d'élèves de classes étrangères, dépôt de copie d'un élève pour
+  une autre classe ; API mobile : notes d'un autre colleur, élèves hors de la classe, destinataires
+  des messages limités aux classes de l'expéditeur.
+- Fichiers déposés : extension prise dans une liste fermée (un `.html` déposé n'est plus servi
+  comme une page du site), noms aléatoires tirés avec `secrets` ; en-têtes Apache sur `media/`.
+- Réglages : `SecurityMiddleware`, nouveaux réglages `HTTPS`, `SECURE_HSTS_SECONDS`,
+  `DUREE_SESSION_WEB` (sessions du navigateur de 12 h, accueil/securite.py) ; contrôles
+  `check --deploy` propres à e-colle ; `initdata` génère une clé secrète par défaut.
+- API mobile : `strftime('%s')` (propre à Linux) remplacé par `timestamp()`, même valeur.
+- Aucun effet sur la base (pas de migration) ; formats de réponse de l'API mobile inchangés.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |
