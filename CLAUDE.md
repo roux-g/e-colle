@@ -37,9 +37,23 @@ garder cette langue.
   (`p.martin`, professeur principal de MPSI ; élèves `prenom.nom`) ; ceux de `admin` et
   `Secrétariat` sont dans `ecolle/config.py`.
 - Contrôles : `manage.py check` et `manage.py makemigrations --check --dry-run`.
-- **Aucun test automatisé.** Vérifier dans le navigateur : se connecter avec chaque rôle et visiter
-  les pages touchées. Une boucle `fetch` dans la console qui parcourt tous les liens internes d'un
-  rôle et relève les statuts différents de 200 est un bon test de non-régression.
+- **Tests automatisés** : `.venv\python.exe manage.py test` (≈ 30 s, base SQLite temporaire en
+  mémoire, `db.sqlite3` n'est pas touchée). Un seul fichier : `manage.py test tests.test_messagerie`
+  ; un seul test : `manage.py test tests.test_fumee.FumeeTests.test_colleur`. Les tests sont dans
+  le paquet `tests/` à la racine (les dossiers des applications ont un `__init.py__` mal nommé et
+  ne sont pas de vrais paquets : unittest n'y cherche pas). Chaque classe recrée les données de
+  démonstration (`tests/outils.py` → `call_command("demo")`) et se connecte par la page d'accueil
+  (`TestAvecDonnees.connecter`) ; les mots de passe `admin`/`Secrétariat` y sont fixés, sans
+  dépendre de `config.py`. Contenu :
+  - `test_connexion` : connexion unique et redirection par rôle, refus, filtre IP de l'admin
+    (les vues importent `IP_FILTRE_*` au chargement : on les remplace avec `mock.patch`) ;
+  - `test_fumee` : pour chaque rôle, parcours de tous les liens internes depuis la page d'accueil
+    (au plus 3 pages par vue, hors suppressions, PDF, CSV, sauvegardes, AJAX) ; échoue sur toute
+    erreur 500. Rejoué avec les options ECTS / modifications par le secrétariat activées. Si une
+    nouvelle page déclenche une action par simple lien (GET), l'ajouter à `EXCLUSIONS` ;
+  - `test_texte_riche`, `test_messagerie`, `test_ects`, `test_migrations` (`makemigrations --check`).
+  Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
+  navigateur (le rendu et le JavaScript ne sont pas testés).
 
 ## Architecture
 
@@ -54,6 +68,7 @@ garder cette langue.
 | `customfilter/templatetags/customfilter.py` | Filtres et balises de gabarits (`{% load customfilter %}`) |
 | `templates/` | Gabarits par rôle ; `partials/` pour les éléments communs |
 | `public/` | Fichiers statiques, servis directement par Apache sous `/static/` (pas de `collectstatic`) |
+| `tests/` | Tests automatisés (`manage.py test`), voir « Environnement local » |
 
 Points clés du domaine :
 - `User` (modèle personnalisé `accueil.User`) est lié soit à un `Eleve`, soit à un `Colleur`. Les

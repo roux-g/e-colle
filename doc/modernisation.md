@@ -66,6 +66,15 @@ l'historique git de la branche `modernisation-interface`.
   renvoie plus l'indicateur « pas de matière », devenu inutile, et la branche correspondante du
   gabarit `colleur/ectsnotes.html` est supprimée. Bug présent dans la version d'origine.
 
+## 6. Tests automatisés (commit « Première batterie de tests automatisés »)
+
+La version d'origine n'avait aucun test. Le paquet `tests/` (à la racine, car les dossiers des
+applications ne sont pas de vrais paquets Python) se lance par `python manage.py test` et couvre :
+connexion unique et filtre IP de l'admin, parcours de tous les liens de chaque rôle à la recherche
+d'erreurs 500 (c'est lui qui a révélé le bug ECTS du §5), nettoyage du texte riche, messagerie
+(envoi, lecture, réponse citée, droits), notes ECTS, cohérence modèles/migrations. Les données
+viennent de la commande `demo`. Aucun code de l'application n'a été modifié pour les tests.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

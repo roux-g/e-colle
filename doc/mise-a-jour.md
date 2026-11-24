@@ -175,8 +175,8 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
    ancien `config.py` continue de fonctionner sans modification.
 4. **Toute nouvelle dépendance va dans `requirements.txt`**, avec une plage de versions.
 5. **Chaque changement qui touche au déploiement est noté ci-dessous**, avec la date et la version.
-6. **Tester la mise à jour, pas seulement la nouvelle version** : rejouer la section 2 avant chaque
-   déploiement important.
+6. **Tester la mise à jour, pas seulement la nouvelle version** : `python manage.py test` doit
+   passer, puis rejouer la section 2 avant chaque déploiement important.
 7. Si une refonte rend vraiment impossible une mise à jour en place (changement complet de
    modèle de données, par exemple), prévoir une commande d'export/import dédiée et la documenter
    ici. La réinstallation reste possible en dernier recours, avec les commandes `backup` et
@@ -194,6 +194,7 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   `collectstatic`. Le dossier `public/ckeditor/` a disparu.
 - Pas de nouveau réglage dans `config.py`.
 - Correction : page des notes ECTS en erreur ou fausse pour une classe sans matière ECTS.
+- Tests automatisés (`python manage.py test`, dossier `tests/`) : rien à faire sur le serveur.
 
 ## Annexe A — Environnement virtuel Python
 
