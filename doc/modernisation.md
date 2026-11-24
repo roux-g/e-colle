@@ -68,12 +68,25 @@ l'historique git de la branche `modernisation-interface`.
 
 ## 6. Tests automatisés (commit « Première batterie de tests automatisés »)
 
-La version d'origine n'avait aucun test. Le paquet `tests/` (à la racine, car les dossiers des
-applications ne sont pas de vrais paquets Python) se lance par `python manage.py test` et couvre :
+La version d'origine n'avait aucun test. Le paquet `tests/` (à la racine, car les tests traversent
+plusieurs applications) se lance par `python manage.py test` et couvre :
 connexion unique et filtre IP de l'admin, parcours de tous les liens de chaque rôle à la recherche
 d'erreurs 500 (c'est lui qui a révélé le bug ECTS du §5), nettoyage du texte riche, messagerie
 (envoi, lecture, réponse citée, droits), notes ECTS, cohérence modèles/migrations. Les données
 viennent de la commande `demo`. Aucun code de l'application n'a été modifié pour les tests.
+
+## 7. Vrais paquets Python (commit « Paquets Python : __init.py__ renommés en __init__.py »)
+
+- Dans la version d'origine, les dossiers `accueil`, `administrateur`, `colleur`, `eleve`,
+  `secretariat`, `customfilter` (et `templatetags`), `ecolle` et `pdf` contenaient un fichier vide
+  nommé `__init.py__` au lieu de `__init__.py` : Python les traitait en « paquets d'espace de
+  noms ». Ils sont renommés ; `accueil/management/` et `management/commands/` reçoivent aussi
+  leur `__init__.py`.
+- Les `apps.py` fixaient en contournement un chemin **relatif** (`path = './accueil'`…), valable
+  seulement si l'on se trouve dans le dossier du projet : lancé d'ailleurs (tâche planifiée, par
+  exemple), `manage.py` ne trouvait plus les commandes d'e-colle (`backup`, `demo`…). Ces lignes
+  sont supprimées : Django calcule désormais le chemin absolu de chaque application.
+- Aucun effet sur la base ni sur les URL.
 
 ## Migrations ajoutées
 

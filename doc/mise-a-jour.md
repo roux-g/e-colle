@@ -195,6 +195,9 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
 - Pas de nouveau réglage dans `config.py`.
 - Correction : page des notes ECTS en erreur ou fausse pour une classe sans matière ECTS.
 - Tests automatisés (`python manage.py test`, dossier `tests/`) : rien à faire sur le serveur.
+- Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
+  installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).
+  Les commandes `manage.py` fonctionnent maintenant depuis n'importe quel dossier.
 
 ## Annexe A — Environnement virtuel Python
 

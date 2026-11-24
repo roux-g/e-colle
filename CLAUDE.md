@@ -39,9 +39,9 @@ garder cette langue.
 - Contrôles : `manage.py check` et `manage.py makemigrations --check --dry-run`.
 - **Tests automatisés** : `.venv\python.exe manage.py test` (≈ 30 s, base SQLite temporaire en
   mémoire, `db.sqlite3` n'est pas touchée). Un seul fichier : `manage.py test tests.test_messagerie`
-  ; un seul test : `manage.py test tests.test_fumee.FumeeTests.test_colleur`. Les tests sont dans
-  le paquet `tests/` à la racine (les dossiers des applications ont un `__init.py__` mal nommé et
-  ne sont pas de vrais paquets : unittest n'y cherche pas). Chaque classe recrée les données de
+  ; un seul test : `manage.py test tests.test_fumee.FumeeTests.test_colleur`. Les tests sont
+  regroupés dans le paquet `tests/` à la racine (ils traversent plusieurs applications). Chaque
+  classe recrée les données de
   démonstration (`tests/outils.py` → `call_command("demo")`) et se connecte par la page d'accueil
   (`TestAvecDonnees.connecter`) ; les mots de passe `admin`/`Secrétariat` y sont fixés, sans
   dépendre de `config.py`. Contenu :
