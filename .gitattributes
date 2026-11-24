@@ -1,0 +1,11 @@
+# Fins de ligne : LF dans le dépôt et dans la copie de travail, quel que soit l'OS
+# (git détecte lui-même les fichiers binaires).
+* text=auto eol=lf
+
+# Configurations Apache destinées à Windows : conservées en CRLF
+e-collewin.conf -text
+e-collewinssl.conf -text
+
+# Bibliothèques tierces : laissées telles quelles
+public/ckeditor/** -text
+public/katex/** -text

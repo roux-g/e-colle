@@ -2,3 +2,7 @@ __pycache__
 *.swp
 ecolle/config.py
 ecolle/debug.py
+
+# Environnement local de développement
+.venv/
+db.sqlite3

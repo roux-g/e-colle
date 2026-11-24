@@ -28,7 +28,7 @@ def is_colleur(user):
 
 def is_colleur_ects(user):
     """Renvoie True si l'utilisateur est authentifié et est un colleur et ECTS est activé, False sinon"""
-    return is_colleur and Config.objects.get_config().ects
+    return is_colleur(user) and Config.objects.get_config().ects
 
 def is_colleur_modif_ects(user):
     """Renvoie True si l'utilisateur est authentifié et est un colleur et ECTS est activé et si les professeurs principaux ont le droit de modifier les matières ECTS, False sinon"""
