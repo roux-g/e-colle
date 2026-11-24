@@ -1,27 +1,22 @@
-<div id="nav"> 
-	<ul id="menu">
-	{% with user.colleur.classeprofprincipal.all as classes %}
-		<li><a href="#">Matières ECTS</a>
-			<ul>
-			{% for classe in classes %}
-				<li><a href="{% url 'ects_matieres' classe.pk %}">{{classe}}</a></li>
-			{% endfor %}
-			</ul>
-		</li>
-		<li><a href="#">Notes ECTS</a>
-			<ul>
-			{% for classe in classes %}
-				<li><a href="{% url 'ects_notes' classe.pk %}">{{classe}}</a></li>
-			{% endfor %}
-			</ul>
-		</li>
-		<li><a href="#">Fiches ECTS</a>
-			<ul>
-			{% for classe in classes %}
-				<li><a href="{% url 'ects_credits' classe.pk %}">{{classe}}</a></li>
-			{% endfor %}
-			</ul>
-		</li>
-	{% endwith %}
-	</ul>
-</div>
+{% with user.colleur.classeprofprincipal.all as classes %}{% with request.resolver_match.url_name as page %}
+<ul class="nav nav-pills ec-sous-nav">
+	<li class="nav-item dropdown">
+		<a class="nav-link dropdown-toggle{% if page == 'ects_matieres' %} active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-book"></i>Matières ECTS</a>
+		<ul class="dropdown-menu">
+			{% for classe in classes %}<li><a class="dropdown-item" href="{% url 'ects_matieres' classe.pk %}">{{ classe }}</a></li>{% endfor %}
+		</ul>
+	</li>
+	<li class="nav-item dropdown">
+		<a class="nav-link dropdown-toggle{% if page == 'ects_notes' %} active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-123"></i>Notes ECTS</a>
+		<ul class="dropdown-menu">
+			{% for classe in classes %}<li><a class="dropdown-item" href="{% url 'ects_notes' classe.pk %}">{{ classe }}</a></li>{% endfor %}
+		</ul>
+	</li>
+	<li class="nav-item dropdown">
+		<a class="nav-link dropdown-toggle{% if page == 'ects_credits' %} active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-file-earmark-pdf"></i>Fiches ECTS</a>
+		<ul class="dropdown-menu">
+			{% for classe in classes %}<li><a class="dropdown-item" href="{% url 'ects_credits' classe.pk %}">{{ classe }}</a></li>{% endfor %}
+		</ul>
+	</li>
+</ul>
+{% endwith %}{% endwith %}

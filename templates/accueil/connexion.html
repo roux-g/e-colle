@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% load customfilter %}
+{% block title %}Connexion{% endblock %}
+{% block body_class %}ec-page-connexion{% endblock %}
+{% block body %}
+<div class="ec-connexion">
+	<div class="card ec-carte-connexion">
+		<div class="card-body">
+			<div class="text-center mb-4">
+				<span class="ec-logo ec-logo-grand"><i class="bi bi-journal-check"></i></span>
+				<h1 class="h3 mt-3 mb-1">{% block titre_connexion %}Connexion{% endblock %}</h1>
+				<p class="text-body-secondary mb-0">{% block sous_titre_connexion %}{% with 0|nometab as etab %}{% if etab %}{{ etab }} · {% endif %}{% endwith %}gestion des colles{% endblock %}</p>
+			</div>
+			{% if error %}
+			<div class="alert alert-danger d-flex gap-2" role="alert"><i class="bi bi-exclamation-triangle"></i><div>Identifiant ou mot de passe incorrect.</div></div>
+			{% endif %}
+			<form method="post">
+				{% csrf_token %}
+				<div class="mb-3">
+					<label class="form-label" for="{{ form.username.id_for_label }}">Identifiant</label>
+					<input class="form-control form-control-lg" type="text" name="{{ form.username.html_name }}" id="{{ form.username.id_for_label }}" value="{{ form.username.value|default_if_none:'' }}" autocomplete="username" autocapitalize="none" spellcheck="false" required{% if form.username.field.widget.attrs.readonly %} readonly{% else %} autofocus{% endif %}>
+				</div>
+				<div class="mb-4">
+					<label class="form-label" for="{{ form.password.id_for_label }}">Mot de passe</label>
+					<div class="input-group input-group-lg">
+						<input class="form-control" type="password" name="{{ form.password.html_name }}" id="{{ form.password.id_for_label }}" autocomplete="current-password" required{% if form.username.field.widget.attrs.readonly %} autofocus{% endif %}>
+						<button class="btn btn-outline-secondary" type="button" data-ec-voir-mdp="{{ form.password.id_for_label }}" title="Afficher le mot de passe" aria-label="Afficher le mot de passe"><i class="bi bi-eye"></i></button>
+					</div>
+				</div>
+				<button class="btn btn-primary btn-lg w-100" type="submit">Se connecter</button>
+			</form>
+			{% block apres_formulaire %}{% endblock %}
+		</div>
+	</div>
+	{% include 'partials/informations.html' %}
+</div>
+{% endblock %}

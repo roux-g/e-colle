@@ -1,0 +1,35 @@
+{% load customfilter %}
+{% get_admin_bdd as admin_bdd %}
+{% with request.resolver_match.url_name as page %}
+<ul class="navbar-nav me-auto">
+	<li class="nav-item"><a class="nav-link{% if page == 'config' %} active{% endif %}" href="{% url 'config' %}"><i class="bi bi-sliders"></i>Configuration</a></li>
+	<li class="nav-item dropdown">
+		<a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-database"></i>Données</a>
+		<ul class="dropdown-menu">
+			<li><a class="dropdown-item" href="{% url 'gestion_classe' %}"><i class="bi bi-people me-2"></i>Classes</a></li>
+			<li><a class="dropdown-item" href="{% url 'gestion_matiere' %}"><i class="bi bi-book me-2"></i>Matières</a></li>
+			<li><a class="dropdown-item" href="{% url 'gestion_etab' %}"><i class="bi bi-building me-2"></i>Établissements</a></li>
+			<li><hr class="dropdown-divider"></li>
+			<li><a class="dropdown-item" href="{% url 'gestion_semaine' %}"><i class="bi bi-calendar-range me-2"></i>Semaines de colle</a></li>
+			<li><a class="dropdown-item" href="{% url 'gestion_ferie' %}"><i class="bi bi-calendar-x me-2"></i>Jours fériés</a></li>
+		</ul>
+	</li>
+	<li class="nav-item dropdown">
+		<a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-person-vcard"></i>Comptes</a>
+		<ul class="dropdown-menu">
+			<li><a class="dropdown-item" href="{% url 'gestion_eleve' %}"><i class="bi bi-mortarboard me-2"></i>Élèves</a></li>
+			<li><a class="dropdown-item" href="{% url 'gestion_colleur' %}"><i class="bi bi-person-workspace me-2"></i>Colleurs</a></li>
+			<li><a class="dropdown-item" href="{% url 'gestion_prof' %}"><i class="bi bi-person-check me-2"></i>Professeurs des classes</a></li>
+		</ul>
+	</li>
+	{% if admin_bdd %}
+	<li class="nav-item dropdown">
+		<a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-tools"></i>Maintenance</a>
+		<ul class="dropdown-menu">
+			<li><a class="dropdown-item" href="{% url 'gestion_sauvebdd' %}"><i class="bi bi-archive me-2"></i>Sauvegardes</a></li>
+			<li><a class="dropdown-item" href="{% url 'gestion_nouvelle_annee' %}"><i class="bi bi-arrow-repeat me-2"></i>Nouvelle année</a></li>
+		</ul>
+	</li>
+	{% endif %}
+</ul>
+{% endwith %}

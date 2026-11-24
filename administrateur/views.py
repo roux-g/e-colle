@@ -769,7 +769,7 @@ def eleve_force_efface(request, eleve_id):
         NoteECTS.objects.filter(eleve=eleve).delete()
         # on efface l'élève
         eleve.delete()
-        messages.error(request,"L'élève a été définitivement effacé")
+        messages.success(request,"L'élève a été définitivement effacé")
         return redirect('gestion_eleve')
     messages.error(request,"L'élève n'a pas pu être effacé")
     return redirect('gestion_eleve')
@@ -883,7 +883,7 @@ def colleur_force_efface(request, colleur_id):
         Message.objects.filter(auteur = colleur.user).delete()
         Destinataire.objects.filter(user = colleur.user).delete()
         colleur.delete()
-        messages.error(request, "Le colleur a été définitivement effacé")
+        messages.success(request, "Le colleur a été définitivement effacé")
         return redirect('gestion_colleur')
     messages.error(request, "Le colleur n'a pas pu être effacé")
     return redirect('gestion_colleur')
@@ -901,7 +901,7 @@ def nouvelle_annee_confirm(request):
     if not GESTION_ADMIN_BDD:
         return HttpResponseForbidden("Vous n'avez pas les droits suffisants pour accéder à cette page")
     command = NouvelleAnnee()
-    messages.error(request, "\n".join(command.reinit()))
+    messages.info(request, "\n".join(command.reinit()))
     return redirect('action_admin')
 
 @ip_filter
@@ -923,13 +923,13 @@ def sauvegarde_bdd(request, media):
     command = Backup()
     try:
         taille, comp = command.json_backup()
-        messages.error(request, "sauvegarde de la base de données effectuée avec succès, taille:{} octets, taux de compression: {:.02f}".format(taille, comp))
+        messages.success(request, "sauvegarde de la base de données effectuée avec succès, taille:{} octets, taux de compression: {:.02f}".format(taille, comp))
     except Exception as e:
         messages.error(request, str(e))
     if media == "1":
         try:
             taille, comp = command.media_backup()
-            messages.error(request, "sauvegarde des fichiers média effectuée avec succès, taille:{} octets, taux de compression: {}".format(taille, comp))
+            messages.success(request, "sauvegarde des fichiers média effectuée avec succès, taille:{} octets, taux de compression: {}".format(taille, comp))
         except Exception as e:
             messages.error(request, str(e))
     return redirect('gestion_sauvebdd')

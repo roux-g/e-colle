@@ -1,106 +1,54 @@
 {% extends 'base.html' %}
 {% load static %}
 {% load customfilter %}
-{% block nav %}
-<div id="nav"> 
-	<ul id="menu" style="position: relative;z-index: 10;">
-		<li><a href="#">Notes</a>
-			<ul>
-		{% for classe in user.colleur.classes.all %}
+{% block body %}
+<div class="ec-titre">
+	<div>
+		<h1>Bonjour {{ user.first_name|title }}</h1>
+		{% with request.session.matiere|get_matiere as matiere %}{% if matiere %}
+		<p class="ec-sous-titre">Matière courante : <span class="ec-puce" style="background:{{ matiere.couleur }}"></span> {{ matiere.nomcomplet|default:matiere.nom|title }}{% if user.colleur.matieres.count > 1 %} · <span class="text-body-secondary">changez-la depuis le menu de votre compte</span>{% endif %}</p>
+		{% endif %}{% endwith %}
+	</div>
+	<div class="ec-actions">
+		<a class="btn btn-outline-secondary" href="{% url 'agenda_colleur' %}"><i class="bi bi-calendar-week"></i>Mon agenda</a>
+		<a class="btn btn-outline-secondary" href="{% url 'decompte_colleur' %}"><i class="bi bi-clock-history"></i>Décompte</a>
+	</div>
+</div>
+
+{% include 'partials/informations.html' %}
+
+<h2 class="ec-section">Mes classes</h2>
+<div class="ec-grille">
+	{% get_ects as ects %}
+	{% for classe in user.colleur.classes.all %}
+	<section class="card ec-carte-classe">
+		<div class="card-header"><i class="bi bi-people"></i>{{ classe.nom }}{% if classe.profprincipal == user.colleur %}<span class="badge text-bg-primary ms-auto">Prof. principal</span>{% endif %}</div>
+		<div class="list-group list-group-flush">
 			{% if request.session.matiere in classe.matierespk %}
-				<li><a href="{% url 'note_colleur' classe.pk %}">{{classe.nom}}</a></li>
+			<a class="list-group-item list-group-item-action" href="{% url 'note_colleur' classe.pk %}"><i class="bi bi-pencil-square"></i>Noter / mes notes</a>
+			<a class="list-group-item list-group-item-action" href="{% url 'resultat_colleur' classe.pk %}"><i class="bi bi-bar-chart-line"></i>Résultats</a>
+			<a class="list-group-item list-group-item-action" href="{% url 'programme_colleur' classe.pk %}"><i class="bi bi-list-check"></i>Programmes de colle</a>
 			{% endif %}
-		{% endfor %}
-			</ul>
-		</li>
-		<li><a href="#">Résultats</a>
-			<ul>
-		{% for classe in user.colleur.classes.all %}
+			<a class="list-group-item list-group-item-action" href="{% url 'colloscope_colleur' 0 classe.pk %}"><i class="bi bi-calendar3"></i>Colloscope</a>
 			{% if request.session.matiere in classe.matierespk %}
-				<li><a href="{% url 'resultat_colleur' classe.pk %}">{{classe.nom}}</a></li>
+			<a class="list-group-item list-group-item-action" href="{% url 'trombinoscope_colleur' classe.pk %}"><i class="bi bi-person-badge"></i>Trombinoscope</a>
 			{% endif %}
-		{% endfor %}
-			</ul>
-		</li>
-		<li><a href="#">Programme</a>
-			<ul>
-		{% for classe in user.colleur.classes.all %}
-			{% if request.session.matiere in classe.matierespk %}
-				<li><a href="{%  url 'programme_colleur' classe.pk %}">{{classe.nom}}</a></li>
+			{% for prof in user.colleur.allprofs %}{% if prof.classe == classe and request.session.matiere == prof.matiere.pk %}
+			<a class="list-group-item list-group-item-action" href="{% url 'colleur_devoirs' classe.pk %}"><i class="bi bi-folder2-open"></i>Documents et devoirs</a>
+			{% endif %}{% endfor %}
+			{% if user.colleur.modifgroupe and classe in user.colleur.classeGroupes %}
+			<a class="list-group-item list-group-item-action" href="{% url 'groupe_colleur' classe.pk %}"><i class="bi bi-diagram-3"></i>Groupes de colle</a>
 			{% endif %}
-		{% endfor %}
-			</ul>
-		</li>
-		<li><a href="#">Colloscope</a>
-			<ul>
-		{% for classe in user.colleur.classes.all %}
-				<li><a href="{% url 'colloscope_colleur' 0 classe.pk %}">{{classe.nom}}</a></li>
-		{% endfor %}
-			</ul>
-		</li>
-		<li><a href="{% url 'agenda_colleur' %}">Agenda</a></li>
-		{% if request.session.matiere in user.colleur.allprofsmatieres %}
-		<li><a href="#">Documents</a>
-			<ul>
-				{% for prof in user.colleur.allprofs %}
-				{% if request.session.matiere == prof.matiere.pk %}
-				<li><a href="{% url 'colleur_devoirs' prof.classe.pk %}">{{prof.classe}}</a></li>
-				{% endif %}
-				{% endfor %}
-			</ul>
-		</li>
-		{% endif %}
-		<li><a href="{% url 'decompte_colleur' %}">Décompte</a></li>
-		{% if user.colleur.modifgroupe %}
-		<li><a href="#">Groupes</a>
-			<ul>
-		{% for classe in user.colleur.classeGroupes %}
-			<li><a href="{% url 'groupe_colleur' classe.pk %}">{{classe.nom}}</a></li>
-		{% endfor %}
-			</ul>
-		</li>
-		{% endif %}
-		{% with user.colleur.classeprofprincipal.all as classes %}
-		{% if classes %}
-		<li><a href="#">Élèves</a>
-			<ul>
-			{% for classe in classes %}
-				<li><a href="{% url 'eleves_colleur' classe.pk %}">{{classe}}</a></li>
-			{% endfor %}
-			</ul>
-		</li>
-		{% endif %}
-		{% endwith %}
-		{% get_ects as ects %}
-		{% if ects %}
-		{% with user.colleur.ectsclasses as classes %}
-		{% if classes %}
-		<li><a href="#">ECTS</a>
-			<ul>
-			{% for classe in classes %}
-				<li><a href="{% url 'ects_notes' classe.pk %}">{{classe}}</a></li>
-			{% endfor %}
-			</ul>
-		</li>
-		{% endif %}
-		{% endwith %}
-		{% endif %}
-		{% with user.colleur.allMatieresPlanches as matieresplanches %}
-		{% for matiere in matieresplanches %}
-		{% if request.session.matiere == matiere.pk %}
-		<li><a href="{% url 'colleur_planches' %}">Planches</a></li>
-		{% endif %}
-		{% endfor%}
-		{% endwith %}
-		<li><a href="#">Trombi</a>
-			<ul>
-		{% for classe in user.colleur.classes.all %}
-			{% if request.session.matiere in classe.matierespk %}
-				<li><a href="{% url 'trombinoscope_colleur' classe.pk %}">{{classe.nom}}</a></li>
+			{% if classe.profprincipal == user.colleur %}
+			<a class="list-group-item list-group-item-action" href="{% url 'eleves_colleur' classe.pk %}"><i class="bi bi-person-lines-fill"></i>Élèves</a>
 			{% endif %}
-		{% endfor %}
-			</ul>
-		</li>
-	</ul>
+			{% if ects and classe in user.colleur.ectsclasses %}
+			<a class="list-group-item list-group-item-action" href="{% url 'ects_notes' classe.pk %}"><i class="bi bi-award"></i>Crédits ECTS</a>
+			{% endif %}
+		</div>
+	</section>
+	{% empty %}
+	<p class="text-body-secondary">Aucune classe ne vous est encore attribuée.</p>
+	{% endfor %}
 </div>
 {% endblock %}

@@ -1,17 +1,25 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block nav %}
-<div id="nav"> 
-	<ul id="menu">
-		<li><a href="{% url 'bilan_eleve' %}">Bilan</a></li>
-		<li><a href="{% url 'note_eleve' %}">Notes</a></li>
-		<li><a href="{% url 'programme_eleve' %}">Programme</a></li>
-		<li><a href="{% url 'colloscope_eleve' %}">Colloscope</a></li>
-		<li><a href="{% url 'agenda_eleve' %}">Agenda</a></li>
-		<li><a href="{% url 'eleve_devoirs' %}">Documents</a></li>
-		{% if request.user.eleve.classe.hasPlanches %}
-		<li><a href="{% url 'eleve_planches' %}">Planches</a></li>
-		{% endif %}
-	</ul>
+{% load customfilter %}
+{% block body %}
+<div class="ec-titre">
+	<div>
+		<h1>Bonjour {{ user.first_name|title }}</h1>
+		<p class="ec-sous-titre">{{ user.eleve.classe.nom }}{% if user.eleve.groupe %} · groupe de colle {{ user.eleve.groupe.nom }}{% endif %}{% if user.eleve.lv1 %} · LV1 : {{ user.eleve.lv1.nom|title }}{% endif %}{% if user.eleve.lv2 %} · LV2 : {{ user.eleve.lv2.nom|title }}{% endif %}</p>
+	</div>
+</div>
+
+{% include 'partials/informations.html' %}
+
+<div class="ec-grille ec-grille-tuiles">
+	<a class="ec-tuile" href="{% url 'agenda_eleve' %}"><i class="bi bi-calendar-week"></i><span><strong>Agenda</strong><small>Mes prochaines colles</small></span></a>
+	<a class="ec-tuile" href="{% url 'note_eleve' %}"><i class="bi bi-123"></i><span><strong>Notes</strong><small>Toutes mes notes de colle</small></span></a>
+	<a class="ec-tuile" href="{% url 'bilan_eleve' %}"><i class="bi bi-graph-up"></i><span><strong>Bilan</strong><small>Moyennes et rangs</small></span></a>
+	<a class="ec-tuile" href="{% url 'programme_eleve' %}"><i class="bi bi-list-check"></i><span><strong>Programmes</strong><small>Programmes de colle</small></span></a>
+	<a class="ec-tuile" href="{% url 'colloscope_eleve' %}"><i class="bi bi-calendar3"></i><span><strong>Colloscope</strong><small>Planning de la classe</small></span></a>
+	<a class="ec-tuile" href="{% url 'eleve_devoirs' %}"><i class="bi bi-folder2-open"></i><span><strong>Documents</strong><small>Devoirs, TD, cours</small></span></a>
+	{% if request.user.eleve.classe.hasPlanches %}
+	<a class="ec-tuile" href="{% url 'eleve_planches' %}"><i class="bi bi-easel"></i><span><strong>Planches</strong><small>Inscriptions aux planches</small></span></a>
+	{% endif %}
 </div>
 {% endblock %}

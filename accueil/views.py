@@ -1,10 +1,10 @@
 #-*- coding: utf-8 -*-
 from django.http import HttpResponseForbidden, Http404, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth import logout
+from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from accueil.models import Classe, Matiere, Colleur, Message, Destinataire, Eleve, Config, Prof
-from accueil.forms import UserForm, UserProfprincipalForm, UserProfForm, SelectMessageForm, EcrireForm, ReponseForm
+from accueil.forms import ConnexionForm, UserForm, UserProfprincipalForm, UserProfForm, SelectMessageForm, EcrireForm, ReponseForm
 from django.contrib import messages as messagees
 from ecolle.settings import IP_FILTRE_ADMIN, IP_FILTRE_ADRESSES
 import re
@@ -12,33 +12,50 @@ import qrcode as qr
 from django.db.models import Q
 from io import BytesIO
 
+def ip_admin_autorisee(request):
+	"""Renvoie True si l'adresse IP de la requête peut accéder à l'espace administrateur"""
+	if not IP_FILTRE_ADMIN:
+		return True
+	user_ip = request.META['REMOTE_ADDR']
+	return any(re.compile(ip).match(user_ip) for ip in IP_FILTRE_ADRESSES)
+
+def redirection_role(request, user):
+	"""Renvoie la redirection vers l'espace correspondant au rôle de l'utilisateur, ou None"""
+	if user.username == "admin":
+		return redirect('action_admin')
+	if user.username == "Secrétariat":
+		return redirect('action_secret')
+	if user.colleur:
+		return redirect('action_colleur')
+	if user.eleve:
+		return redirect('action_eleve')
+	return None
+
 def home(request):
-	"""Renvoie la vue d'accueil ou, si l'utilisateur est déjà identifié, redirige vers la section adéquate"""
-	user=request.user
+	"""Page de connexion unique : identifie l'utilisateur et le redirige vers l'espace de son rôle
+	(élève, colleur, secrétariat ou administrateur). S'il est déjà connecté, le redirige directement."""
+	user = request.user
 	if user.is_authenticated:
-		if user.username=="admin":
-			return redirect('action_admin')
-		elif user.username=="Secrétariat":
-			return redirect('action_secret')
-		elif user.colleur:
-			return redirect('action_colleur')
-		elif user.eleve:
-			return redirect('action_eleve')
-	classes=Classe.objects.all()
-	matieres=list(Matiere.objects.all())
-	for i in range(len(matieres)-1,0,-1):
-		if matieres[i].nom.lower() == matieres[i-1].nom.lower():
-			matieres.pop(i)
-	show_admin=True
-	if IP_FILTRE_ADMIN:
-		show_admin=False
-		user_ip = request.META['REMOTE_ADDR']
-		for ip in IP_FILTRE_ADRESSES:
-			authenticated_by_ip = re.compile(ip).match(user_ip)
-			if authenticated_by_ip:
-				show_admin = True
-				break
-	return render(request,'accueil/home.html',{'classes':classes,'matieres':matieres,'show_admin':show_admin})
+		reponse = redirection_role(request, user)
+		if reponse:
+			return reponse
+	error = False
+	form = ConnexionForm(request.POST or None)
+	if form.is_valid():
+		user = authenticate(username=form.cleaned_data['username'], password=form.cleaned_data['password'])
+		autorise = (user is not None and user.is_active
+			and (user.username != "admin" or ip_admin_autorisee(request))
+			and (not user.colleur or user.colleur.matieres.exists()))
+		if autorise:
+			login(request, user)
+			if user.colleur:
+				request.session['matiere'] = user.colleur.matieres.all()[0].pk
+			reponse = redirection_role(request, user)
+			if reponse:
+				return reponse
+			logout(request)
+		error = True
+	return render(request, 'accueil/home.html', {'form': form, 'error': error})
 
 def deconnexion(request):
 	"""Déconnecte l'utilisateur courant et redirige vers la page d'accueil"""
@@ -121,7 +138,7 @@ def ecrire(request):
 	form=EcrireForm(request.user,request.POST or None,request.FILES or None, instance = message)
 	if form.is_valid():
 		form.save()
-		messagees.error(request, "Message envoyé")
+		messagees.success(request, "Message envoyé")
 		return redirect('messages')
 	return render(request,"accueil/ecrire.html",{'form':form})
 
@@ -138,7 +155,7 @@ def repondre(request,message_id):
 	form = ReponseForm(message, False, request.user, request.POST or None, request.FILES or None, initial = {'destinataire': reponse.listedestinataires }, instance = reponse)
 	if form.is_valid():
 		form.save()
-		messagees.error(request, "Message envoyé")
+		messagees.success(request, "Message envoyé")
 		destinataire.reponses +=1
 		destinataire.save()
 		return redirect('messages')
@@ -165,7 +182,7 @@ def repondreatous(request,message_id):
 	form = ReponseForm(message, destinataires, request.user, request.POST or None, request.FILES or None, initial = {"destinataire": listedestinataires}, instance = reponse)
 	if form.is_valid():
 		form.save()
-		messagees.error(request, "Message envoyé")
+		messagees.success(request, "Message envoyé")
 		if message.auteur != request.user:
 			desti.reponses +=1
 			desti.save()

@@ -2,16 +2,17 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 from . import Destinataire, Information
 
-from ecolle.settings import DEFAULT_CSS
 
 class User(AbstractUser):
     eleve = models.OneToOneField("Eleve", null=True, on_delete=models.CASCADE)
     colleur = models.OneToOneField("Colleur", null=True, on_delete=models.CASCADE)
+    THEMES = (('auto', "Automatique (selon l'appareil)"), ('clair', 'Clair'), ('sombre', 'Sombre'))
+    # le champ s'appelle « css » pour des raisons historiques (il contenait le nom d'une feuille de style)
     css = models.CharField(
-        verbose_name="Style préféré",
-        default = DEFAULT_CSS,
-        choices = ((DEFAULT_CSS, 'classique'), ('new_style.css', 'épuré')),
-        max_length = 50,
+        verbose_name="Thème",
+        default='auto',
+        choices=THEMES,
+        max_length=50,
     )
 
     def totalmessages(self):

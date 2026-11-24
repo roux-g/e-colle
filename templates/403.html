@@ -1,5 +1,11 @@
 {% extends 'base.html' %}
-
+{% block title %}Accès refusé{% endblock %}
 {% block body %}
-<div class="error">ERREUR 403 - Droits insuffisants pour accéder à cette page</div>
+<div class="ec-erreur">
+	<i class="bi bi-shield-lock"></i>
+	<p class="ec-erreur-code">Erreur 403</p>
+	<h1>Accès refusé</h1>
+	<p>Vous n'avez pas les droits nécessaires pour accéder à cette page.</p>
+	<a class="btn btn-primary" href="{% url 'accueil' %}"><i class="bi bi-house"></i>Retour à l'accueil</a>
+</div>
 {% endblock %}

@@ -20,7 +20,7 @@ ADMINS = (
     ('admin', EMAIL_ADMIN),
 )
 
-DEFAULT_CSS = "style.css"
+DEFAULT_CSS = "style.css"  # utilisé seulement par la migration historique 0010 ; le thème est désormais User.css (auto/clair/sombre)
 
 DATABASES = {
     'default': {

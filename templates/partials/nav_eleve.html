@@ -1,0 +1,14 @@
+{% load customfilter %}
+{% with request.resolver_match.url_name as page %}
+<ul class="navbar-nav me-auto">
+	<li class="nav-item"><a class="nav-link{% if page == 'bilan_eleve' %} active{% endif %}" href="{% url 'bilan_eleve' %}"><i class="bi bi-graph-up"></i>Bilan</a></li>
+	<li class="nav-item"><a class="nav-link{% if page == 'note_eleve' %} active{% endif %}" href="{% url 'note_eleve' %}"><i class="bi bi-123"></i>Notes</a></li>
+	<li class="nav-item"><a class="nav-link{% if page == 'programme_eleve' %} active{% endif %}" href="{% url 'programme_eleve' %}"><i class="bi bi-list-check"></i>Programmes</a></li>
+	<li class="nav-item"><a class="nav-link{% if page == 'colloscope_eleve' %} active{% endif %}" href="{% url 'colloscope_eleve' %}"><i class="bi bi-calendar3"></i>Colloscope</a></li>
+	<li class="nav-item"><a class="nav-link{% if page == 'agenda_eleve' %} active{% endif %}" href="{% url 'agenda_eleve' %}"><i class="bi bi-calendar-week"></i>Agenda</a></li>
+	<li class="nav-item"><a class="nav-link{% if page == 'eleve_devoirs' or page == 'eleve_tds' or page == 'eleve_cours' or page == 'eleve_autre' %} active{% endif %}" href="{% url 'eleve_devoirs' %}"><i class="bi bi-folder2-open"></i>Documents</a></li>
+	{% if request.user.eleve.classe.hasPlanches %}
+	<li class="nav-item"><a class="nav-link{% if page == 'eleve_planches' %} active{% endif %}" href="{% url 'eleve_planches' %}"><i class="bi bi-easel"></i>Planches</a></li>
+	{% endif %}
+</ul>
+{% endwith %}

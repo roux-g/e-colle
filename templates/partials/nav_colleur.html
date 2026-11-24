@@ -1,0 +1,79 @@
+{% load customfilter %}
+{% with user.colleur.classes.all as classes %}
+<ul class="navbar-nav me-auto">
+	<li class="nav-item dropdown">
+		<a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-pencil-square"></i>Notes</a>
+		<ul class="dropdown-menu">
+			{% for classe in classes %}{% if request.session.matiere in classe.matierespk %}
+			<li><a class="dropdown-item" href="{% url 'note_colleur' classe.pk %}">{{ classe.nom }}</a></li>
+			{% endif %}{% endfor %}
+		</ul>
+	</li>
+	<li class="nav-item dropdown">
+		<a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-bar-chart-line"></i>Résultats</a>
+		<ul class="dropdown-menu">
+			{% for classe in classes %}{% if request.session.matiere in classe.matierespk %}
+			<li><a class="dropdown-item" href="{% url 'resultat_colleur' classe.pk %}">{{ classe.nom }}</a></li>
+			{% endif %}{% endfor %}
+		</ul>
+	</li>
+	<li class="nav-item dropdown">
+		<a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-list-check"></i>Programmes</a>
+		<ul class="dropdown-menu">
+			{% for classe in classes %}{% if request.session.matiere in classe.matierespk %}
+			<li><a class="dropdown-item" href="{% url 'programme_colleur' classe.pk %}">{{ classe.nom }}</a></li>
+			{% endif %}{% endfor %}
+		</ul>
+	</li>
+	<li class="nav-item dropdown">
+		<a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-calendar3"></i>Colloscope</a>
+		<ul class="dropdown-menu">
+			{% for classe in classes %}
+			<li><a class="dropdown-item" href="{% url 'colloscope_colleur' 0 classe.pk %}">{{ classe.nom }}</a></li>
+			{% endfor %}
+		</ul>
+	</li>
+	<li class="nav-item"><a class="nav-link" href="{% url 'agenda_colleur' %}"><i class="bi bi-calendar-week"></i>Agenda</a></li>
+	{% if request.session.matiere in user.colleur.allprofsmatieres %}
+	<li class="nav-item dropdown">
+		<a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-folder2-open"></i>Documents</a>
+		<ul class="dropdown-menu">
+			{% for prof in user.colleur.allprofs %}{% if request.session.matiere == prof.matiere.pk %}
+			<li><a class="dropdown-item" href="{% url 'colleur_devoirs' prof.classe.pk %}">{{ prof.classe }}</a></li>
+			{% endif %}{% endfor %}
+		</ul>
+	</li>
+	{% endif %}
+	{% with user.colleur.allMatieresPlanches as matieresplanches %}{% for matiere in matieresplanches %}{% if request.session.matiere == matiere.pk %}
+	<li class="nav-item"><a class="nav-link" href="{% url 'colleur_planches' %}"><i class="bi bi-easel"></i>Planches</a></li>
+	{% endif %}{% endfor %}{% endwith %}
+	<li class="nav-item dropdown">
+		<a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-three-dots"></i>Plus</a>
+		<ul class="dropdown-menu">
+			<li><a class="dropdown-item" href="{% url 'decompte_colleur' %}"><i class="bi bi-clock-history me-2"></i>Décompte des heures</a></li>
+			<li><h6 class="dropdown-header">Trombinoscope</h6></li>
+			{% for classe in classes %}{% if request.session.matiere in classe.matierespk %}
+			<li><a class="dropdown-item" href="{% url 'trombinoscope_colleur' classe.pk %}">{{ classe.nom }}</a></li>
+			{% endif %}{% endfor %}
+			{% if user.colleur.modifgroupe %}
+			<li><h6 class="dropdown-header">Groupes de colle</h6></li>
+			{% for classe in user.colleur.classeGroupes %}
+			<li><a class="dropdown-item" href="{% url 'groupe_colleur' classe.pk %}">{{ classe.nom }}</a></li>
+			{% endfor %}
+			{% endif %}
+			{% with user.colleur.classeprofprincipal.all as classespp %}{% if classespp %}
+			<li><h6 class="dropdown-header">Élèves (professeur principal)</h6></li>
+			{% for classe in classespp %}
+			<li><a class="dropdown-item" href="{% url 'eleves_colleur' classe.pk %}">{{ classe }}</a></li>
+			{% endfor %}
+			{% endif %}{% endwith %}
+			{% get_ects as ects %}{% if ects %}{% with user.colleur.ectsclasses as classesects %}{% if classesects %}
+			<li><h6 class="dropdown-header">Crédits ECTS</h6></li>
+			{% for classe in classesects %}
+			<li><a class="dropdown-item" href="{% url 'ects_notes' classe.pk %}">{{ classe }}</a></li>
+			{% endfor %}
+			{% endif %}{% endwith %}{% endif %}
+		</ul>
+	</li>
+</ul>
+{% endwith %}

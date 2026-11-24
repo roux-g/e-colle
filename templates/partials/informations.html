@@ -1,0 +1,11 @@
+{% load customfilter %}{% get_informations user as infos %}
+{% if infos %}
+<section class="ec-infos" aria-label="Informations">
+	{% for info in infos %}
+	<article class="ec-info">
+		<div class="ec-info-entete"><i class="bi bi-megaphone"></i>{{ info.get_expediteur_display }} · {{ info.date|date:"l j F Y" }}{% if user.username == 'admin' or user.username == 'Secrétariat' %} · <span class="text-body-secondary">pour : {{ info.get_destinataire_display|lower }}</span>{% endif %}</div>
+		<div class="ec-info-corps">{{ info.message|safe }}</div>
+	</article>
+	{% endfor %}
+</section>
+{% endif %}

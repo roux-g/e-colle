@@ -1,26 +1,40 @@
 {% extends 'base.html' %}
 {% load customfilter %}
-{% block nav %}
-<div id="nav"> 
-	<ul id="menu">
-		<li><a href="{% url 'config' %}" title="configuration du site">Configuration</a></li>
-		<li><a href="{% url 'gestion_matiere' %}" title="gestion des matières">Matières</a></li>
-		<li><a href="{% url 'gestion_classe' %}" title="gestion des classes">Classes</a></li>
-		<li><a href="{% url 'gestion_etab' %}" title="gestion des établissements">Établissements</a></li>
-		<li><a href="{% url 'gestion_eleve' %}" title="gestion des élèves">Élèves</a></li>
-		<li><a href="{% url 'gestion_colleur' %}" title="gestion des colleurs">Colleurs</a></li>
-		<li><a href="{% url 'gestion_prof' %}" title="gestion des professeurs des classess">Professeurs</a></li>
-		<li><a href="{% url 'gestion_semaine' %}" title="gestion des semaines">Semaines</a></li>
-		<li><a href="{% url 'gestion_ferie' %}" title="gestion des jours fériés">Jours fériés</a></li>
-		{% get_admin_bdd as admin_bdd %}
-		{% if admin_bdd %}
-		<li><a href="#">Maintenance</a>
-			<ul>
-				<li><a href="{% url 'gestion_sauvebdd' %}" title="faire une souvegarde de la base de données ou restaurer à une sauvegarde antérieure">Sauvegardes</a></li>
-				<li><a href="{% url 'gestion_nouvelle_annee' %}" title="Nettoyer la base de données entre 2 années">nouvelle année</a></li>
-			</ul>
-		</li>
-		{% endif %}
-	</ul>
+{% block body %}
+<div class="ec-titre">
+	<div>
+		<h1>Administration</h1>
+		<p class="ec-sous-titre">Configuration du site et gestion des données de base</p>
+	</div>
+	<div class="ec-actions">
+		<a class="btn btn-outline-secondary" href="{% url 'information_admin' %}"><i class="bi bi-megaphone"></i>Informations d'accueil</a>
+	</div>
 </div>
+
+{% include 'partials/informations.html' %}
+
+<h2 class="ec-section">Données de base</h2>
+<div class="ec-grille ec-grille-tuiles">
+	<a class="ec-tuile" href="{% url 'config' %}"><i class="bi bi-sliders"></i><span><strong>Configuration</strong><small>Établissement, droits, options</small></span></a>
+	<a class="ec-tuile" href="{% url 'gestion_classe' %}"><i class="bi bi-people"></i><span><strong>Classes</strong><small>Classes, matières, photos</small></span></a>
+	<a class="ec-tuile" href="{% url 'gestion_matiere' %}"><i class="bi bi-book"></i><span><strong>Matières</strong><small>Durées, langues, couleurs</small></span></a>
+	<a class="ec-tuile" href="{% url 'gestion_semaine' %}"><i class="bi bi-calendar-range"></i><span><strong>Semaines</strong><small>Calendrier des colles</small></span></a>
+	<a class="ec-tuile" href="{% url 'gestion_ferie' %}"><i class="bi bi-calendar-x"></i><span><strong>Jours fériés</strong><small>Jours sans colle</small></span></a>
+	<a class="ec-tuile" href="{% url 'gestion_etab' %}"><i class="bi bi-building"></i><span><strong>Établissements</strong><small>Établissements des colleurs</small></span></a>
+</div>
+
+<h2 class="ec-section">Comptes</h2>
+<div class="ec-grille ec-grille-tuiles">
+	<a class="ec-tuile" href="{% url 'gestion_eleve' %}"><i class="bi bi-mortarboard"></i><span><strong>Élèves</strong><small>Ajout, import CSV, modification</small></span></a>
+	<a class="ec-tuile" href="{% url 'gestion_colleur' %}"><i class="bi bi-person-workspace"></i><span><strong>Colleurs</strong><small>Ajout, import CSV, modification</small></span></a>
+	<a class="ec-tuile" href="{% url 'gestion_prof' %}"><i class="bi bi-person-check"></i><span><strong>Professeurs</strong><small>Enseignants et droits par classe</small></span></a>
+</div>
+
+{% get_admin_bdd as admin_bdd %}{% if admin_bdd %}
+<h2 class="ec-section">Maintenance</h2>
+<div class="ec-grille ec-grille-tuiles">
+	<a class="ec-tuile" href="{% url 'gestion_sauvebdd' %}"><i class="bi bi-archive"></i><span><strong>Sauvegardes</strong><small>Sauvegarder ou restaurer la base</small></span></a>
+	<a class="ec-tuile" href="{% url 'gestion_nouvelle_annee' %}"><i class="bi bi-arrow-repeat"></i><span><strong>Nouvelle année</strong><small>Nettoyer entre deux années</small></span></a>
+</div>
+{% endif %}
 {% endblock %}

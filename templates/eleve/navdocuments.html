@@ -1,8 +1,8 @@
-<div id="nav"> 
-	<ul id="menu">
-		<li><a href="{% url 'eleve_devoirs' %}">Devoirs</a></li>
-		<li><a href="{% url 'eleve_tds' %}">TDs</a></li>
-		<li><a href="{% url 'eleve_cours' %}">Cours</a></li>
-		<li><a href="{% url 'eleve_autre' %}">Autres</a></li>
-	</ul>
-</div>
+{% with request.resolver_match.url_name as page %}
+<ul class="nav nav-pills ec-sous-nav">
+	<li class="nav-item"><a class="nav-link{% if page == 'eleve_devoirs' %} active{% endif %}" href="{% url 'eleve_devoirs' %}"><i class="bi bi-file-earmark-text"></i>Devoirs</a></li>
+	<li class="nav-item"><a class="nav-link{% if page == 'eleve_tds' %} active{% endif %}" href="{% url 'eleve_tds' %}"><i class="bi bi-file-earmark-ruled"></i>TD</a></li>
+	<li class="nav-item"><a class="nav-link{% if page == 'eleve_cours' %} active{% endif %}" href="{% url 'eleve_cours' %}"><i class="bi bi-journal-text"></i>Cours</a></li>
+	<li class="nav-item"><a class="nav-link{% if page == 'eleve_autre' %} active{% endif %}" href="{% url 'eleve_autre' %}"><i class="bi bi-files"></i>Autres</a></li>
+</ul>
+{% endwith %}

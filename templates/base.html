@@ -1,104 +1,117 @@
-{% load static %}
-{% load customfilter %}
-<!DOCTYPE html>
-<html lang="fr">
+{% load static %}{% load customfilter %}<!DOCTYPE html>
+<html lang="fr" data-theme-pref="{% if user.is_authenticated %}{{ user.css }}{% else %}auto{% endif %}">
 <head>
-	<meta charset="utf-8"/>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{% block title %}e-colle{% endblock %}{% with 0|nometab as etab %}{% if etab %} · {{ etab }}{% endif %}{% endwith %}</title>
 	<link rel="icon" href="{% static 'images/calendar-48px.png' %}">
-    {% if user.is_authenticated %}
-       {% with 'css/'|add:user.css as css_static %} 
-	     <link rel="stylesheet" href="{% static css_static %}" />
-       {% endwith %}
-    {% else %} 
-    	{% get_css as default_css %}
-	   <link rel="stylesheet" href="{% static default_css %}" />
-    {% endif %} 
-	<title>e-colle v2.5</title>
-
-
+	<script>
+	/* thème : appliqué avant l'affichage pour éviter un flash */
+	(function () {
+		var root = document.documentElement, pref = root.dataset.themePref || 'auto';
+		var sombre = pref === 'sombre' || (pref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+		root.setAttribute('data-bs-theme', sombre ? 'dark' : 'light');
+	})();
+	</script>
+	<link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+	<link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+	<link rel="stylesheet" href="{% static 'css/ecolle.css' %}">
+	{% block head %}{% endblock %}
 </head>
-<body id="body">
-	<div id="bloc">
-		<div class="cote">
-			{% if user.is_authenticated %}
-			{% if user.colleur %}
-			<ul class="accueil">
-				<li>{{user.first_name|title}}<br>{{user.last_name|upper}}</li>
-				{% for matiere in user.colleur.matieres.all %}<li> {% if  request.session.matiere != matiere.pk %}<a href="{% url 'changemat_colleur' matiere.pk %}">{{matiere}}</a>{% else %}{{matiere}}{% endif %}</li>{% endfor %}
-			</ul>
-			{% elif user.eleve %}
-			<ul class="accueil">
-				<li>{{user.first_name|title}}<br>{{user.last_name|upper}}</li>
-				<li>{{user.eleve.classe.nom}}</li>
-				{% if user.eleve.lv1 %}
-				<li>LV1: {{user.eleve.lv1.nom|title}}</li>
-				{% endif %}
-				{% if user.eleve.lv2 %}
-				<li>LV2: {{user.eleve.lv2.nom|title}}</li>
-				{% endif %}
-			</ul>
-			{% elif user.username == 'admin' %}
-			<ul class="accueil">
-				<li>Administrateur</li>
-			</ul>
-			{% elif user.username == 'Secrétariat' %}
-			<ul class="accueil">
-				<li>Secrétariat</li>
-			</ul>
-			{% endif %}
-			{% endif %}
-		</div>
-		<div id="bloc_page">
-                  <div id="header"><h1><a href="{%url 'accueil' %}">Gestionnaire de colles</a><br/><!-- nom établissement -->{{0|nometab}}</h1></div>
-			{% block nav%}
-			{% endblock %}
-			{% block message %}
-			{% if messages %}
-    		{% for message in messages %}
-  			  <div {% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message|linebreaksbr}}</div>
-			{% endfor %}
-			{% endif %}
-			{% endblock %}
-			{% block body %}
-			{% endblock %}
-		</div>
-		<div class="cote">
-			<ul class="accueil">
-				{% if user.is_authenticated %}
-				<li><a href="{% url 'deconnexion' %}">Déconnexion</a></li>
-				<li><a href="{% url 'profil' %}">Modifier profil</a></li>
-				{% if user.username == 'admin' %}
-				<li><a href="{% url 'information_admin' %}" title="Gestion des informations page d'accueil">Informations</a></li>
-				{% elif user.username == 'Secrétariat' %}
-				<li><a href="{% url 'information_secret' %}" title="Gestion des informations page d'accueil">Informations</a></li>
-				{% endif %}
-				<li><a {% if user.messagesnonlus %} style="{% for i in 'xxxx' %} background: {% cycle '' '-moz-' '-o-' '-webkit-'%}linear-gradient(top, #FF0000,  #0f0f0f) ;{% endfor %}" {% endif %} href="{% url 'messages' %}">Messages({{user.messagesnonlus}}/{{user.totalmessages}})</a></li>
-				{% if user.colleur or user.eleve %}
-				{% get_app_mobile as app_mobile %}
-				{% if app_mobile %}
-				<li><a href="{% url 'qrcode' %}">QR code</a></li>
-				{% endif %}
-				{% endif %}
-				{% endif %}
-			</ul>
-		</div>
-		{% with user.get_info as infos %}
-		{% for info in infos %}
-		<div class="information">
-			[{{info.date|date:'l d F Y'}}/{% if info.expediteur == 1 %}Administrateur{% else %}Secrétariat{% endif %}]<br/>
-			{{info.message|safe}}
-		</div>
-		{% endfor %}
-		{% endwith %}
+<body class="{% block body_class %}{% endblock %}">
+<a class="visually-hidden-focusable" href="#contenu">Aller au contenu</a>
 
-		{% get_info as infos %}
-		{% if infos%}
-		<div class="information">
-			{{infos|safe}}
+<nav class="navbar navbar-expand-xl sticky-top ec-navbar" aria-label="Navigation principale">
+	<div class="container-fluid ec-container">
+		<a class="navbar-brand ec-brand" href="{% url 'accueil' %}">
+			<span class="ec-logo"><i class="bi bi-journal-check"></i></span>
+			<span class="d-flex flex-column lh-1">
+				<span class="ec-brand-nom">e-colle</span>
+				{% with 0|nometab as etab %}{% if etab %}<small class="ec-brand-etab">{{ etab }}</small>{% endif %}{% endwith %}
+			</span>
+		</a>
+		{% if user.is_authenticated %}
+		<div class="d-flex align-items-center gap-1 order-xl-last ms-auto">
+			<a class="nav-link ec-icone position-relative" href="{% url 'messages' %}" title="Messages">
+				<i class="bi bi-envelope{% if user.messagesnonlus %}-exclamation{% endif %}"></i>
+				{% if user.messagesnonlus %}<span class="badge rounded-pill text-bg-danger ec-pastille">{{ user.messagesnonlus }}<span class="visually-hidden"> message(s) non lu(s)</span></span>{% endif %}
+			</a>
+			<div class="dropdown">
+				<button class="btn ec-utilisateur dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+					<span class="ec-avatar">{% if user.colleur or user.eleve %}{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}{% elif user.username == 'admin' %}<i class="bi bi-gear"></i>{% else %}<i class="bi bi-building"></i>{% endif %}</span>
+					<span class="d-none d-md-inline">{% if user.colleur or user.eleve %}{{ user.first_name|title }}{% elif user.username == 'admin' %}Administrateur{% else %}Secrétariat{% endif %}</span>
+				</button>
+				<ul class="dropdown-menu dropdown-menu-end shadow">
+					<li class="px-3 py-2">
+						<div class="fw-semibold">{% if user.colleur or user.eleve %}{{ user.first_name|title }} {{ user.last_name|upper }}{% elif user.username == 'admin' %}Administrateur{% else %}Secrétariat{% endif %}</div>
+						<div class="small text-body-secondary">{% if user.colleur %}Colleur{% elif user.eleve %}Élève · {{ user.eleve.classe.nom }}{% elif user.username == 'admin' %}Gestion du site{% else %}Administration{% endif %}</div>
+					</li>
+					{% if user.colleur %}{% with user.colleur.matieres.all as matieres %}{% if matieres|length > 1 %}
+					<li><hr class="dropdown-divider"></li>
+					<li><h6 class="dropdown-header">Matière courante</h6></li>
+					{% for matiere in matieres %}
+					<li><a class="dropdown-item d-flex align-items-center gap-2{% if request.session.matiere == matiere.pk %} active{% endif %}" href="{% url 'changemat_colleur' matiere.pk %}"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span>{{ matiere }}</a></li>
+					{% endfor %}
+					{% endif %}{% endwith %}{% endif %}
+					<li><hr class="dropdown-divider"></li>
+					<li><a class="dropdown-item" href="{% url 'messages' %}"><i class="bi bi-envelope me-2"></i>Messages <span class="text-body-secondary">({{ user.messagesnonlus }}/{{ user.totalmessages }})</span></a></li>
+					<li><a class="dropdown-item" href="{% url 'profil' %}"><i class="bi bi-person-gear me-2"></i>Profil et thème</a></li>
+					{% if user.username == 'admin' %}
+					<li><a class="dropdown-item" href="{% url 'information_admin' %}"><i class="bi bi-megaphone me-2"></i>Informations d'accueil</a></li>
+					{% elif user.username == 'Secrétariat' %}
+					<li><a class="dropdown-item" href="{% url 'information_secret' %}"><i class="bi bi-megaphone me-2"></i>Informations d'accueil</a></li>
+					{% endif %}
+					{% if user.colleur or user.eleve %}{% get_app_mobile as app_mobile %}{% if app_mobile %}
+					<li><a class="dropdown-item" href="{% url 'qrcode' %}"><i class="bi bi-qr-code me-2"></i>Application mobile</a></li>
+					{% endif %}{% endif %}
+					<li><hr class="dropdown-divider"></li>
+					<li><a class="dropdown-item text-danger" href="{% url 'deconnexion' %}"><i class="bi bi-box-arrow-right me-2"></i>Déconnexion</a></li>
+				</ul>
+			</div>
+			{% if user.colleur and request.session.matiere %}{% with request.session.matiere|get_matiere as matiere_courante %}{% if matiere_courante %}
+			<span class="badge ec-matiere d-none d-sm-inline-flex" title="Matière courante"><span class="ec-puce" style="background:{{ matiere_courante.couleur }}"></span>{{ matiere_courante.nom|title }}</span>
+			{% endif %}{% endwith %}{% endif %}
+			<button class="navbar-toggler ms-1" type="button" data-bs-toggle="collapse" data-bs-target="#navPrincipale" aria-controls="navPrincipale" aria-expanded="false" aria-label="Afficher le menu">
+				<span class="navbar-toggler-icon"></span>
+			</button>
 		</div>
 		{% endif %}
+		<div class="collapse navbar-collapse" id="navPrincipale">
+			{% block nav %}{% if user.is_authenticated %}
+			{% if user.colleur %}{% include 'partials/nav_colleur.html' %}
+			{% elif user.eleve %}{% include 'partials/nav_eleve.html' %}
+			{% elif user.username == 'admin' %}{% include 'partials/nav_administrateur.html' %}
+			{% elif user.username == 'Secrétariat' %}{% include 'partials/nav_secretariat.html' %}
+			{% endif %}{% endif %}{% endblock %}
+		</div>
 	</div>
-{% block javascript %}
-{% endblock %}
+</nav>
+
+<main id="contenu" class="container-fluid ec-container ec-main">
+	{% block message %}
+	{% if messages %}
+	<div class="ec-alertes">
+		{% for message in messages %}
+		<div class="alert {% if message.tags == 'success' %}alert-success{% elif message.tags == 'info' %}alert-info{% elif message.tags == 'warning' %}alert-warning{% else %}alert-danger{% endif %} alert-dismissible fade show d-flex gap-2" role="alert">
+			<i class="bi {% if message.tags == 'success' %}bi-check-circle{% elif message.tags == 'info' %}bi-info-circle{% else %}bi-exclamation-triangle{% endif %} flex-shrink-0"></i>
+			<div>{{ message|linebreaksbr }}</div>
+			<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+		</div>
+		{% endfor %}
+	</div>
+	{% endif %}
+	{% endblock %}
+	{% block body %}{% endblock %}
+</main>
+
+<footer class="ec-pied">
+	<div class="container-fluid ec-container">
+		e-colle — logiciel libre de gestion des colles en CPGE (licence GPL v3)
+	</div>
+</footer>
+
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'javascript/ecolle.js' %}"></script>
+{% block javascript %}{% endblock %}
 </body>
 </html>

@@ -1,7 +1,7 @@
-<div id="nav"> 
-	<ul id="menu">
-		<li><a href="{% url 'secret_ects_matieres' classe.pk %}">Matières ECTS</a></li>
-		<li><a href="{% url 'secret_ects_notes' classe.pk %}">Notes ECTS</a></li>
-		<li><a href="{% url 'secret_ects_credits' classe.pk %}">Fiches ECTS</a></li>
-	</ul>
-</div>
+{% with request.resolver_match.url_name as page %}
+<ul class="nav nav-pills ec-sous-nav">
+	<li class="nav-item"><a class="nav-link{% if page == 'secret_ects_matieres' %} active{% endif %}" href="{% url 'secret_ects_matieres' classe.pk %}"><i class="bi bi-book"></i>Matières ECTS</a></li>
+	<li class="nav-item"><a class="nav-link{% if page == 'secret_ects_notes' %} active{% endif %}" href="{% url 'secret_ects_notes' classe.pk %}"><i class="bi bi-123"></i>Notes ECTS</a></li>
+	<li class="nav-item"><a class="nav-link{% if page == 'secret_ects_credits' %} active{% endif %}" href="{% url 'secret_ects_credits' classe.pk %}"><i class="bi bi-file-earmark-pdf"></i>Fiches ECTS</a></li>
+</ul>
+{% endwith %}

@@ -1,42 +1,40 @@
 {% extends 'base.html' %}
 {% load static %}
 {% load customfilter %}
-{% block nav %}
-<div id="nav"> 
-	<ul id="menu" style="position: relative;z-index: 10;">
-		<li><a href="{% url 'recapitulatif' %}" title="Récapitulatif des heures de colle">Récapitulatif</a></li>
-		<li><a href="{% url 'ramassage' %}" title="Ramassage des heures de colle">Ramassage</a></li>
-		{% comment %}<li><a href="{% url 'planification' %}" title="Planification du colloscope">Planification</a></li>{% endcomment %}
-		<li><a href="{% url 'resultats_secret'%}" title="résultats par classe/matière des élèves">Résultats</a>
-		{% get_classes as classes %}
-		<li><a href="#" title="Colloscope des élève par classe">Colloscopes</a>
-			<ul>
-		{% for classe in classes %}
-				<li><a href="{% url 'colloscope_secret' 0 classe.pk %}">{{classe.nom}}</a></li>
-		{% endfor %}
-			</ul>
-		</li>
-		<li><a href="{% url 'notes_secret' %}" title="Notes de colle par colleur">Notes</a></li>
-		{% get_modifgroupe as modif %}
-		{% if modif %}
-		<li><a href="#" title="Gestion des groupes de colle">Groupes</a>
-			<ul>
-		{% for classe in classes %}
-				<li><a href="{% url 'groupe_secret' classe.pk %}">{{classe.nom}}</a></li>
-		{% endfor %}
-			</ul>
-		</li>
-		{% endif %}
-		{% get_ects as ects %}
-		{% if ects %}
-		<li><a href="#" title="Gestion des crédits ECTS">ECTS</a>
-			<ul>
-		{% for classe in classes %}
-				<li><a href="{% url 'secret_ects_credits' classe.pk %}">{{classe.nom}}</a></li>
-		{% endfor %}
-			</ul>
-		</li>
-		{% endif %}
-	</ul>
+{% block body %}
+<div class="ec-titre">
+	<div>
+		<h1>Secrétariat</h1>
+		<p class="ec-sous-titre">Suivi des colles, des résultats et des heures à payer</p>
+	</div>
+	<div class="ec-actions">
+		<a class="btn btn-outline-secondary" href="{% url 'information_secret' %}"><i class="bi bi-megaphone"></i>Informations d'accueil</a>
+	</div>
 </div>
+
+{% include 'partials/informations.html' %}
+
+<div class="ec-grille ec-grille-tuiles">
+	<a class="ec-tuile" href="{% url 'recapitulatif' %}"><i class="bi bi-clock-history"></i><span><strong>Récapitulatif</strong><small>Heures de colle effectuées</small></span></a>
+	<a class="ec-tuile" href="{% url 'ramassage' %}"><i class="bi bi-cash-coin"></i><span><strong>Ramassage</strong><small>Heures à mettre en paiement</small></span></a>
+	<a class="ec-tuile" href="{% url 'resultats_secret' %}"><i class="bi bi-bar-chart-line"></i><span><strong>Résultats</strong><small>Par classe et par matière</small></span></a>
+	<a class="ec-tuile" href="{% url 'notes_secret' %}"><i class="bi bi-123"></i><span><strong>Notes</strong><small>Notes saisies par colleur</small></span></a>
+</div>
+
+{% if classes %}
+<h2 class="ec-section">Classes</h2>
+<div class="ec-grille">
+	{% get_modifgroupe as modif %}{% get_ects as ects %}
+	{% for classe in classes %}
+	<section class="card ec-carte-classe">
+		<div class="card-header"><i class="bi bi-people"></i>{{ classe.nom }}</div>
+		<div class="list-group list-group-flush">
+			<a class="list-group-item list-group-item-action" href="{% url 'colloscope_secret' 0 classe.pk %}"><i class="bi bi-calendar3"></i>Colloscope</a>
+			{% if modif %}<a class="list-group-item list-group-item-action" href="{% url 'groupe_secret' classe.pk %}"><i class="bi bi-diagram-3"></i>Groupes de colle</a>{% endif %}
+			{% if ects %}<a class="list-group-item list-group-item-action" href="{% url 'secret_ects_credits' classe.pk %}"><i class="bi bi-award"></i>Crédits ECTS</a>{% endif %}
+		</div>
+	</section>
+	{% endfor %}
+</div>
+{% endif %}
 {% endblock %}

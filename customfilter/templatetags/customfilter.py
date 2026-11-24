@@ -2,7 +2,7 @@
 from django import template
 from datetime import timedelta, date
 from accueil.models import Classe, Config, Destinataire, Matiere, Information
-from ecolle.settings import DEFAULT_CSS, GESTION_ADMIN_BDD, MEDIA_URL
+from ecolle.settings import GESTION_ADMIN_BDD, MEDIA_URL
 
 register = template.Library()
 
@@ -86,8 +86,17 @@ def get_classes():
 
 
 @register.simple_tag
-def get_css():
-    return 'css/' + DEFAULT_CSS
+def get_informations(user):
+    """Informations de page d'accueil visibles par l'utilisateur : celles destinées à son rôle
+    et celles destinées à tout le monde (l'administrateur et le secrétariat les voient toutes)."""
+    infos = Information.objects.order_by('-date')
+    if getattr(user, 'colleur', None):
+        return infos.filter(destinataire__in=(1, 3))
+    if getattr(user, 'eleve', None):
+        return infos.filter(destinataire__in=(2, 3))
+    if user.is_authenticated:
+        return infos
+    return infos.filter(destinataire=3)
 
 @register.filter
 def titer(obj):

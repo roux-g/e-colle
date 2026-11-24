@@ -1,5 +1,23 @@
-{% extends 'base.html' %}
-
-{% block body %}
-<div class="error">ERREUR 500 - problème serveur</div>
-{% endblock %}
+{% load static %}<!DOCTYPE html>
+{# page autonome : en cas d'erreur serveur, on n'utilise ni la base de données ni l'utilisateur #}
+<html lang="fr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Erreur serveur · e-colle</title>
+	<link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+	<link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+	<link rel="stylesheet" href="{% static 'css/ecolle.css' %}">
+</head>
+<body>
+<main class="ec-main container">
+	<div class="ec-erreur">
+		<i class="bi bi-exclamation-octagon"></i>
+		<p class="ec-erreur-code">Erreur 500</p>
+		<h1>Problème sur le serveur</h1>
+		<p>Une erreur inattendue s'est produite. Réessayez dans quelques instants ; si le problème persiste, prévenez l'administrateur du site.</p>
+		<a class="btn btn-primary" href="/"><i class="bi bi-house"></i>Retour à l'accueil</a>
+	</div>
+</main>
+</body>
+</html>
