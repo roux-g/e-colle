@@ -1,4 +1,4 @@
-{% load static %}<!DOCTYPE html>
+{% load static customfilter %}<!DOCTYPE html>
 {# page autonome : en cas d'erreur serveur, on n'utilise ni la base de données ni l'utilisateur #}
 <html lang="fr">
 <head>
@@ -7,7 +7,7 @@
 	<title>Erreur serveur · e-colle</title>
 	<link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
 	<link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
-	<link rel="stylesheet" href="{% static 'css/ecolle.css' %}">
+	<link rel="stylesheet" href="{% static_v 'css/ecolle.css' %}">
 </head>
 <body>
 <main class="ec-main container">

@@ -27,7 +27,7 @@
 	<tr>
 		<th>Corps du message:</td>
 		<td>
-			<div class="bigscroll">{{message.corps|safe}}</div>
+			<div class="bigscroll ec-texte-riche">{{message.corps|texte_riche}}</div>
 		</td>
 	</tr>
 	{% if message.pj %}
@@ -41,7 +41,7 @@
 </table>
 {% if repondre %}
 <table class="accueil"><tr>{% if not envoye %}<td><a href="{% url 'repondre' message.pk %}">Répondre</a></td>{% endif %}
-}<td><a href="{% url 'repondreatous' message.pk %}">Répondre à tous</a></td></tr></table>
+<td><a href="{% url 'repondreatous' message.pk %}">Répondre à tous</a></td></tr></table>
 {% endif %}
 <table class="accueil"><tr><td><a href="{% url 'messages' %}">Retour</a></td></tr></table>
 {% endblock %}

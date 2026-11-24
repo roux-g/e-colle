@@ -7,6 +7,5 @@ e-collewin.conf -text
 e-collewinssl.conf -text
 
 # Bibliothèques tierces : laissées telles quelles
-public/ckeditor/** -text
 public/katex/** -text
 public/vendor/** -text

@@ -5,6 +5,8 @@ from administrateur.forms import CustomMultipleChoiceField
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db.models import Q
+from accueil.widgets import EditeurRiche
+from accueil.texte_riche import citer
 
 class ConnexionForm(forms.Form):
     username = forms.CharField(label="identifiant")
@@ -160,9 +162,7 @@ class ReponseForm(forms.ModelForm):
     class Meta:
         model = Message
         fields = ['titre', 'corps', 'pj']
-
-    def format_reponse(self,message):
-        return (">"+message.strip().replace("\n","\n>")+"\n")
+        widgets = {'corps': EditeurRiche()}
 
     def __init__(self,message,atous,user,*args, **kwargs):
         super().__init__(*args,**kwargs)
@@ -173,8 +173,7 @@ class ReponseForm(forms.ModelForm):
         self.fields['destinataire'].widget.attrs={'disabled':True}
         self.fields['titre'].initial="Re: "+message.titre
         self.fields['titre'].widget.attrs={'size':50}
-        self.fields['corps'].initial = self.format_reponse(message.corps)
-        self.fields['corps'].widget.attrs={'cols':60,'rows':15}
+        self.fields['corps'].initial = citer(message)
 
     def save(self):
         super().save()
@@ -188,6 +187,7 @@ class EcrireForm(forms.ModelForm):
     class Meta:
         model = Message
         fields=['titre', 'corps', 'pj']
+        widgets = {'corps': EditeurRiche()}
 
     def __init__(self,user,*args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -345,7 +345,6 @@ class EcrireForm(forms.ModelForm):
         self.rowspan, self.reste = self.adminsecret + (self.user.colleur is not None) + (nb+1)//2, nb&1
         self.fields['titre'].widget.attrs={'size':50}
         self.fields['titre'].required = True
-        self.fields['corps'].widget.attrs={'cols':60,'rows':15}
 
     def clean(self):
         super().clean()

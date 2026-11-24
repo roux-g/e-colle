@@ -1,4 +1,5 @@
 #-*- coding: utf-8 -*-
+from accueil.texte_riche import texte_pour_pdf
 from django.http import HttpResponseForbidden, Http404, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from administrateur.forms import ChercheUserForm, ConfigForm, EleveFormSet, EleveFormSetMdp, ColleurFormSet, ColleurFormSetMdp, MatiereClasseSelectForm, AdminConnexionForm, ClasseForm, ClasseGabaritForm, ClasseSelectForm, MatiereForm, EtabForm, SemaineForm, SemestreForm, ColleurForm, ColleurFormMdp, SelectColleurForm, EleveForm, EleveFormMdp, SelectEleveForm, ProfForm, JourFerieForm, CsvForm, CsvColleurForm, GenereSemainesForm, InformationForm, PhotoImportForm
@@ -745,7 +746,7 @@ def rgpd_eleve_pdf(request, eleve_id):
         messages = Message.objects.filter(auteur = eleve.user)
         for message in messages:
             texte = "<u>Envoyé le</u> {} <br/> <u>à</u>: {} <br/> <u>sujet</u>: {} <br/> {}".format(message.date.strftime("%d/%m/%Y à %Hh%M"),
-                message.listedestinataires, message.titre, message.corps.replace("\n", "<br/>"))
+                message.listedestinataires, message.titre, texte_pour_pdf(message.corps))
             par = Paragraph(texte, stylebis)
             story.append(par)
     doc.build(story, onFirstPage=myFirstPage, onLaterPages=myFirstPage)
@@ -865,7 +866,7 @@ def rgpd_colleur_pdf(request, colleur_id):
         messages = Message.objects.filter(auteur = colleur.user)
         for message in messages:
             texte = "<u>Envoyé le</u> {} <br/> <u>à</u>: {} <br/> <u>sujet</u>: {} <br/> {}".format(message.date.strftime("%d/%m/%Y à %Hh%M"),
-                message.listedestinataires, message.titre, message.corps.replace("\n", "<br/>"))
+                message.listedestinataires, message.titre, texte_pour_pdf(message.corps))
             par = Paragraph(texte, stylebis)
             story.append(par)
     doc.build(story, onFirstPage=myFirstPage, onLaterPages=myFirstPage)

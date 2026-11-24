@@ -15,10 +15,10 @@
 	</script>
 	<link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
 	<link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
-	<link rel="stylesheet" href="{% static 'css/ecolle.css' %}">
+	<link rel="stylesheet" href="{% static_v 'css/ecolle.css' %}">
 	{% block head %}{% endblock %}
 </head>
-<body class="{% block body_class %}{% endblock %}">
+<body id="body" class="{% block body_class %}{% endblock %}">{# id="body" : utilisé par colloscope.js #}
 <a class="visually-hidden-focusable" href="#contenu">Aller au contenu</a>
 
 <nav class="navbar navbar-expand-xl sticky-top ec-navbar" aria-label="Navigation principale">
@@ -111,7 +111,7 @@
 </footer>
 
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
-<script src="{% static 'javascript/ecolle.js' %}"></script>
+<script src="{% static_v 'javascript/ecolle.js' %}"></script>
 {% block javascript %}{% endblock %}
 </body>
 </html>

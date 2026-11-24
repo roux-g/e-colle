@@ -1,0 +1,78 @@
+# Modernisation d'e-colle — journal des écarts avec la version d'origine
+
+Ce document récapitule ce qui a changé par rapport au dépôt d'origine
+(`github.com/stephanekirsch/e-colle`, branche `master`) : utile pour reprendre le travail, pour
+déployer, ou pour intégrer une future mise à jour du projet d'origine. Le détail est dans
+l'historique git de la branche `modernisation-interface`.
+
+## 1. Préparation (commit « Préparation : fins de ligne, bug ECTS, données de démo »)
+
+- `.gitattributes` : fins de ligne LF pour toutes les sources.
+- Correction de `is_colleur_ects` (`colleur/views.py`) : la fonction `is_colleur` était testée sans
+  être appelée, donc le test était toujours vrai.
+- `config_default.py` : expression régulière en chaîne brute (avertissement de Python 3.12).
+- Nouvelle commande `manage.py demo` : données fictives pour le développement.
+
+## 2. Refonte de l'interface (commit « Refonte de l'interface avec Bootstrap 5 »)
+
+- Bootstrap 5.3.3 et Bootstrap Icons embarqués (`public/vendor/`), sans CDN.
+- Nouveau `base.html` : barre de navigation fixe repliable, menu du compte, badge des messages non
+  lus, alertes de couleur selon le niveau du message.
+- Menus des rôles dans `templates/partials/nav_*.html` ; pages d'accueil des rôles transformées en
+  tableaux de bord (cartes par classe pour les colleurs, tuiles pour les autres rôles). Les
+  informations d'accueil ne s'affichent plus en bas de chaque page, mais sur ces pages d'accueil.
+- Connexion unique sur `/`, qui redirige selon le rôle ; filtrage IP de l'administrateur conservé.
+- Thème clair / sombre / automatique choisi dans le profil (remplace « classique / épuré »).
+- `public/css/ecolle.css` remplace `style.css` et `new_style.css` (supprimés, ainsi que
+  `images/fond.jpg`) ; il habille le contenu des anciens gabarits sans les réécrire.
+- Confirmations affichées avec `messages.success` / `messages.info` au lieu de `messages.error`.
+- Nouvelles pages d'erreur 403, 404 et 500 (la 500 n'utilise ni la base ni l'utilisateur).
+
+## 3. Remplacement de CKEditor
+
+- CKEditor 4 (django-ckeditor), qui n'est plus maintenu et a des failles connues, est remplacé par
+  **Quill 2.0.3** (licence BSD), embarqué dans `public/vendor/quill/`.
+- Widget `accueil.widgets.EditeurRiche` et script `public/javascript/editeur.js` ; barre « simple »
+  pour les messages, « complète » (titres, couleurs, exposants) pour les informations d'accueil.
+- **Sécurité** : le HTML des messages était affiché avec `|safe` sans aucun nettoyage, donc
+  n'importe quel utilisateur (y compris via l'application mobile) pouvait injecter du code
+  JavaScript chez ses destinataires. Il est désormais nettoyé à l'affichage par nh3
+  (`accueil/texte_riche.py`, filtre `|texte_riche`), ce qui couvre aussi les anciens messages sans
+  modifier la base.
+- Les réponses citent le message d'origine dans une citation HTML (`<blockquote>`) au lieu de
+  préfixer chaque ligne par `>`.
+- Les exports PDF RGPD convertissent le HTML des messages en texte (`texte_pour_pdf`).
+- `public/ckeditor/` (environ 1 250 fichiers) est supprimé ; django-ckeditor est retiré de
+  `INSTALLED_APPS` et de `requirements.txt` ; nh3 est ajouté.
+- Les URL des CSS/JS du projet portent un paramètre de version (`{% static_v %}`) pour que les
+  navigateurs rechargent les fichiers après une mise à jour.
+- Correction d'une accolade parasite dans `templates/accueil/message.html`.
+
+## Migrations ajoutées
+
+| Migration | Effet | Effet sur les données |
+|---|---|---|
+| `0034_user_theme` | `User.css` : choix `auto/clair/sombre` | les anciennes valeurs (noms de feuilles de style) deviennent `auto` |
+| `0035_message_corps_20000` | longueur maximale de `Message.corps` portée de 2 000 à 20 000 caractères (HTML + citations) | aucune (`TextField`, pas de limite en base) |
+
+La migration historique `0022` a été modifiée : `ckeditor.fields.RichTextField` y est remplacé par
+`models.TextField` (même colonne en base), pour pouvoir désinstaller django-ckeditor.
+
+## Déployer cette version sur un serveur existant
+
+1. Sauvegarder la base (espace administrateur → Maintenance → Sauvegardes, ou `manage.py backup`).
+2. Mettre le code à jour (git), **sans** utiliser `manage.py update`, qui réinstallerait la version
+   d'origine.
+3. `pip install -r requirements.txt` (ajoute nh3, met Django en 5.2) ; on peut ensuite désinstaller
+   `django-ckeditor`.
+4. `python manage.py migrate`.
+5. Redémarrer Apache. Aucun `collectstatic` n'est nécessaire : Apache sert `public/` directement.
+
+## Pistes pour la suite
+
+- Affichage mobile des pages les plus utilisées (notes et agenda élève, saisie des notes colleur)
+  sous forme de cartes plutôt que de tableaux.
+- Réécrire progressivement les gabarits hérités avec les composants Bootstrap, en commençant par
+  les formulaires (messagerie, profil, gestion administrateur).
+- htmx pour les interactions (saisie des notes, colloscope) à la place des scripts écrits à la main.
+- Ajouter un `favicon.ico` (les navigateurs le demandent à chaque page et reçoivent une 404).

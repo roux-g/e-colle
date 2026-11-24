@@ -1,5 +1,6 @@
 #-*- coding: utf-8 -*-
 from django import forms
+from accueil.widgets import EditeurRiche
 from accueil.models import Classe, Matiere, Etablissement, Semaine, Colleur, Eleve, JourFerie, User, Prof, Config,  Note,  Colle, RestrictedImageField, Information
 from django.forms.widgets import SelectDateWidget
 from django.core.exceptions import ValidationError
@@ -30,6 +31,7 @@ class InformationForm(forms.ModelForm):
     class Meta:
         model = Information
         fields = ["destinataire","message"]
+        widgets = {"message": EditeurRiche(barre="complete")}
 
     def clean(self):
         query = Information.objects.filter(expediteur = self.instance.expediteur, destinataire = self.cleaned_data['destinataire'])

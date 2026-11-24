@@ -1,0 +1,125 @@
+# CLAUDE.md — e-colle
+
+Application web Django de gestion des colles en CPGE (notes, colloscope, programmes, messagerie,
+ECTS, paiement des heures). Projet open source (GPL v3) cloné depuis
+`github.com/stephanekirsch/e-colle` ; ce dépôt est une **version modernisée** (branche
+`modernisation-interface`), dont les écarts avec l'original sont tenus à jour dans
+[doc/modernisation.md](doc/modernisation.md). Interface, code et commentaires sont **en français** :
+garder cette langue.
+
+## Consignes du propriétaire
+
+- La structure et la mise en page d'origine ne sont **pas** à préserver : on peut refondre librement
+  les gabarits, le CSS, le JS et le code Python si cela améliore l'application.
+- Seule contrainte forte : ne rien faire qui nuise au fonctionnement de fond, c'est-à-dire aux
+  **modèles et aux données**. Une migration ne doit jamais perdre de données ; préférer les
+  changements sans effet sur le schéma réel.
+- Pas de CDN : toute bibliothèque front-end est copiée dans `public/vendor/` (données d'élèves,
+  RGPD). Pas d'outil de compilation (pas de Node/npm).
+- Apparence mobile : souhaitée, mais reportée à plus tard (les grands tableaux défilent pour l'instant).
+
+## Environnement local (Windows)
+
+- Interpréteur : `.venv\python.exe` (environnement conda, Python 3.12). Le `python` du système est
+  un Miniconda 3.8, trop ancien pour Django 5 : toujours passer par `.venv`.
+- Dépendances : `requirements.txt` (Django 5.2 LTS, nh3, reportlab, pillow, qrcode, unidecode, pexpect).
+- `ecolle/config.py` et `ecolle/debug.py` sont locaux et ignorés par git : base SQLite
+  `db.sqlite3`, `DEBUG = True`. Les valeurs par défaut sont dans `ecolle/config_default.py`.
+- Serveur : configuration « e-colle » dans `.claude/launch.json` (127.0.0.1:8000), ou
+  `.venv\python.exe manage.py runserver`.
+- Données de démonstration : `.venv\python.exe manage.py demo` sur une base vide (supprimer
+  `db.sqlite3` puis `migrate` pour repartir de zéro). Mots de passe : constante
+  `MOT_DE_PASSE_DEMO` dans `accueil/management/commands/demo.py` pour les comptes fictifs
+  (`p.martin`, professeur principal de MPSI ; élèves `prenom.nom`) ; ceux de `admin` et
+  `Secrétariat` sont dans `ecolle/config.py`.
+- Contrôles : `manage.py check` et `manage.py makemigrations --check --dry-run`.
+- **Aucun test automatisé.** Vérifier dans le navigateur : se connecter avec chaque rôle et visiter
+  les pages touchées. Une boucle `fetch` dans la console qui parcourt tous les liens internes d'un
+  rôle et relève les statuts différents de 200 est un bon test de non-régression.
+
+## Architecture
+
+| Dossier | Rôle |
+|---|---|
+| `ecolle/` | Projet Django : `settings.py`, `urls.py` (racine), `config_default.py` |
+| `accueil/` | Cœur : **tous les modèles** (`accueil/models/*.py`), connexion, messagerie, profil, commandes de gestion, `texte_riche.py`, `widgets.py`, `statique.py` |
+| `colleur/`, `eleve/`, `secretariat/`, `administrateur/` | Une application par rôle (`urls.py`, `views.py`, `forms.py`) |
+| `mixte/mixte.py` | Vues partagées colleur/secrétariat : groupes, colloscope, AJAX, PDF de ramassage |
+| `pdf/pdf.py` | PDF avec ReportLab (colloscope, trombinoscope, ECTS, publipostage) |
+| `app_mobile/` | API JSON de l'application mobile (ne pas casser ses formats de réponse) |
+| `customfilter/templatetags/customfilter.py` | Filtres et balises de gabarits (`{% load customfilter %}`) |
+| `templates/` | Gabarits par rôle ; `partials/` pour les éléments communs |
+| `public/` | Fichiers statiques, servis directement par Apache sous `/static/` (pas de `collectstatic`) |
+
+Points clés du domaine :
+- `User` (modèle personnalisé `accueil.User`) est lié soit à un `Eleve`, soit à un `Colleur`. Les
+  comptes administrateur et secrétariat sont reconnus **par leur nom d'utilisateur** (`"admin"`,
+  `"Secrétariat"`), pas par des permissions Django.
+- Un colleur travaille dans une **matière courante** stockée en session (`request.session['matiere']`),
+  qui conditionne ses menus et ses vues.
+- Les droits fins passent par des fonctions `is_*` + `@user_passes_test` dans chaque `views.py`,
+  et par le modèle `Prof` (colleur × classe × matière, avec droits de modification).
+- L'espace administrateur est filtré par adresse IP (`IP_FILTRE_ADMIN`, `IP_FILTRE_ADRESSES`).
+- Beaucoup de calculs passent par du SQL brut dans les managers (`accueil/models/colle.py`,
+  `note.py`, `ramassage.py`…), qui doit rester compatible PostgreSQL, MySQL et SQLite.
+
+## Interface
+
+- Bootstrap 5.3.3 + Bootstrap Icons dans `public/vendor/` ; feuille de style du projet
+  `public/css/ecolle.css` (sections numérotées en tête de fichier) ; script commun
+  `public/javascript/ecolle.js`.
+- `templates/base.html` contient la barre de navigation, le menu du compte et les alertes. Le menu
+  de chaque rôle est dans `templates/partials/nav_<rôle>.html`, inclus automatiquement selon
+  l'utilisateur. Les pages d'accueil des rôles sont `templates/<rôle>/action.html`.
+- La page d'accueil (`accueil.views.home`) est une **connexion unique** qui redirige selon le rôle ;
+  les anciennes pages de connexion par rôle (`/colleur/`, `/eleve/`…) restent en service.
+- Thème clair / sombre / automatique : champ `User.css` (nom historique), valeurs
+  `auto|clair|sombre`, appliqué par l'attribut `data-bs-theme` de `<html>`.
+- **Contenu hérité** : la plupart des ~110 pages n'ont pas été réécrites. Elles utilisent
+  `<table class="accueil">` (titre ou barre de boutons) et `<table class="tableausimple">`
+  (tableau de données, avec lignes `.entete` et `.plusclair`), habillés par la section 5 de
+  `ecolle.css`. `ecolle.js` enveloppe ces tableaux dans `.ec-table`, défilant seulement s'ils
+  débordent : un conteneur défilant rogne les menus et infobulles du colloscope.
+- Pour une page réécrite, utiliser directement les classes Bootstrap et les composants du projet
+  (`.ec-titre`, `.ec-actions`, `.ec-grille`, `.ec-tuile`, `.ec-carte-classe`, `.ec-sous-nav`).
+- CSS/JS du projet : utiliser `{% static_v '...' %}` (ajoute `?v=<date du fichier>` contre le
+  cache des navigateurs) plutôt que `{% static %}`.
+
+## Texte riche (messages, informations d'accueil)
+
+- Éditeur **Quill 2** (`public/vendor/quill/`), branché par le widget `accueil.widgets.EditeurRiche`
+  (`barre="simple"` ou `"complete"`) et `public/javascript/editeur.js`. Les gabarits doivent
+  inclure `{{ form.media }}`.
+- Les champs sont des `TextField` contenant du HTML (`Message.corps`, `Information.message`).
+- **Ne jamais afficher du contenu saisi par un utilisateur avec `|safe`** : utiliser le filtre
+  `|texte_riche`, qui nettoie avec nh3 (`accueil/texte_riche.py`, liste fermée de balises et de
+  styles) et gère le texte brut envoyé par l'application mobile. Pour les PDF ReportLab, utiliser
+  `texte_pour_pdf`. Ajouter `class="ec-texte-riche"` au conteneur pour retrouver les styles de
+  listes et de paragraphes.
+
+## Pièges connus
+
+- `colloscope.js` utilise `document.getElementById('body')` : garder `id="body"` sur `<body>`.
+- Les anciens scripts (`public/javascript/*.js`) parcourent le DOM des tableaux
+  (`parentNode.parentNode…`) : modifier la structure interne d'un tableau peut les casser.
+- Historiquement, toutes les notifications passaient par `messages.error`. Utiliser
+  `messages.success` ou `messages.info` pour les confirmations (`base.html` choisit la couleur
+  d'après le niveau).
+- La migration historique `0010` lit `settings.DEFAULT_CSS` : ne pas supprimer ce réglage.
+- La migration historique `0022` a été modifiée (`ckeditor.fields.RichTextField` →
+  `models.TextField`, même schéma en base) pour pouvoir désinstaller django-ckeditor.
+- Les migrations ajoutées ici (`0034_user_theme`, `0035_message_corps_20000`) n'existent pas dans le
+  dépôt d'origine. Si celui-ci ajoute un jour ses propres `0034_…`, il faudra une migration de fusion.
+- **`manage.py update <version>` télécharge la version d'origine depuis GitHub et remplace
+  l'installation** : il écraserait toutes les modifications de ce dépôt. Ne pas l'utiliser.
+- Les fichiers sont en LF (`.gitattributes`), sauf les configurations Apache Windows
+  (`e-collewin*.conf`) et les bibliothèques de `public/vendor/` et `public/katex/`.
+- L'indentation varie selon les fichiers (tabulations dans certaines vues, espaces ailleurs) :
+  respecter celle du fichier modifié.
+
+## Git
+
+- Travailler sur `modernisation-interface` (ou des branches qui en partent) ; `master` reflète le
+  dépôt d'origine.
+- Ne pas commiter `ecolle/config.py`, `ecolle/debug.py`, `db.sqlite3`, `.venv/`, `.claude/`.
+- Messages de commit en français, avec un résumé des changements.

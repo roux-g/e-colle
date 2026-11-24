@@ -4,6 +4,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from accueil.models import Classe, Matiere, Colleur, Message, Destinataire, Eleve, Config, Prof
+from accueil.texte_riche import citer
 from accueil.forms import ConnexionForm, UserForm, UserProfprincipalForm, UserProfForm, SelectMessageForm, EcrireForm, ReponseForm
 from django.contrib import messages as messagees
 from ecolle.settings import IP_FILTRE_ADMIN, IP_FILTRE_ADRESSES
@@ -151,7 +152,7 @@ def repondre(request,message_id):
 	destinataire = get_object_or_404(Destinataire,message=message,user=request.user)
 	if request.user.eleve and destinataire.reponses and not Config.objects.get_config().message_eleves or message.auteur.username in ['admin','Secrétariat']:
 		return HttpResponseForbidden("Vous n'avez pas le droit de répondre")
-	reponse = Message(auteur=request.user, listedestinataires=str(message.auteur), titre = "Re: "+ message.titre, corps = (">"+message.corps.strip().replace("\n","\n>")+"\n"))
+	reponse = Message(auteur=request.user, listedestinataires=str(message.auteur), titre = "Re: "+ message.titre, corps = citer(message))
 	form = ReponseForm(message, False, request.user, request.POST or None, request.FILES or None, initial = {'destinataire': reponse.listedestinataires }, instance = reponse)
 	if form.is_valid():
 		form.save()
@@ -178,7 +179,7 @@ def repondreatous(request,message_id):
 			return HttpResponseForbidden("Vous n'avez pas le droit de répondre")
 		destinataires.append(Destinataire(user=message.auteur,message=None))
 	listedestinataires = "; ".join([str(desti.user) for desti in destinataires])
-	reponse = Message(auteur=request.user , listedestinataires=listedestinataires, titre = "Re: "+ message.titre, corps = (">"+message.corps.strip().replace("\n","\n>")+"\n"))
+	reponse = Message(auteur=request.user , listedestinataires=listedestinataires, titre = "Re: "+ message.titre, corps = citer(message))
 	form = ReponseForm(message, destinataires, request.user, request.POST or None, request.FILES or None, initial = {"destinataire": listedestinataires}, instance = reponse)
 	if form.is_valid():
 		form.save()

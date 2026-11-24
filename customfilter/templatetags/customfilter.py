@@ -2,9 +2,23 @@
 from django import template
 from datetime import timedelta, date
 from accueil.models import Classe, Config, Destinataire, Matiere, Information
+from django.utils.safestring import mark_safe
+from accueil.texte_riche import nettoyer_html
+from accueil.statique import url_statique_versionnee
 from ecolle.settings import GESTION_ADMIN_BDD, MEDIA_URL
 
 register = template.Library()
+
+@register.simple_tag
+def static_v(chemin):
+    """Comme {% static %}, avec la date de modification du fichier en paramètre (?v=...) pour que
+    les navigateurs rechargent les CSS/JS du projet après une mise à jour."""
+    return url_statique_versionnee(chemin)
+
+@register.filter
+def texte_riche(texte):
+    """Affiche le HTML d'un message ou d'une information après nettoyage (voir accueil/texte_riche.py)"""
+    return mark_safe(nettoyer_html(texte))
 
 @register.filter
 def media(url):
@@ -58,11 +72,6 @@ def tzip(l1, l2):
 @register.simple_tag
 def get_admin_bdd():
     return GESTION_ADMIN_BDD
-
-@register.simple_tag
-def get_info():
-    infos = Information.objects.filter(destinataire=3).order_by('-date')
-    return "<br />".join(["[{}/{}]<br />{}".format(info.date.strftime("%A %d %B %Y"),"Administrateur" if info.expediteur == 1 else "Secrétariat",info.message) for info in infos])
 
 @register.simple_tag
 def get_mathjax():

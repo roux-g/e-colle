@@ -317,6 +317,49 @@ a { text-underline-offset: .15em; }
 .ec-main input[type="submit"][value^="Supprimer"],
 .ec-main input[type="submit"][value^="Effacer"] { background: #c92a2a; border-color: #c92a2a; color: #fff; }
 
+/* petits boutons ajoutés dans les cellules par les anciens scripts (ex. « Détails » de la messagerie) */
+.ec-main td button:not([class]) {
+	padding: .15rem .55rem; font-size: .78rem; font-weight: 500;
+	background: var(--ec-surface); color: var(--ec-accent); border-color: var(--ec-bordure);
+}
+[data-bs-theme="dark"] .ec-main td button:not([class]) { color: var(--ec-accent); }
+.ec-main td button:not([class]):hover { background: var(--ec-accent-doux); color: var(--ec-accent); border-color: var(--ec-accent); }
+
+/* éditeur de texte riche (Quill) */
+.ec-editeur { min-width: min(100%, 34rem); text-align: left; }
+.ec-editeur .ql-toolbar.ql-snow { border-color: var(--ec-bordure); border-radius: .5rem .5rem 0 0; background: var(--ec-surface-2); }
+.ec-editeur .ql-container.ql-snow { border-color: var(--ec-bordure); border-radius: 0 0 .5rem .5rem; background: var(--ec-surface); font: inherit; font-size: .9375rem; }
+.ec-editeur .ql-editor { min-height: 12rem; max-height: 60vh; overflow-y: auto; }
+.ec-editeur .ql-editor.ql-blank::before { color: var(--ec-texte-doux); font-style: normal; }
+.ec-editeur .ql-snow .ql-stroke { stroke: var(--bs-body-color); }
+.ec-editeur .ql-snow .ql-fill { fill: var(--bs-body-color); }
+.ec-editeur .ql-snow .ql-picker { color: var(--bs-body-color); }
+.ec-editeur .ql-snow .ql-picker-options { background: var(--ec-surface); border-color: var(--ec-bordure); }
+.ec-editeur .ql-snow button:hover .ql-stroke, .ec-editeur .ql-snow button.ql-active .ql-stroke,
+.ec-editeur .ql-snow .ql-picker-label:hover .ql-stroke, .ec-editeur .ql-snow .ql-picker-label.ql-active .ql-stroke { stroke: var(--ec-accent); }
+.ec-editeur .ql-snow button:hover .ql-fill, .ec-editeur .ql-snow button.ql-active .ql-fill { fill: var(--ec-accent); }
+.ec-editeur .ql-snow .ql-tooltip { background: var(--ec-surface); color: var(--bs-body-color); border-color: var(--ec-bordure); box-shadow: var(--ec-ombre-haute); border-radius: .5rem; z-index: 5; }
+.ec-editeur .ql-snow .ql-tooltip input[type="text"] { background: var(--ec-surface); color: var(--bs-body-color); border-color: var(--ec-bordure); }
+.ec-editeur .ql-snow .ql-tooltip::before { content: "Ouvrir le lien :"; }
+.ec-editeur .ql-snow .ql-tooltip[data-mode="link"]::before { content: "Adresse du lien :"; }
+.ec-editeur .ql-snow .ql-tooltip a.ql-action::after { content: "Modifier"; }
+.ec-editeur .ql-snow .ql-tooltip a.ql-remove::before { content: "Retirer"; }
+.ec-editeur .ql-snow .ql-tooltip.ql-editing a.ql-action::after { content: "Valider"; }
+.ec-editeur .ql-snow .ql-picker.ql-header .ql-picker-label::before, .ec-editeur .ql-snow .ql-picker.ql-header .ql-picker-item::before { content: "Normal"; }
+.ec-editeur .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="2"]::before, .ec-editeur .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="2"]::before { content: "Titre"; }
+.ec-editeur .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="3"]::before, .ec-editeur .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="3"]::before { content: "Sous-titre"; }
+
+/* texte riche affiché (messages, informations) : on rétablit les styles de texte
+   que les règles des anciens tableaux neutralisent */
+.ec-main .ec-texte-riche { text-align: left; }
+.ec-main :is(div, table) .ec-texte-riche :is(ul, ol), .ec-main .ec-texte-riche :is(ul, ol) { padding-left: 1.5rem; margin: 0 0 .75rem; }
+.ec-main :is(div, table) .ec-texte-riche ul, .ec-main .ec-texte-riche ul { list-style: disc; }
+.ec-main :is(div, table) .ec-texte-riche ol, .ec-main .ec-texte-riche ol { list-style: decimal; }
+.ec-main .ec-texte-riche li { text-align: inherit; }
+.ec-main .ec-texte-riche p { margin: 0 0 .6rem; }
+.ec-main .ec-texte-riche > :last-child { margin-bottom: 0; }
+.ec-main blockquote, .ec-info-corps blockquote { margin: .5rem 0; padding: .25rem 0 .25rem .9rem; border-left: 3px solid var(--ec-bordure); color: var(--ec-texte-doux); }
+
 /* messages d'erreur et listes d'erreurs */
 .ec-main .error, .ec-main .info {
 	display: flex; gap: .6rem; align-items: flex-start; max-width: 60rem;

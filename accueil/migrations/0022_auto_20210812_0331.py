@@ -2,7 +2,6 @@
 
 import accueil.models.contenttype
 import accueil.models.devoir
-import ckeditor.fields
 from django.db import migrations, models
 import django.db.models.deletion
 
@@ -21,7 +20,7 @@ class Migration(migrations.Migration):
                 ('expediteur', models.PositiveSmallIntegerField(choices=[(1, 'Administrateur'), (2, 'Secrétariat')], default=1, verbose_name='Expéditeur')),
                 ('destinataire', models.PositiveSmallIntegerField(choices=[(1, 'Colleurs'), (2, 'Élèves'), (3, 'Tout le monde')], verbose_name='destinataires')),
                 ('date', models.DateTimeField(auto_now_add=True)),
-                ('message', ckeditor.fields.RichTextField(blank=True, null=True)),
+                ('message', models.TextField(blank=True, null=True)),
             ],
         ),
         migrations.AlterField(
@@ -42,7 +41,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='message',
             name='corps',
-            field=ckeditor.fields.RichTextField(blank=True, max_length=2000, null=True),
+            field=models.TextField(blank=True, max_length=2000, null=True),
         ),
         migrations.CreateModel(
             name='TD',

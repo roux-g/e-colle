@@ -29,7 +29,7 @@
 	{% for info in infos %}
 	<tr><td>{{info.date|date:"D d M Y"}}</td>
 		<td>{{expe|lookup:info.destinataire}}</td>
-		<td>{{info.message|safe}}</td>
+		<td class="ec-texte-riche">{{info.message|texte_riche}}</td>
 		<td><a href="{% url isadmin|yesno:'informationmodif_admin,informationmodif_secret' info.pk%}">Modifier</td>
 		<td><a href="{% url isadmin|yesno:'informationsuppr_admin,informationsuppr_secret' info.pk%}">Supprimer</td>
 	</tr>
