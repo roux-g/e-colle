@@ -9,3 +9,6 @@ e-collewinssl.conf -text
 # Bibliothèques tierces : laissées telles quelles
 public/katex/** -text
 public/vendor/** -text
+
+# Scripts Windows : CRLF obligatoire
+*.bat text eol=crlf

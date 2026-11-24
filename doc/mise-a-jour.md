@@ -1,0 +1,226 @@
+# Mettre à jour un serveur e-colle
+
+Ce document décrit comment passer un serveur de production de la **version d'origine** d'e-colle
+(dépôt `stephanekirsch/e-colle`) à la **version modernisée**, puis comment appliquer les mises à
+jour suivantes. Il complète [modernisation.md](modernisation.md), qui liste ce qui a changé.
+
+> **À maintenir à jour** : toute modification qui change la façon de déployer (nouvelle
+> dépendance, nouveau réglage, nouvelle étape) doit être reportée ici, dans la section
+> « Notes de version » en fin de document.
+
+## Principe : pas besoin de tout réinstaller
+
+Une installation d'e-colle se compose de quatre éléments :
+
+| Élément | Où | Que devient-il lors de la mise à jour ? |
+|---|---|---|
+| Le **code** | le dossier `e-colle/` (par défaut `/var/www/html/e-colle`) | remplacé par la nouvelle version |
+| La **configuration** | `ecolle/config.py` (et éventuellement `ecolle/debug.py`) | recopiée telle quelle |
+| Les **fichiers déposés** | `media/` (photos, programmes, devoirs, pièces jointes) et `backup/` | recopiés tels quels |
+| La **base de données** | PostgreSQL, MySQL ou SQLite selon la configuration | conservée ; sa structure est mise à niveau par `manage.py migrate` |
+
+Les changements de structure de la base passent tous par des **migrations Django** : `migrate`
+applique uniquement celles qui manquent, dans l'ordre, sans toucher aux données existantes.
+On remplace donc le code, on recopie configuration et fichiers, on lance `migrate`, et c'est fini.
+La méthode conseillée installe la nouvelle version **à côté** de l'ancienne puis bascule de l'une à
+l'autre, ce qui permet de revenir en arrière en quelques minutes.
+
+## 1. Inventaire du serveur (à faire une fois, avant tout)
+
+Se connecter au serveur en SSH (accès fourni par l'hébergeur ou le service informatique du lycée)
+et noter le résultat de chacune de ces commandes :
+
+```bash
+cat /etc/os-release | head -3              # système (Debian, Ubuntu…) et version
+python3 --version                           # version de Python : il faut au moins 3.10
+python3 -m pip show django | head -2        # version de Django installée
+ls -ld /var/www/html/e-colle                # emplacement d'e-colle (à adapter si différent)
+cd /var/www/html/e-colle
+grep -E "^DB_ENGINE|^DB_NAME|^GESTION_ADMIN_BDD|^IMAGEMAGICK" ecolle/config.py
+python3 manage.py showmigrations accueil | tail -3   # dernière migration appliquée = version installée
+df -h /var/www                              # place disponible (prévoir 2 × la taille du dossier)
+du -sh /var/www/html/e-colle/media
+command -v git                              # git est-il installé ?
+```
+
+Points bloquants possibles :
+
+- **Python < 3.10** : Django 5.2 ne fonctionne pas. Il faudra soit mettre à jour le système du
+  serveur, soit installer un Python plus récent dans un environnement virtuel (voir l'annexe A).
+  C'est le point à vérifier en premier.
+- **Pas d'accès SSH / administrateur** : la procédure devra alors être faite par l'hébergeur ;
+  ce document peut lui être transmis tel quel.
+- Si la dernière migration appliquée est plus ancienne que `0033_planche_commentaire_colleur`, le
+  serveur a une version d'origine plus ancienne que celle sur laquelle repose la version
+  modernisée. Ce n'est pas un problème : `migrate` appliquera aussi les migrations d'origine
+  manquantes.
+
+## 2. Répétition générale sur un poste de développement (fortement conseillé)
+
+Avant de toucher au serveur, on rejoue la mise à jour sur une copie de la base réelle :
+
+1. Sur le serveur, créer une sauvegarde depuis l'interface (administrateur → Maintenance →
+   Sauvegardes) ou avec `python3 manage.py backup`, puis récupérer le fichier
+   `backup/ecolle_AAAA-MM-JJ.json.bz2`.
+2. Sur le poste de développement, partir d'une base vide **au niveau de la version du serveur** :
+   extraire le code d'origine (`git worktree add ../e-colle-origine master`), y créer un
+   `ecolle/config.py` SQLite, lancer `migrate`, copier la sauvegarde dans son dossier `backup/`, puis
+   `manage.py restore`.
+3. Revenir sur la branche modernisée, pointer `ecolle/config.py` vers cette base, lancer
+   `manage.py migrate`, puis vérifier l'application avec les vrais comptes (le lanceur de
+   développement ne crée pas de données de démonstration si la base n'est pas vide).
+4. **Supprimer ensuite la copie de la base** : elle contient des données personnelles d'élèves
+   (RGPD). Ne jamais la commiter ni la laisser traîner.
+
+Si la répétition se passe bien, la mise à jour réelle se passera de la même façon.
+
+## 3. Première mise à jour : version d'origine → version modernisée
+
+On suppose e-colle installé dans `/var/www/html/e-colle` et Apache configuré comme par
+`install.py` (adapter les chemins si besoin). La nouvelle version doit être disponible quelque
+part : dépôt Git publié (voir l'annexe B) ou archive copiée sur le serveur.
+
+```bash
+cd /var/www/html
+
+# 1. Prévenir les utilisateurs et choisir un moment creux (vacances, soirée).
+
+# 2. Sauvegarde de la base ET des fichiers, depuis l'ancienne version
+cd e-colle
+python3 manage.py backup --media        # crée backup/ecolle_<date>.json.bz2 et ecolle-media_<date>.tar.xz
+# sauvegarde native de la base en plus (exemple PostgreSQL ; pour MySQL : mysqldump)
+sudo -u postgres pg_dump e-colle > ~/e-colle-avant-maj.sql
+cd ..
+
+# 3. Nouvelle version à côté de l'ancienne
+git clone -b modernisation-interface <adresse-du-dépôt> e-colle-new
+#   (ou décompresser l'archive de la nouvelle version dans e-colle-new)
+
+# 4. Recopier la configuration, les fichiers déposés et les sauvegardes
+cp e-colle/ecolle/config.py e-colle-new/ecolle/
+[ -f e-colle/ecolle/debug.py ] && cp e-colle/ecolle/debug.py e-colle-new/ecolle/
+cp -a e-colle/media/. e-colle-new/media/
+cp -a e-colle/backup/. e-colle-new/backup/
+
+# 5. Dépendances (même Python que celui utilisé par Apache)
+cd e-colle-new
+sudo -H python3 -m pip install -r requirements.txt
+#   Sur Debian 12 / Ubuntu 23.04 et plus récents, pip refuse d'installer au niveau du système :
+#   utiliser alors un environnement virtuel (annexe A).
+
+# 6. Mise à niveau de la base
+python3 manage.py migrate
+python3 manage.py check
+
+# 7. Bascule : l'ancien dossier est conservé sous le nom e-colle-ancien
+cd ..
+sudo mv e-colle e-colle-ancien
+sudo mv e-colle-new e-colle
+sudo chown -R "$(whoami)":web e-colle     # mêmes droits que ceux posés par install.py
+sudo service apache2 reload
+
+# 8. Vérifier : connexion avec chaque rôle, consultation des notes, colloscope, messagerie.
+```
+
+Après quelques semaines sans problème, on peut supprimer `e-colle-ancien` et désinstaller
+`django-ckeditor`, qui ne sert plus (`sudo -H python3 -m pip uninstall django-ckeditor`).
+
+### Revenir en arrière
+
+Si quelque chose ne va pas après la bascule :
+
+```bash
+cd /var/www/html
+sudo mv e-colle e-colle-echec && sudo mv e-colle-ancien e-colle
+# la base a été migrée : on remet celle d'avant (exemple PostgreSQL)
+sudo -u postgres dropdb e-colle && sudo -u postgres createdb -O e-colle e-colle
+sudo -u postgres psql e-colle < ~/e-colle-avant-maj.sql
+sudo service apache2 reload
+```
+
+Attention : si le retour a lieu après plusieurs jours d'utilisation, les notes saisies entre-temps
+sont perdues. Il faut donc vérifier soigneusement juste après la bascule.
+
+## 4. Mises à jour suivantes
+
+Une fois le serveur sur la version modernisée, les mises à jour suivantes reprennent les mêmes
+étapes, en plus simple si le dossier est un clone Git :
+
+```bash
+cd /var/www/html/e-colle
+python3 manage.py backup --media
+git pull                                    # récupère la nouvelle version
+sudo -H python3 -m pip install -r requirements.txt
+python3 manage.py migrate
+sudo service apache2 reload
+```
+
+Lire auparavant les **notes de version** ci-dessous : une version peut demander une étape en plus.
+
+**Ne pas utiliser `manage.py update`** : dans la version d'origine, cette commande télécharge le
+code officiel et écrase la version modernisée. Dans la version modernisée, elle refuse de
+s'exécuter et renvoie vers ce document.
+
+## 5. Règles de développement pour garder des mises à jour simples
+
+Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comment* la livrer.
+
+1. **Toute modification de la base passe par une migration Django** (`makemigrations`), jamais par
+   du SQL à la main. Une transformation de données se fait par une migration `RunPython` qui
+   conserve les informations.
+2. **Ne jamais modifier ni supprimer une migration déjà déployée.** (La modification de `0022`,
+   faite avant le premier déploiement, ne change pas la base et reste sans danger.) Si le dépôt
+   d'origine ajoute ses propres migrations, les intégrer avec une migration de fusion.
+3. **Tout nouveau réglage a une valeur par défaut dans `ecolle/config_default.py`**, pour qu'un
+   ancien `config.py` continue de fonctionner sans modification.
+4. **Toute nouvelle dépendance va dans `requirements.txt`**, avec une plage de versions.
+5. **Chaque changement qui touche au déploiement est noté ci-dessous**, avec la date et la version.
+6. **Tester la mise à jour, pas seulement la nouvelle version** : rejouer la section 2 avant chaque
+   déploiement important.
+7. Si une refonte rend vraiment impossible une mise à jour en place (changement complet de
+   modèle de données, par exemple), prévoir une commande d'export/import dédiée et la documenter
+   ici. La réinstallation reste possible en dernier recours, avec les commandes `backup` et
+   `restore` pour les données.
+
+## Notes de version
+
+### 3.0.0 (en cours) — première version modernisée
+
+- **Python 3.10 minimum** (Django 5.2).
+- Nouvelle dépendance : `nh3`. Dépendance supprimée : `django-ckeditor` (peut rester installée,
+  elle n'est plus utilisée).
+- Migrations ajoutées : `0034_user_theme`, `0035_message_corps_20000` (aucune perte de données).
+- Fichiers statiques : tout est dans `public/` (servi directement par Apache), pas de
+  `collectstatic`. Le dossier `public/ckeditor/` a disparu.
+- Pas de nouveau réglage dans `config.py`.
+
+## Annexe A — Environnement virtuel Python
+
+Si le Python du système est trop ancien, ou si pip refuse d'installer au niveau du système :
+
+```bash
+cd /var/www/html/e-colle
+python3.12 -m venv .venv                    # ou la version de Python disponible (≥ 3.10)
+.venv/bin/pip install -r requirements.txt psycopg2-binary   # ou mysqlclient pour MySQL
+.venv/bin/python manage.py migrate
+```
+
+Puis, dans la configuration Apache du site (`/etc/apache2/sites-available/e-colle.conf`), indiquer
+à mod_wsgi d'utiliser cet environnement, par exemple :
+
+```apache
+WSGIDaemonProcess e-colle python-home=/var/www/html/e-colle/.venv python-path=/var/www/html/e-colle
+WSGIProcessGroup e-colle
+```
+
+mod_wsgi doit avoir été compilé pour la même version de Python que l'environnement virtuel (paquet
+`libapache2-mod-wsgi-py3` du système, ou `mod_wsgi` installé par pip). C'est l'étape la plus
+délicate : la préparer avec l'hébergeur si nécessaire.
+
+## Annexe B — Publier la version modernisée
+
+Pour installer la nouvelle version sur le serveur avec `git clone`, puis la mettre à jour avec
+`git pull`, le dépôt doit être accessible depuis le serveur, par exemple sous la forme d'une
+*fork* GitHub (publique, puisque le projet est sous licence GPL, ou privée avec une clé de
+déploiement). Sans dépôt en ligne, on peut aussi copier une archive :
+`git archive -o e-colle.tar.gz modernisation-interface`, envoyée sur le serveur par `scp`.

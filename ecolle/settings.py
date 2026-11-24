@@ -154,3 +154,5 @@ USE_I18N = True
 USE_TZ = False
 
 AUTH_USER_MODEL = "accueil.User"
+
+VERSION_ECOLLE = "3.0.0.dev"  # version modernisée ; voir doc/mise-a-jour.md (notes de version)

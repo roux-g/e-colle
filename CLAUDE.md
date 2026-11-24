@@ -25,7 +25,11 @@ garder cette langue.
 - Dépendances : `requirements.txt` (Django 5.2 LTS, nh3, reportlab, pillow, qrcode, unidecode, pexpect).
 - `ecolle/config.py` et `ecolle/debug.py` sont locaux et ignorés par git : base SQLite
   `db.sqlite3`, `DEBUG = True`. Les valeurs par défaut sont dans `ecolle/config_default.py`.
-- Serveur : configuration « e-colle » dans `.claude/launch.json` (127.0.0.1:8000), ou
+- **Lanceur** : `lancer-ecolle.bat` (double-clic) → `outils/lanceur.py` : migre la base, crée les
+  données de démo si elle est vide, affiche les comptes de test, démarre le serveur et ouvre le
+  navigateur. Le propriétaire s'en sert pour tester seul : le garder fonctionnel (si les comptes de
+  démo changent, adapter `afficher_comptes`).
+- Serveur seul : configuration « e-colle » dans `.claude/launch.json` (127.0.0.1:8000), ou
   `.venv\python.exe manage.py runserver`.
 - Données de démonstration : `.venv\python.exe manage.py demo` sur une base vide (supprimer
   `db.sqlite3` puis `migrate` pour repartir de zéro). Mots de passe : constante
@@ -97,6 +101,19 @@ Points clés du domaine :
   `texte_pour_pdf`. Ajouter `class="ec-texte-riche"` au conteneur pour retrouver les styles de
   listes et de paragraphes.
 
+## Déploiement et mises à jour
+
+- La production (serveur loué par le lycée) tourne encore sur la version d'origine. La procédure de
+  passage à la version modernisée et des mises à jour suivantes est dans
+  [doc/mise-a-jour.md](doc/mise-a-jour.md) : **la tenir à jour** à chaque changement qui touche au
+  déploiement (nouvelle dépendance, nouveau réglage, nouvelle étape), dans ses « Notes de version ».
+- Respecter les règles de sa section 5 : migrations Django uniquement (jamais modifier une migration
+  déployée), valeur par défaut dans `config_default.py` pour tout nouveau réglage, dépendances dans
+  `requirements.txt`. Une refonte profonde reste permise ; elle doit simplement être livrée ainsi.
+- Numéro de version : `VERSION_ECOLLE` dans `ecolle/settings.py`, affiché dans le pied de page. Le
+  faire évoluer à chaque livraison, avec une entrée dans les notes de version.
+- `manage.py update` (mise à jour automatique d'origine) est volontairement désactivée.
+
 ## Pièges connus
 
 - `colloscope.js` utilise `document.getElementById('body')` : garder `id="body"` sur `<body>`.
@@ -110,8 +127,6 @@ Points clés du domaine :
   `models.TextField`, même schéma en base) pour pouvoir désinstaller django-ckeditor.
 - Les migrations ajoutées ici (`0034_user_theme`, `0035_message_corps_20000`) n'existent pas dans le
   dépôt d'origine. Si celui-ci ajoute un jour ses propres `0034_…`, il faudra une migration de fusion.
-- **`manage.py update <version>` télécharge la version d'origine depuis GitHub et remplace
-  l'installation** : il écraserait toutes les modifications de ce dépôt. Ne pas l'utiliser.
 - Les fichiers sont en LF (`.gitattributes`), sauf les configurations Apache Windows
   (`e-collewin*.conf`) et les bibliothèques de `public/vendor/` et `public/katex/`.
 - L'indentation varie selon les fichiers (tabulations dans certaines vues, espaces ailleurs) :

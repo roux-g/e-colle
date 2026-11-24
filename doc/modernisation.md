@@ -48,6 +48,14 @@ l'historique git de la branche `modernisation-interface`.
   navigateurs rechargent les fichiers après une mise à jour.
 - Correction d'une accolade parasite dans `templates/accueil/message.html`.
 
+## 4. Outils de développement et de déploiement
+
+- `lancer-ecolle.bat` + `outils/lanceur.py` : lanceur local (base de démo, comptes de test,
+  serveur, navigateur).
+- Procédure de mise à jour d'un serveur : [mise-a-jour.md](mise-a-jour.md).
+- `manage.py update` désactivée : elle réinstallait la version d'origine par-dessus.
+- Numéro de version `VERSION_ECOLLE` (3.0.0.dev), affiché dans le pied de page.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |
@@ -60,13 +68,7 @@ La migration historique `0022` a été modifiée : `ckeditor.fields.RichTextFiel
 
 ## Déployer cette version sur un serveur existant
 
-1. Sauvegarder la base (espace administrateur → Maintenance → Sauvegardes, ou `manage.py backup`).
-2. Mettre le code à jour (git), **sans** utiliser `manage.py update`, qui réinstallerait la version
-   d'origine.
-3. `pip install -r requirements.txt` (ajoute nh3, met Django en 5.2) ; on peut ensuite désinstaller
-   `django-ckeditor`.
-4. `python manage.py migrate`.
-5. Redémarrer Apache. Aucun `collectstatic` n'est nécessaire : Apache sert `public/` directement.
+Voir [mise-a-jour.md](mise-a-jour.md).
 
 ## Pistes pour la suite
 

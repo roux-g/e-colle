@@ -10,6 +10,11 @@ from ecolle.settings import GESTION_ADMIN_BDD, MEDIA_URL
 register = template.Library()
 
 @register.simple_tag
+def version_ecolle():
+    from django.conf import settings
+    return settings.VERSION_ECOLLE
+
+@register.simple_tag
 def static_v(chemin):
     """Comme {% static %}, avec la date de modification du fichier en paramètre (?v=...) pour que
     les navigateurs rechargent les CSS/JS du projet après une mise à jour."""
