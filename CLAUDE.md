@@ -54,7 +54,9 @@ garder cette langue.
   - `test_texte_riche`, `test_messagerie`, `test_ects`, `test_migrations` (`makemigrations --check`) ;
   - `test_securite` : contrôles d'accès corrigés par la revue de sécurité, fichiers déposés,
     durée des sessions, en-têtes, contrôles `check --deploy` ;
-  - `test_corrections` : bugs corrigés (planches, date limite des devoirs, API mobile, recherche).
+  - `test_corrections` : bugs corrigés (planches, date limite des devoirs, API mobile, recherche) ;
+  - `test_interface` : fondations de l'interface (rendu des formulaires, `accueil/htmx.py`,
+    notifications, jeton CSRF des requêtes htmx) ; `test_feries` : page témoin (jours fériés).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -87,7 +89,7 @@ Points clés du domaine :
 
 ## Interface
 
-- Bootstrap 5.3.3 + Bootstrap Icons dans `public/vendor/` ; feuille de style du projet
+- Bootstrap 5.3.3 + Bootstrap Icons + htmx 2.0.11 dans `public/vendor/` ; feuille de style du projet
   `public/css/ecolle.css` (sections numérotées en tête de fichier) ; script commun
   `public/javascript/ecolle.js`.
 - `templates/base.html` contient la barre de navigation, le menu du compte et les alertes. Le menu
@@ -109,6 +111,45 @@ Points clés du domaine :
   pour toute refonte d'écran.
 - CSS/JS du projet : utiliser `{% static_v '...' %}` (ajoute `?v=<date du fichier>` contre le
   cache des navigateurs) plutôt que `{% static %}`.
+
+### Écrire une page réécrite (fondations du lot 0)
+
+Modèle à suivre : jours fériés de l'administrateur (`administrateur/views.py` `ferie`,
+`feriemodif`, `feriesuppr` ; `templates/administrateur/ferie.html`, `feriemodif.html` et
+`partials/ferie_*.html` ; tests dans `tests/test_feries.py`).
+
+- **Page** : étendre `base.html` ; fil d'Ariane (`.breadcrumb`) si la page est sous une autre ;
+  titre `.ec-titre` ; contenu en `.card` dans la grille Bootstrap ; `<table class="table">`
+  seulement pour des données. Icône seule dans un bouton : `<i class="bi … me-0">` + texte en
+  `.visually-hidden`.
+- **Formulaire** : `{{ form }}` suffit (rendu Bootstrap de `templates/partials/formulaire/`,
+  réglage `FORM_RENDERER`, `accueil/formulaires.py`) ; les boutons restent dans la page. Petit
+  filtre : `template_name = FORMULAIRE_EN_LIGNE` dans la classe du formulaire. `form.as_table`
+  et `{{ form.champ }}` gardent l'ancien rendu (pages héritées). Personnaliser les widgets dans
+  `Meta.widgets` (ex. `forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')`), pas les classes
+  Bootstrap, ajoutées automatiquement.
+- **htmx** (`accueil/htmx.py`) : un fragment = un gabarit partiel (dossier `partials/` de
+  l'application) inclus par la page ; la vue répond `rendre(request, page, contexte,
+  fragment=partiel)`. Le jeton CSRF part tout seul (`hx-headers` de `<body>`). Garder `method`
+  et `action` sur le formulaire en plus de `hx-post` : la page doit marcher sans JavaScript (la
+  vue redirige alors, comme avant). Mettre à jour une autre zone : l'inclure dans la réponse
+  avec `hx-swap-oob="true"` (même `id`). Changer de page : `rediriger(request, 'nom_url')`
+  (une redirection ordinaire est aussi convertie en `HX-Redirect` par `HtmxMiddleware`). Bouton
+  occupé : `hx-disabled-elt="find button[type='submit']"` et un `.ec-indicateur` (spinner) dans
+  le bouton.
+- **Notifications** : `messages.success / info / warning / error` comme d'habitude ; après une
+  requête htmx, ils deviennent des notifications flottantes (erreurs et alertes restent
+  affichées jusqu'à leur fermeture). En JavaScript : `ecolle.notifier(texte, 'succes' | 'info' |
+  'alerte' | 'erreur')`. Les erreurs 403 / 404 / 500 et les coupures réseau pendant une requête
+  htmx sont signalées automatiquement (`ecolle.js`, section 5).
+- **Action dangereuse** : petit formulaire POST (avec `{% csrf_token %}`) portant
+  `data-ec-confirmer="Supprimer … ?"` et, si besoin, `data-ec-confirmer-bouton="Supprimer"` :
+  fenêtre de confirmation de `base.html`, avec ou sans htmx. La vue refuse le GET (redirection
+  vers la liste, sans rien modifier). Ne plus utiliser `suppression.js` ni `confirm()`.
+- **Tests** (`tests/outils.py`) : `self.get_htmx(url)`, `self.post_htmx(url, donnees)`,
+  `assertFragment(reponse, *textes)`, `assertPageEntiere`, `assertHxRedirect(reponse, url)`,
+  `assertNotification(reponse, texte)`. Pour un POST qui redirige, `assertRedirects(…,
+  fetch_redirect_response=False)` si l'on veut ensuite lire le message sur la page suivante.
 
 ## Texte riche (messages, informations d'accueil)
 
@@ -168,5 +209,7 @@ Points clés du domaine :
 
 - Travailler sur `modernisation-interface` (ou des branches qui en partent) ; `master` reflète le
   dépôt d'origine.
-- Ne pas commiter `ecolle/config.py`, `ecolle/debug.py`, `db.sqlite3`, `.venv/`, `.claude/`.
+- Ne pas commiter `ecolle/config.py`, `ecolle/debug.py`, `db.sqlite3`, `.venv/`, ni le reste de
+  `.claude/`. Exception : `.claude/launch.json` est versionné (serveur de prévisualisation, chemin
+  relatif `.venv\python.exe` valable sur tous les postes).
 - Messages de commit en français, avec un résumé des changements.

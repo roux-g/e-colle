@@ -1,0 +1,11 @@
+{% comment %}
+Variante « en ligne » pour les petits formulaires de filtre : champs côte à côte, en petite taille.
+Utilisation : template_name = FORMULAIRE_EN_LIGNE dans la classe du formulaire (puis {{ form }}),
+ou {% include "partials/formulaire/en_ligne.html" with form=filtre %}.
+Le bouton d'envoi éventuel se place après, dans une <div class="col-auto"> du gabarit de la page,
+ou le formulaire s'envoie seul (hx-trigger="change").
+{% endcomment %}{% with errors=form.non_field_errors fields=form.visible_fields %}{% include "partials/formulaire/erreurs.html" %}
+<div class="row g-2 align-items-end ec-formulaire-en-ligne">
+	{% for field in fields %}{% include "partials/formulaire/champ.html" with en_ligne=True %}{% endfor %}
+</div>
+{% for field in form.hidden_fields %}{{ field }}{% endfor %}{% endwith %}

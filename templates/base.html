@@ -18,7 +18,7 @@
 	<link rel="stylesheet" href="{% static_v 'css/ecolle.css' %}">
 	{% block head %}{% endblock %}
 </head>
-<body id="body" class="{% block body_class %}{% endblock %}">{# id="body" : utilisé par colloscope.js #}
+<body id="body" class="{% block body_class %}{% endblock %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>{# id="body" : utilisé par colloscope.js ; hx-headers : jeton CSRF des requêtes htmx #}
 <a class="visually-hidden-focusable" href="#contenu">Aller au contenu</a>
 
 <nav class="navbar navbar-expand-xl sticky-top ec-navbar" aria-label="Navigation principale">
@@ -110,7 +110,31 @@
 	</div>
 </footer>
 
+{# notifications flottantes : messages des réponses htmx et erreurs (ecolle.js) #}
+<div id="ec-toasts" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+
+{# fenêtre de confirmation des actions dangereuses : attribut data-ec-confirmer (ecolle.js) #}
+<div class="modal fade" id="ec-confirmation" tabindex="-1" aria-labelledby="ec-confirmation-titre" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h2 class="modal-title fs-5" id="ec-confirmation-titre">Confirmation</h2>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+			</div>
+			<div class="modal-body d-flex gap-3">
+				<i class="bi bi-exclamation-triangle fs-4 text-danger flex-shrink-0"></i>
+				<p class="mb-0" id="ec-confirmation-texte"></p>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+				<button type="button" class="btn btn-danger" id="ec-confirmation-ok">Confirmer</button>
+			</div>
+		</div>
+	</div>
+</div>
+
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'vendor/htmx/htmx.min.js' %}"></script>{# htmx 2.0.11 #}
 <script src="{% static_v 'javascript/ecolle.js' %}"></script>
 {% block javascript %}{% endblock %}
 </body>

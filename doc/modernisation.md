@@ -124,6 +124,43 @@ Bugs présents dans la version d'origine, couverts par `tests/test_corrections.p
   parenthèses, donc le filtre de matière ou de classe était ignoré pour une recherche sur le nom
   de famille ; le terme cherché n'était pas mis en minuscules.
 
+## 10. Fondations de l'interface (lot 0 de [chantier-interface.md](chantier-interface.md), commit « Lot 0 : fondations de l'interface (formulaires, htmx, notifications, confirmations) »)
+
+Socle commun aux écrans réécrits ; les anciennes pages ne changent pas (vérifié : les ~150 pages
+parcourues par le test de fumée donnent le même HTML avec l'ancien et le nouveau rendu des
+formulaires).
+
+- **Formulaires** : `FORM_RENDERER = accueil.formulaires.RenduEcolle` et gabarits
+  `templates/partials/formulaire/` (`formulaire.html`, `champ.html`, `aide_erreurs.html`,
+  `erreurs.html`, `en_ligne.html`). `{{ form }}` produit du Bootstrap (classe adaptée au widget,
+  astérisque des champs obligatoires, aide, erreur sous le champ, résumé des erreurs en tête) ;
+  variante « en ligne » pour les filtres. `form.as_table` et les champs affichés un par un sont
+  inchangés. Application `django.forms` ajoutée à `INSTALLED_APPS` (gabarits des widgets).
+- **htmx 2.0.11** dans `public/vendor/htmx/` (licence BSD0), chargé par `base.html` ; jeton CSRF
+  envoyé par `hx-headers` sur `<body>`. Module `accueil/htmx.py` : `est_htmx`, `rendre` (page
+  entière ou fragment, en-tête `Vary: HX-Request`), `rediriger` (`HX-Redirect` pour htmx),
+  `rafraichir`, et `HtmxMiddleware` (redirections ordinaires converties en `HX-Redirect`, par
+  exemple après expiration de la session ; messages Django ajoutés à la réponse).
+- **Notifications** : pour une requête htmx, les messages Django deviennent des notifications
+  flottantes (toasts Bootstrap, `templates/partials/notifications.html`, zone `#ec-toasts`) ;
+  `ecolle.notifier(texte, niveau)` en JavaScript ; message clair en cas d'erreur du serveur
+  (403, 404, 500), de coupure réseau ou de délai dépassé. Pages ordinaires : alertes en tête,
+  comme avant.
+- **Confirmation** : fenêtre Bootstrap générique dans `base.html`, déclenchée par l'attribut
+  `data-ec-confirmer="…"` d'un formulaire POST (ou de son bouton, ou d'un élément `hx-post`),
+  libellé du bouton par `data-ec-confirmer-bouton`. Remplacera `suppression.js` au fil des lots.
+- `ecolle.js` : bouton « afficher le mot de passe » par délégation d'événement (fonctionne dans
+  les fragments htmx) ; `ecolle.css` : sections 3.b à 3.d (formulaires, notifications, htmx).
+- **Page témoin** : jours fériés de l'administrateur (`administrateur/views.py` `ferie`,
+  `feriemodif`, `feriesuppr`) : liste et ajout sur la même page, ajout et suppression sans
+  rechargement, suppression en POST avec confirmation (l'ancienne adresse en GET ne supprime plus
+  rien et ramène à la liste), date saisie avec le calendrier du navigateur, message clair pour une
+  date déjà présente.
+- Tests : `tests/test_interface.py` (rendu des formulaires, aides htmx, CSRF, éléments de
+  `base.html`), `tests/test_feries.py` (page témoin), aides `get_htmx`, `post_htmx`,
+  `assertFragment`, `assertHxRedirect`, `assertNotification` dans `tests/outils.py`.
+- Aucun effet sur la base ni sur l'API mobile.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

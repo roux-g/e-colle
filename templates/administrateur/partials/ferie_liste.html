@@ -1,0 +1,42 @@
+{% comment %}
+Liste des jours fériés : incluse dans ferie.html, renvoyée seule après une suppression (htmx) et
+hors bande (liste_hors_bande) après un ajout.
+{% endcomment %}<section class="card" id="ferie-liste" aria-labelledby="ferie-liste-titre"{% if liste_hors_bande %} hx-swap-oob="true"{% endif %}>
+	<div class="card-header d-flex align-items-center justify-content-between gap-2">
+		<h2 class="h6 mb-0" id="ferie-liste-titre">Liste des jours fériés</h2>
+		<span class="badge rounded-pill text-bg-secondary">{{ feries|length }}</span>
+	</div>
+	{% if feries %}
+	<div class="table-responsive">
+		<table class="table table-hover align-middle mb-0">
+			<thead>
+				<tr>
+					<th scope="col">Date</th>
+					<th scope="col">Nom</th>
+					<th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for ferie in feries %}
+				<tr{% if ajoute and ferie.pk == ajoute.pk %} class="ec-mis-a-jour"{% endif %}>
+					<td class="text-nowrap">{{ ferie.date|date:"l j F Y" }}</td>
+					<td>{{ ferie.nom }}</td>
+					<td class="text-end text-nowrap">
+						<a class="btn btn-sm btn-outline-secondary" href="{% url 'modif_ferie' ferie.pk %}" title="Modifier"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Modifier {{ ferie.nom }}</span></a>
+						<form class="d-inline" method="post" action="{% url 'suppr_ferie' ferie.pk %}"
+							hx-post="{% url 'suppr_ferie' ferie.pk %}" hx-target="#ferie-liste" hx-swap="outerHTML"
+							data-ec-confirmer="Supprimer le jour férié « {{ ferie.nom }} » du {{ ferie.date|date:'j F Y' }} ?"
+							data-ec-confirmer-bouton="Supprimer">
+							{% csrf_token %}
+							<button type="submit" class="btn btn-sm btn-outline-danger" title="Supprimer"><i class="bi bi-trash me-0"></i><span class="visually-hidden">Supprimer {{ ferie.nom }}</span></button>
+						</form>
+					</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<div class="card-body text-body-secondary">Aucun jour férié pour l'instant : ajoutez-en avec le formulaire.</div>
+	{% endif %}
+</section>

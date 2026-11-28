@@ -133,6 +133,7 @@ INSTALLED_APPS = (
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.forms',  # gabarits des widgets pour FORM_RENDERER
     'accueil.apps.accueilConfig',
     'administrateur.apps.administrateurConfig',
     'eleve.apps.eleveConfig',
@@ -149,9 +150,13 @@ MIDDLEWARE = (
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'accueil.htmx.HtmxMiddleware',  # après MessageMiddleware : notifications des réponses htmx
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 
 )
+
+# rendu Bootstrap de {{ form }} : templates/partials/formulaire/ (form.as_table reste inchangé)
+FORM_RENDERER = 'accueil.formulaires.RenduEcolle'
 
 ROOT_URLCONF = 'ecolle.urls'
 

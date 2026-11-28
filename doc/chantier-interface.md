@@ -6,7 +6,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 
 ## Comment utiliser ce document
 
-1. Ouvrir une nouvelle session Claude Code dans `D:\Documents\e-colle` (sans worktree), sur la
+1. Ouvrir une nouvelle session Claude Code dans le dossier du projet (sans worktree), sur la
    branche `modernisation-interface`.
 2. Copier le **message de démarrage** de la fin du document, en indiquant le lot voulu.
 3. Faire les lots **dans l'ordre** : le lot 0 pose les fondations dont tous les autres dépendent.
@@ -18,7 +18,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 
 | Lot | Écran | État | Commit / remarques |
 |---|---|---|---|
-| 0 | Fondations (formulaires, htmx, confirmations, notifications) | à faire | |
+| 0 | Fondations (formulaires, htmx, confirmations, notifications) | fait | « Lot 0 : fondations de l'interface… » ; page témoin : jours fériés (admin). Mode d'emploi dans `CLAUDE.md`, section « Interface » |
 | 1 | Saisie et suivi des notes (colleur) | à faire | |
 | 2 | Messagerie | à faire | |
 | 3 | Profil et compte | à faire | |
@@ -55,6 +55,11 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
   d'erreur.
 
 ## Lot 0 — Fondations
+
+**Fait.** Ce qui a été livré est décrit dans [modernisation.md](modernisation.md) (section 10) et
+le mode d'emploi pour les lots suivants dans `CLAUDE.md` (section « Interface »). Page témoin :
+jours fériés de l'administrateur (`templates/administrateur/ferie.html` et ses fragments dans
+`templates/administrateur/partials/`), à prendre pour modèle. Cahier des charges d'origine :
 
 À faire seul, avant les autres lots. Rien ne doit changer visiblement sur les pages existantes.
 

@@ -1,0 +1,34 @@
+{% load customfilter %}{% comment %}
+Un champ de formulaire au format Bootstrap (accueil/formulaires.py) : libellé, widget, aide, erreurs.
+Variables : field (BoundField) ; en_ligne (facultatif) pour les formulaires de filtre.
+{% endcomment %}{% with genre=field|type_champ taille=en_ligne|yesno:"sm," %}
+{% if genre == "cache" %}{{ field }}{% else %}
+<div class="{% if en_ligne %}col-12 col-sm-auto{% else %}mb-3{% endif %}{% with classes=field.css_classes %}{% if classes %} {{ classes }}{% endif %}{% endwith %}">
+{% if genre == "case" %}
+	<div class="form-check{% if en_ligne %} mb-1{% endif %}">
+		{{ field|widget_bootstrap }}
+		<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="ec-requis" aria-hidden="true">*</span>{% endif %}</label>
+		{% include "partials/formulaire/aide_erreurs.html" %}
+	</div>
+{% elif genre == "choix" or genre == "groupe" %}
+	<fieldset{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %}>
+		{% if field.label %}<legend class="form-label {% if en_ligne %}small mb-1{% else %}fs-6{% endif %}">{{ field.label }}{% if field.field.required %}<span class="ec-requis" aria-hidden="true">*</span>{% endif %}</legend>{% endif %}
+		{% if genre == "choix" %}
+		{% for option in field|options_bootstrap %}
+		<div class="form-check{% if en_ligne %} form-check-inline{% endif %}">
+			{{ option.tag }}
+			<label class="form-check-label" for="{{ option.id_for_label }}">{{ option.choice_label }}</label>
+		</div>
+		{% endfor %}
+		{% else %}
+		<div class="ec-champ-groupe">{{ field|widget_bootstrap:taille }}</div>
+		{% endif %}
+		{% include "partials/formulaire/aide_erreurs.html" %}
+	</fieldset>
+{% else %}
+	{% if field.label %}<label class="form-label{% if en_ligne %} small mb-1{% endif %}" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="ec-requis" aria-hidden="true">*</span>{% endif %}</label>{% endif %}
+	{{ field|widget_bootstrap:taille }}
+	{% include "partials/formulaire/aide_erreurs.html" %}
+{% endif %}
+</div>
+{% endif %}{% endwith %}

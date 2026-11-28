@@ -142,3 +142,20 @@ def option(matiere,classe):
     if matiere.lv == 0 and (classe.option1 == matiere or classe.option2 == matiere):
         return "{} ({}min/opt))".format(matiere.nom.title(), matiere.temps)
     return str(matiere)
+
+# ---------- Rendu Bootstrap des formulaires (accueil/formulaires.py, templates/partials/formulaire/) ----------
+
+@register.filter
+def type_champ(champ):
+    from accueil.formulaires import type_champ as _type_champ
+    return _type_champ(champ)
+
+@register.filter
+def widget_bootstrap(champ, taille=""):
+    from accueil.formulaires import widget_bootstrap as _widget_bootstrap
+    return _widget_bootstrap(champ, taille)
+
+@register.filter
+def options_bootstrap(champ):
+    from accueil.formulaires import options_bootstrap as _options_bootstrap
+    return _options_bootstrap(champ)

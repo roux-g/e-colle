@@ -1,0 +1,15 @@
+{% comment %}
+Notifications flottantes (toasts Bootstrap) pour les messages Django d'une réponse htmx, ajoutées
+par accueil.htmx.NotificationsHtmxMiddleware dans la zone #ec-toasts de base.html ; ecolle.js
+les affiche. Même présentation que les notifications créées en JavaScript (ecolle.notifier).
+{% endcomment %}<div{% if hors_bande %} hx-swap-oob="beforeend:#ec-toasts"{% endif %}>
+{% for message in messages %}{% with niveau=message.tags|default:"error" %}
+<div class="toast ec-toast ec-toast-{% if niveau == 'success' %}succes{% elif niveau == 'info' %}info{% elif niveau == 'warning' %}alerte{% else %}erreur{% endif %}" role="{% if niveau == 'error' or niveau == 'warning' %}alert{% else %}status{% endif %}" aria-live="{% if niveau == 'error' or niveau == 'warning' %}assertive{% else %}polite{% endif %}" aria-atomic="true"{% if niveau == 'error' or niveau == 'warning' %} data-bs-autohide="false"{% endif %}>
+	<div class="d-flex align-items-start gap-2">
+		<i class="bi {% if niveau == 'success' %}bi-check-circle{% elif niveau == 'info' %}bi-info-circle{% else %}bi-exclamation-triangle{% endif %} flex-shrink-0"></i>
+		<div class="toast-body p-0 flex-grow-1">{{ message|linebreaksbr }}</div>
+		<button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Fermer"></button>
+	</div>
+</div>
+{% endwith %}{% endfor %}
+</div>

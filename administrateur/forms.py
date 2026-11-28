@@ -363,7 +363,12 @@ class JourFerieForm(forms.ModelForm):
     class Meta:
         model = JourFerie
         fields=['date','nom']
-        widgets = {'date':SelectDateWidget()}
+        labels = {'nom': "Nom"}
+        widgets = {
+            'date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'nom': forms.TextInput(attrs={'placeholder': "ex. Toussaint", 'autocomplete': 'off'}),
+        }
+        error_messages = {'date': {'unique': "Ce jour est déjà dans la liste des jours fériés."}}
 
 class ColleurForm(forms.Form):
     def __init__(self,*args,**kwargs):

@@ -26,6 +26,10 @@ MOTS_DE_PASSE = {
 }
 
 
+# en-tête envoyé par htmx avec chaque requête (voir accueil.htmx.est_htmx)
+HTMX = {"HTTP_HX_REQUEST": "true"}
+
+
 def creer_donnees():
     """Remplit la base de test avec les données de démonstration (commande `demo`) et fixe les
     mots de passe des comptes administrateur et secrétariat."""
@@ -49,3 +53,41 @@ class TestAvecDonnees(TestCase):
         client = client or self.client
         mot_de_passe = MOTS_DE_PASSE.get(username, MOT_DE_PASSE_DEMO)
         return client.post("/", {"username": username, "password": mot_de_passe}, **extra)
+
+    # ---------- requêtes htmx (accueil/htmx.py) ----------
+
+    def get_htmx(self, url, data=None, client=None, **extra):
+        """GET envoyé comme le ferait htmx (en-tête HX-Request)."""
+        return (client or self.client).get(url, data, **HTMX, **extra)
+
+    def post_htmx(self, url, data=None, client=None, **extra):
+        """POST envoyé comme le ferait htmx (en-tête HX-Request)."""
+        return (client or self.client).post(url, data or {}, **HTMX, **extra)
+
+    def assertFragment(self, reponse, *textes):
+        """La réponse est un fragment HTML (pas une page entière) qui contient chacun des textes."""
+        self.assertEqual(reponse.status_code, 200)
+        contenu = reponse.content.decode()
+        self.assertNotIn("<html", contenu, "page entière renvoyée au lieu d'un fragment")
+        self.assertNotIn('id="ec-toasts" class', contenu)
+        for texte in textes:
+            self.assertIn(texte, contenu)
+
+    def assertPageEntiere(self, reponse, *textes):
+        """La réponse est une page entière (avec base.html) qui contient chacun des textes."""
+        self.assertEqual(reponse.status_code, 200)
+        contenu = reponse.content.decode()
+        self.assertIn("<html", contenu)
+        for texte in textes:
+            self.assertIn(texte, contenu)
+
+    def assertHxRedirect(self, reponse, url):
+        """Réponse htmx qui fait changer de page (en-tête HX-Redirect) vers `url`."""
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.headers.get("HX-Redirect"), url)
+
+    def assertNotification(self, reponse, texte):
+        """Réponse htmx contenant une notification flottante (message Django) avec `texte`."""
+        contenu = reponse.content.decode()
+        self.assertIn('hx-swap-oob="beforeend:#ec-toasts"', contenu)
+        self.assertIn(texte, contenu)

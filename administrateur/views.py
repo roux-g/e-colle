@@ -7,6 +7,8 @@ from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
 from accueil.models import *
+from django.utils.formats import date_format
+from accueil.htmx import est_htmx, rendre, rediriger
 from django.forms.formsets import formset_factory
 from django.db import transaction
 from django.db.models import Max, Q
@@ -178,34 +180,59 @@ def classesuppr(request, id_classe):
             messages.error(request,"Impossible d'effacer la classe: " + str(e))
     return redirect('gestion_classe')
 
+def _texte_ferie(ferie):
+    return "{} ({})".format(ferie.nom, date_format(ferie.date, "l j F Y"))
+
 @ip_filter
 def ferie(request):
-    """Renvoie la vue de la page de gestion des jours fériés"""
+    """Page de gestion des jours fériés : liste et formulaire d'ajout (page témoin des fondations
+    de l'interface, voir doc/chantier-interface.md, lot 0).
+
+    Avec htmx, l'ajout renvoie le formulaire (vidé, ou avec ses erreurs) et, en cas de succès,
+    la liste mise à jour hors bande."""
     form = JourFerieForm(request.POST or None)
+    ajoute = None
     if form.is_valid():
-        form.save()
-        return redirect('gestion_ferie')
-    feries = JourFerie.objects.order_by('date','nom')
-    return render(request,'administrateur/ferie.html',{'feries':feries,'form':form})
+        ajoute = form.save()
+        messages.success(request, "Jour férié ajouté : {}.".format(_texte_ferie(ajoute)))
+        if not est_htmx(request):
+            return redirect('gestion_ferie')
+        form = JourFerieForm()
+        form.fields['date'].widget.attrs['autofocus'] = True  # pour enchaîner les ajouts
+    contexte = {'feries': JourFerie.objects.order_by('date', 'nom'), 'form': form,
+                'ajoute': ajoute, 'liste_hors_bande': ajoute is not None}
+    return rendre(request, 'administrateur/ferie.html', contexte,
+                  fragment='administrateur/partials/ferie_ajout.html')
 
 @ip_filter
 def feriemodif(request, id_ferie):
-    """Renvoie la vue de la page de modification du jour férié dont l'id est id_ferie"""
+    """Page de modification du jour férié dont l'id est id_ferie"""
     ferie = get_object_or_404(JourFerie, pk=id_ferie)
-    form=JourFerieForm(request.POST or None, instance=ferie)
+    titre = _texte_ferie(ferie)  # avant la validation, qui modifie l'objet
+    form = JourFerieForm(request.POST or None, instance=ferie)
     if form.is_valid():
         form.save()
-        return redirect('gestion_ferie')
-    return render (request,'administrateur/feriemodif.html',{'form':form,'ferie':ferie,'id_ferie':id_ferie})
+        messages.success(request, "Jour férié modifié : {}.".format(_texte_ferie(ferie)))
+        return rediriger(request, 'gestion_ferie')
+    return render(request, 'administrateur/feriemodif.html', {'form': form, 'titre': titre})
 
 @ip_filter
 def feriesuppr(request, id_ferie):
-    """essaie de supprimer le jour férié dont l'id est id_ferie, puis redirige vers la page de gestion des jours fériés"""
-    try:
-        get_object_or_404(JourFerie,pk=id_ferie).delete()
-    except Exception:
-        messages.error(request,"Impossible d'effacer le jour férié car il n'existe pas")
-    return redirect('gestion_ferie')
+    """Supprime le jour férié dont l'id est id_ferie (POST uniquement ; l'ancien lien de
+    suppression, en GET, ramène simplement à la liste). Avec htmx, renvoie la liste à jour."""
+    if request.method != "POST":
+        return redirect('gestion_ferie')
+    ferie = JourFerie.objects.filter(pk=id_ferie).first()
+    if ferie is None:
+        messages.warning(request, "Ce jour férié n'existe plus : il a peut-être déjà été supprimé.")
+    else:
+        texte = _texte_ferie(ferie)
+        ferie.delete()
+        messages.success(request, "Jour férié supprimé : {}.".format(texte))
+    if not est_htmx(request):
+        return redirect('gestion_ferie')
+    return rendre(request, 'administrateur/ferie.html', {'feries': JourFerie.objects.order_by('date', 'nom')},
+                  fragment='administrateur/partials/ferie_liste.html')
 
 @ip_filter
 def matiere(request):

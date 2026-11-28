@@ -1,0 +1,20 @@
+{% comment %}
+Formulaire d'ajout d'un jour férié : inclus dans ferie.html et renvoyé seul par htmx (vidé après un
+ajout réussi, avec la liste mise à jour hors bande ; avec ses erreurs sinon).
+{% endcomment %}<section class="card ec-carte-formulaire" id="ferie-ajout" aria-labelledby="ferie-ajout-titre">
+	<div class="card-header">
+		<h2 class="h6 mb-0" id="ferie-ajout-titre">Ajouter un jour férié</h2>
+	</div>
+	<div class="card-body">
+		<form method="post" action="{% url 'gestion_ferie' %}"
+			hx-post="{% url 'gestion_ferie' %}" hx-target="#ferie-ajout" hx-swap="outerHTML"
+			hx-disabled-elt="find button[type='submit']">
+			{% csrf_token %}
+			{{ form }}
+			<button type="submit" class="btn btn-primary">
+				<span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-plus-lg"></i>Ajouter
+			</button>
+		</form>
+	</div>
+</section>
+{% if liste_hors_bande %}{% include 'administrateur/partials/ferie_liste.html' %}{% endif %}

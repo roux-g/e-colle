@@ -1,0 +1,12 @@
+{# Erreurs générales d'un formulaire (non liées à un champ visible), en alerte au-dessus des champs #}
+{% if errors %}
+<div class="alert alert-danger d-flex gap-2" role="alert">
+	<i class="bi bi-exclamation-triangle flex-shrink-0"></i>
+	<div>{% for erreur in errors %}{{ erreur }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>
+</div>
+{% elif form.errors %}
+<div class="alert alert-danger d-flex gap-2" role="alert">
+	<i class="bi bi-exclamation-triangle flex-shrink-0"></i>
+	<div>Le formulaire contient des erreurs : corrigez les champs signalés.</div>
+</div>
+{% endif %}

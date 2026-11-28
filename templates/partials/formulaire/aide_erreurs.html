@@ -1,0 +1,3 @@
+{# Texte d'aide et erreurs d'un champ (inclus par champ.html) : identifiants attendus par aria-describedby #}
+{% if field.help_text %}<div class="form-text"{% if field.auto_id %} id="{{ field.auto_id }}_helptext"{% endif %}>{{ field.help_text|safe }}</div>{% endif %}
+{% if field.errors %}<div class="invalid-feedback d-block"{% if field.auto_id %} id="{{ field.auto_id }}_error"{% endif %}>{% for erreur in field.errors %}{{ erreur }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}

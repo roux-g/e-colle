@@ -219,6 +219,12 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   absentes de l'application mobile côté colleur ; recherche de colleurs par nom qui ignorait le
   filtre de matière ou de classe et les majuscules.
 - Tests automatisés (`python manage.py test`, dossier `tests/`) : rien à faire sur le serveur.
+- Fondations de la nouvelle interface (rien à faire sur le serveur) : bibliothèque **htmx 2.0.11**
+  copiée dans `public/vendor/htmx/` (servie par Apache avec les autres fichiers statiques, pas de
+  CDN) ; rendu Bootstrap des formulaires (`FORM_RENDERER`) et `accueil.htmx.HtmxMiddleware`
+  déclarés dans `settings.py`, sans nouveau réglage dans `config.py` ni nouvelle dépendance Python.
+  Page « Jours fériés » de l'administrateur réécrite (ajout et suppression sans rechargement,
+  suppression en POST avec confirmation).
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
   installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).
   Les commandes `manage.py` fonctionnent maintenant depuis n'importe quel dossier.
