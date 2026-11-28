@@ -114,12 +114,22 @@ Points clés du domaine :
 
 ### Écrire une page réécrite (fondations du lot 0)
 
-Modèle à suivre : jours fériés de l'administrateur (`administrateur/views.py` `ferie`,
-`feriemodif`, `feriesuppr` ; `templates/administrateur/ferie.html`, `feriemodif.html` et
-`partials/ferie_*.html` ; tests dans `tests/test_feries.py`).
+Ce qui suit est une **boîte à outils commune**, pas un gabarit de page. La structure et
+l'ergonomie de chaque écran se conçoivent d'après son usage : une grille de saisie au clavier pour
+les notes, une boîte de réception pour la messagerie, une grille interactive pour le colloscope…
+Elles peuvent s'écarter librement de l'exemple ci-dessous, et un écran peut avoir son propre petit
+JavaScript s'il reste visuel (navigation au clavier, mise en forme), la logique restant dans les vues.
+Ce qui doit rester commun : formulaires par `{{ form }}`, aides htmx, notifications par les
+messages Django, POST + confirmation pour modifier ou supprimer, aides de test, classes et variables
+de couleur du projet.
 
-- **Page** : étendre `base.html` ; fil d'Ariane (`.breadcrumb`) si la page est sous une autre ;
-  titre `.ec-titre` ; contenu en `.card` dans la grille Bootstrap ; `<table class="table">`
+Exemple d'utilisation de ces outils (simple « liste + formulaire ») : jours fériés de
+l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` ;
+`templates/administrateur/ferie.html`, `feriemodif.html` et `partials/ferie_*.html` ; tests dans
+`tests/test_feries.py`).
+
+- **Page** : étendre `base.html` ; titre `.ec-titre` ; grille Bootstrap ; par exemple fil d'Ariane
+  (`.breadcrumb`) si la page est sous une autre, contenu en `.card` ; `<table class="table">`
   seulement pour des données. Icône seule dans un bouton : `<i class="bi … me-0">` + texte en
   `.visually-hidden`.
 - **Formulaire** : `{{ form }}` suffit (rendu Bootstrap de `templates/partials/formulaire/`,

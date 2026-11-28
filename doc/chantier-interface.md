@@ -32,6 +32,10 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 - **Ce qu'on réécrit** : les gabarits, les formulaires (côté présentation), le JavaScript et les vues
   si besoin. **Ce qu'on ne casse pas** : les modèles et les données (aucune migration qui perde de
   l'information), l'API de l'application mobile (`app_mobile/`), les exports PDF et CSV.
+- **Ergonomie propre à chaque écran** : partir de ce que l'utilisateur cherche à faire (saisir vite
+  une série de notes, retrouver un message, ajuster un colloscope…) et concevoir la page en
+  conséquence, quitte à s'écarter complètement de l'ancienne page et de la page témoin du lot 0.
+  Seuls les outils communs (formulaires, htmx, notifications, confirmation, tests) sont imposés.
 - **Structure** : du HTML qui correspond au contenu, plus des tableaux pour faire de la mise en
   page. Un `<table class="table">` seulement pour de vraies données tabulaires. Les formulaires
   passent par le rendu commun du lot 0. Composants du projet : `.ec-titre`, `.ec-actions`,
@@ -59,7 +63,9 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 **Fait.** Ce qui a été livré est décrit dans [modernisation.md](modernisation.md) (section 10) et
 le mode d'emploi pour les lots suivants dans `CLAUDE.md` (section « Interface »). Page témoin :
 jours fériés de l'administrateur (`templates/administrateur/ferie.html` et ses fragments dans
-`templates/administrateur/partials/`), à prendre pour modèle. Cahier des charges d'origine :
+`templates/administrateur/partials/`). Elle montre comment utiliser les outils communs, pas une
+mise en page à reproduire : chaque lot conçoit la structure de ses écrans selon leur usage.
+Cahier des charges d'origine :
 
 À faire seul, avant les autres lots. Rien ne doit changer visiblement sur les pages existantes.
 
