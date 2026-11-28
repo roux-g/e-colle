@@ -104,6 +104,9 @@ Points clés du domaine :
   débordent : un conteneur défilant rogne les menus et infobulles du colloscope.
 - Pour une page réécrite, utiliser directement les classes Bootstrap et les composants du projet
   (`.ec-titre`, `.ec-actions`, `.ec-grille`, `.ec-tuile`, `.ec-carte-classe`, `.ec-sous-nav`).
+- **Réécriture des écrans** : feuille de route par lots, avec avancement et message de démarrage,
+  dans [doc/chantier-interface.md](doc/chantier-interface.md). La suivre (et la tenir à jour)
+  pour toute refonte d'écran.
 - CSS/JS du projet : utiliser `{% static_v '...' %}` (ajoute `?v=<date du fichier>` contre le
   cache des navigateurs) plutôt que `{% static %}`.
 

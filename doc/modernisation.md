@@ -140,9 +140,6 @@ Voir [mise-a-jour.md](mise-a-jour.md).
 
 ## Pistes pour la suite
 
-- Affichage mobile des pages les plus utilisées (notes et agenda élève, saisie des notes colleur)
-  sous forme de cartes plutôt que de tableaux.
-- Réécrire progressivement les gabarits hérités avec les composants Bootstrap, en commençant par
-  les formulaires (messagerie, profil, gestion administrateur).
-- htmx pour les interactions (saisie des notes, colloscope) à la place des scripts écrits à la main.
-- Ajouter un `favicon.ico` (les navigateurs le demandent à chaque page et reçoivent une 404).
+La réécriture des écrans (Bootstrap + htmx), découpée en lots avec leur état d'avancement, est
+décrite dans [chantier-interface.md](chantier-interface.md). Restent en dehors de ce chantier :
+l'affichage mobile (reporté) et les actions serveur de [securite.md](securite.md).
