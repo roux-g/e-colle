@@ -4,24 +4,27 @@ avec les élèves concernés et la saisie rapide de leurs notes.
 `Colle.objects.agenda` (SQL brut, inchangé) fournit les lignes ; ce module les complète en Python :
 date de la colle (recalculée : sous SQLite, `date_plus_jour` renvoyait NULL, d'où les colonnes Date
 et Noter vides de l'ancienne page ; corrigé dans `accueil/models/autre.py`), élèves concernés par la
-matière et notes déjà saisies. La saisie rapide réutilise la déclaration d'une colle (colleur/declaration.py) et donc
-tous ses contrôles.
+matière et notes déjà saisies. La saisie rapide réutilise la déclaration d'une colle
+(colleur/declaration.py) et donc tous ses contrôles. L'agenda montre aussi les colles prévues du
+colleur (lot 1d, colleur/prevues.py), qui ne viennent pas du colloscope.
 """
 from datetime import date, timedelta
 
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
-from accueil.models import Colle, Eleve, Note, Planche
+from accueil.models import Colle, CollePrevue, Eleve, Note, Planche
 
+from .prevues import eleves_prevue, noter as noter_prevue
 from .declaration import NB_ELEVES, Declaration, eleve_concerne, nom_eleve, numero_semestre2, semestre, texte_note
 
 
 class Creneau:
     """Une ligne de l'agenda : la colle (ou planche) et ses élèves, avec leurs notes éventuelles."""
 
-    def __init__(self, ligne, classe, matiere, semaine, jour, heure, eleves, colles=(), planche=None):
-        self.ligne = ligne  # dictionnaire renvoyé par Colle.objects.agenda
+    def __init__(self, ligne, classe, matiere, semaine, jour, heure, eleves, colles=(), planche=None, prevue=None):
+        self.ligne = ligne  # dictionnaire renvoyé par Colle.objects.agenda (ou équivalent, colle prévue)
+        self.prevue = prevue
         self.classe, self.matiere, self.semaine, self.jour, self.heure = classe, matiere, semaine, jour, heure
         self.eleves = eleves
         self.colles = list(colles)
@@ -31,7 +34,10 @@ class Creneau:
 
     @property
     def cle(self):
-        """Identifiant de la ligne (envoyé avec la saisie rapide) : « c1,2 » ou « p3 »."""
+        """Identifiant de la ligne (envoyé avec la saisie rapide) : « c1,2 », « p3 » (planche) ou
+        « v4 » (colle prévue)."""
+        if self.prevue is not None:
+            return "v{}".format(self.prevue.pk)
         if self.planche is not None:
             return "p{}".format(self.planche.pk)
         return "c" + ",".join(str(c.pk) for c in self.colles)
@@ -44,6 +50,8 @@ class Creneau:
     @property
     def groupe(self):
         """Texte de la colonne Groupe."""
+        if self.prevue is not None:
+            return "{} (prévue)".format(self.prevue.groupe.nom) if self.prevue.groupe_id else "Prévue"
         if self.planche is not None:
             return "Planche"
         noms = sorted({c.groupe.nom for c in self.colles if c.groupe_id})
@@ -56,6 +64,8 @@ class Creneau:
         """Page complète (déclaration ou modification de la colle, pré-remplie)."""
         if self.notee:
             return reverse("collemodifier_colleur", args=(self.premiere_note().pk,))
+        if self.prevue is not None:
+            return "{}?prevue={}".format(reverse("colledeclarer_colleur", args=(self.classe.pk,)), self.prevue.pk)
         if self.planche is not None:
             return reverse("planchenote_colleur", args=(self.planche.pk,))
         if len(self.colles) == 1 and self.colles[0].eleve_id and not self.colles[0].groupe_id:
@@ -104,8 +114,17 @@ def _eleves_des_colles(colles, eleves_par_classe, semestre2):
     return uniques[:NB_ELEVES]
 
 
-def creneaux(colleur, lignes=None):
-    """Lignes de l'agenda du colleur, complétées (liste de Creneau, dans l'ordre de l'agenda)."""
+def creneau_prevu(prevue):
+    """Ligne de l'agenda pour une colle prévue (lot 1d)."""
+    ligne = {"heure": prevue.heure, "couleur": prevue.matiere.couleur, "nom_matiere": prevue.matiere.nom,
+             "nom_classe": prevue.classe.nom, "salle": None, "titre": None, "fichier": None, "detail": None}
+    return Creneau(ligne, prevue.classe, prevue.matiere, prevue.semaine, prevue.jour, prevue.heure,
+                   eleves_prevue(prevue), prevue=prevue)
+
+
+def creneaux(colleur, lignes=None, prevues=True):
+    """Lignes de l'agenda du colleur, complétées (liste de Creneau, dans l'ordre de l'agenda) ;
+    `prevues` : ajouter les colles prévues du colleur."""
     lignes = Colle.objects.agenda(colleur) if lignes is None else lignes
     ids_colles = {int(i) for ligne in lignes if not ligne["is_planche"] for i in str(ligne["id_colles"]).split(",")}
     ids_planches = {ligne["id_planche"] for ligne in lignes if ligne["is_planche"]}
@@ -135,6 +154,11 @@ def creneaux(colleur, lignes=None):
             resultat.append(Creneau(ligne, premiere.creneau.classe, premiere.matiere, premiere.semaine,
                                     premiere.creneau.jour, premiere.creneau.heure,
                                     _eleves_des_colles(liste, eleves_par_classe, semestre2), colles=liste))
+    if prevues:
+        debut = date.today() - timedelta(days=28)  # comme l'agenda SQL : depuis quatre semaines
+        for prevue in CollePrevue.objects.filter(colleur=colleur, semaine__lundi__gte=debut) \
+                .select_related("semaine", "classe", "matiere", "groupe"):
+            resultat.append(creneau_prevu(prevue))
     _ajouter_notes(colleur, resultat)
     resultat.sort(key=lambda c: (c.date, c.heure))
     return resultat
@@ -157,16 +181,31 @@ def _ajouter_notes(colleur, liste):
 
 def creneau_par_cle(colleur, cle):
     """Créneau de l'agenda désigné par sa clé (« c1,2 » ou « p3 »), s'il appartient au colleur."""
-    if not cle or cle[0] not in "cp" or not all(x.isdigit() for x in cle[1:].split(",")):
+    if not cle or cle[0] not in "cpv" or not all(x.isdigit() for x in cle[1:].split(",")):
         return None
+    if cle[0] == "v":
+        prevue = (CollePrevue.objects.filter(pk=cle[1:], colleur=colleur, matiere__in=colleur.matieres.all())
+                  .select_related("semaine", "classe", "matiere", "groupe").first())
+        if prevue is None:
+            return None
+        creneau = creneau_prevu(prevue)
+        _ajouter_notes(colleur, [creneau])
+        return creneau
     if cle[0] == "p":
         lignes = [l for l in Colle.objects.agenda(colleur) if l["is_planche"] and str(l["id_planche"]) == cle[1:]]
     else:
         ids = set(cle[1:].split(","))
         lignes = [l for l in Colle.objects.agenda(colleur)
                   if not l["is_planche"] and set(str(l["id_colles"]).split(",")) == ids]
-    liste = creneaux(colleur, lignes)
+    liste = creneaux(colleur, lignes, prevues=False)
     return liste[0] if liste else None
+
+
+def actualiser(colleur, creneau):
+    """Notes du créneau relues après une saisie."""
+    creneau.notes = {}
+    _ajouter_notes(colleur, [creneau])
+    return creneau
 
 
 def noter(colleur, creneau, valeurs):
@@ -179,6 +218,8 @@ def noter(colleur, creneau, valeurs):
         raise ValidationError("Cette colle a déjà des notes : modifiez-les directement.")
     if not creneau.eleves:
         raise ValidationError("Aucun élève pour cette colle : utilisez la page complète.")
+    if creneau.prevue is not None:
+        return noter_prevue(colleur, creneau.prevue, valeurs)
     donnees = {"semaine": creneau.semaine.numero, "jour": creneau.jour, "heures": creneau.heure // 60,
                "minutes": creneau.heure % 60, "groupe": "", "eleves-TOTAL_FORMS": NB_ELEVES,
                "eleves-INITIAL_FORMS": 0, "eleves-MIN_NUM_FORMS": 0, "eleves-MAX_NUM_FORMS": NB_ELEVES}

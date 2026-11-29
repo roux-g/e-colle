@@ -191,7 +191,9 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
 - **Python 3.10 minimum** (Django 5.2).
 - Nouvelle dépendance : `nh3`. Dépendance supprimée : `django-ckeditor` (peut rester installée,
   elle n'est plus utilisée).
-- Migrations ajoutées : `0034_user_theme`, `0035_message_corps_20000` (aucune perte de données).
+- Migrations ajoutées : `0034_user_theme`, `0035_message_corps_20000`,
+  `0036_colleprevue_decalagegroupes` (création de tables pour les colles prévues des colleurs) :
+  aucune perte de données, appliquées par `python3 manage.py migrate`.
 - Fichiers statiques : tout est dans `public/` (servi directement par Apache), pas de
   `collectstatic`. Le dossier `public/ckeditor/` a disparu.
 - **Sécurité** (rapport complet : [securite.md](securite.md)) :
@@ -231,7 +233,9 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   quart d'heure, quel que soit le réglage `INTERVALLE`. Les anciennes adresses redirigent vers la
   nouvelle page. Tableau des notes modifiable sur place (note, élève, groupe, semaine) ; la
   suppression d'une note demande une confirmation. Agenda : notes saisies directement sur la
-  ligne de chaque colle passée.
+  ligne de chaque colle passée. Semaines modèles : un colleur peut dupliquer une semaine en
+  « colles prévues » (groupes décalés), qui ne comptent pas dans le ramassage tant qu'elles ne
+  sont pas notées ; la commande « nouvelle année » les efface avec les semaines.
 - Correction (bases SQLite seulement) : dates vides ou fausses dans les agendas (colleur, élève,
   application mobile).
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une

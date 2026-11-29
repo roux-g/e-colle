@@ -19,7 +19,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | Lot | Écran | État | Commit / remarques |
 |---|---|---|---|
 | 0 | Fondations (formulaires, htmx, confirmations, notifications) | fait | « Lot 0 : fondations de l'interface… » ; page témoin : jours fériés (admin). Mode d'emploi dans `CLAUDE.md`, section « Interface » |
-| 1 | Saisie et suivi des notes (colleur) | en cours | 1a fait (« Lot 1a : page de déclaration d'une colle ») ; 1b fait (« Lot 1b : tableau des notes modifiable sur place ») ; 1c fait (« Lot 1c : agenda avec saisie rapide des notes ») ; reste 1d (semaines modèles) |
+| 1 | Saisie et suivi des notes (colleur) | fait | 1a « Lot 1a : page de déclaration d'une colle » ; 1b « Lot 1b : tableau des notes modifiable sur place » ; 1c « Lot 1c : agenda avec saisie rapide des notes » ; 1d « Lot 1d : semaines modèles (colles prévues) », migration `0036` |
 | 2 | Messagerie | à faire | |
 | 3 | Profil et compte | à faire | |
 | 4a | Colloscope — consultation | à faire | |

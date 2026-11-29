@@ -1,7 +1,9 @@
 {% load customfilter %}{% comment %}
 Tableau des notes du colleur (colleur/notes.py, fonction tableau) : inclus dans note.html et renvoyé
-seul par htmx après une modification qui change sa structure (élève, groupe, semaine, suppression).
-Cellules fusionnées : semaine (et programme), colle (date et heure), groupe. Saisie au clavier :
+seul par htmx après une modification qui change sa structure (élève, groupe, semaine, suppression,
+duplication). Cellules fusionnées : semaine (et programme), colle (date et heure), groupe.
+Colles prévues (lot 1d) : lignes .ec-virtuelle, dont les champs de note appartiennent au petit
+formulaire « prevue-… » de la colonne des actions (attribut form). Saisie au clavier :
 public/javascript/notes.js.
 {% endcomment %}<section id="notes-tableau" aria-label="Notes">
 {% if lignes %}
@@ -21,8 +23,8 @@ public/javascript/notes.js.
 		</tr>
 	</thead>
 	<tbody>
-	{% for ligne in lignes %}{% with note=ligne.note %}
-		<tr class="{% if ligne.semaine %}ec-debut-semaine{% elif ligne.colle %}ec-debut-colle{% endif %}{% if ligne.paire %} ec-semaine-paire{% endif %}">
+	{% for ligne in lignes %}{% with note=ligne.note prevue=ligne.prevue %}
+		<tr class="{% if ligne.semaine %}ec-debut-semaine{% elif ligne.colle %}ec-debut-colle{% endif %}{% if ligne.paire %} ec-semaine-paire{% endif %}{% if prevue %} ec-virtuelle{% endif %}">
 			{% if ligne.semaine %}{% with s=ligne.semaine.semaine %}
 			<td rowspan="{{ ligne.semaine.lignes }}" class="ec-cellule-semaine">
 				<form method="post" action="{% url 'notesemaine_colleur' classe.pk s.numero %}"
@@ -32,6 +34,15 @@ public/javascript/notes.js.
 						aria-label="Numéro de la semaine du {{ s.lundi|date:'j F' }}" title="Changer le numéro de semaine de ces notes" data-ec-semaine>
 				</form>
 				<div class="small text-body-secondary mt-1">{{ s.lundi|date:"d/m" }}</div>
+				<form method="post" action="{% url 'notedupliquer_colleur' classe.pk s.numero %}"
+					hx-post="{% url 'notedupliquer_colleur' classe.pk s.numero %}" hx-target="#notes-tableau" hx-swap="outerHTML" hx-disabled-elt="find button">
+					{% csrf_token %}
+					{% if semaine_cible %}
+					<button type="submit" class="btn btn-sm ec-bouton-icone mt-1" title="Dupliquer : préparer la semaine {{ semaine_cible.numero }} sur ce modèle (colles prévues, groupes décalés de {{ decalage|stringformat:'+d' }} par semaine)"><i class="bi bi-copy me-0"></i><span class="visually-hidden">Dupliquer la semaine {{ s.numero }} en semaine {{ semaine_cible.numero }}</span></button>
+					{% else %}
+					<button type="button" class="btn btn-sm ec-bouton-icone mt-1" disabled title="Aucune semaine de colle après la dernière semaine du tableau"><i class="bi bi-copy me-0"></i><span class="visually-hidden">Dupliquer (impossible : plus de semaine de colle)</span></button>
+					{% endif %}
+				</form>
 			</td>
 			{% if avec_programmes %}
 			<td rowspan="{{ ligne.semaine.lignes }}" class="ec-cellule-programme">
@@ -43,15 +54,45 @@ public/javascript/notes.js.
 			{% endif %}
 			{% endwith %}{% endif %}
 			{% if ligne.colle %}
-			<td rowspan="{{ ligne.colle.lignes }}" class="text-nowrap"><span class="d-none d-sm-inline">{{ ligne.colle.date|date:"l j F" }}</span><span class="d-sm-none">{{ ligne.colle.date|date:"d/m" }}</span>{% if ligne.colle.rattrapee %}<div><span class="badge text-bg-secondary">rattrapée</span></div>{% endif %}</td>
-			<td rowspan="{{ ligne.colle.lignes }}" class="text-nowrap text-center">{{ ligne.colle.heure|heure }}</td>
+			<td rowspan="{{ ligne.colle.lignes }}" class="text-nowrap{% if ligne.colle.virtuelle %} ec-virtuelle{% endif %}"><span class="d-none d-sm-inline">{{ ligne.colle.date|date:"l j F" }}</span><span class="d-sm-none">{{ ligne.colle.date|date:"d/m" }}</span>{% if ligne.colle.rattrapee %}<div><span class="badge text-bg-secondary">rattrapée</span></div>{% endif %}</td>
+			<td rowspan="{{ ligne.colle.lignes }}" class="text-nowrap text-center{% if ligne.colle.virtuelle %} ec-virtuelle{% endif %}">{{ ligne.colle.heure|heure }}</td>
 			{% endif %}
 			{% if avec_groupes and ligne.groupe %}
+			{% if prevue %}
+			<td rowspan="{{ ligne.groupe.lignes }}" id="groupe-p{{ prevue.pk }}" class="ec-cellule-groupe ec-virtuelle">
+				<button type="button" class="ec-editable" hx-get="{% url 'prevuegroupe_colleur' prevue.pk %}" hx-target="closest td" hx-swap="innerHTML"
+					title="Choisir un autre groupe pour cette colle prévue">{% if ligne.groupe.groupe %}{{ ligne.groupe.groupe.nom }}{% else %}<span class="text-body-secondary">—</span>{% endif %}<i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button>
+			</td>
+			{% else %}
 			<td rowspan="{{ ligne.groupe.lignes }}" id="groupe-{{ note.pk }}" class="ec-cellule-groupe">
 				<button type="button" class="ec-editable" hx-get="{% url 'notegroupe_colleur' note.pk %}" hx-target="closest td" hx-swap="innerHTML"
 					title="Remplacer ces élèves par ceux d'un autre groupe">{% if ligne.groupe.groupe %}{{ ligne.groupe.groupe.nom }}{% else %}<span class="text-body-secondary">—</span>{% endif %}<i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button>
 			</td>
 			{% endif %}
+			{% endif %}
+			{% if prevue %}
+			<td class="ec-cellule-eleve">{% if ligne.eleve %}<span class="ec-nom-prevu">{{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }}</span>{% else %}<span class="text-body-secondary">Aucun élève</span>{% endif %}</td>
+			<td class="ec-cellule-note">
+				{% if ligne.eleve %}<input type="text" form="prevue-{{ prevue.pk }}" name="note-{{ ligne.eleve.pk }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" autocomplete="off" maxlength="5"
+					placeholder="—" aria-label="Note de {{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }} (colle prévue)" data-ec-note data-ec-note-prevue>{% endif %}
+			</td>
+			<td class="ec-cellule-commentaire">{% if ligne.groupe %}<span class="small fst-italic text-body-secondary"><i class="bi bi-calendar-plus me-1"></i>Colle prévue : saisir les notes puis ✓</span>{% endif %}</td>
+			<td class="ec-cellule-actions">
+				{% if ligne.groupe %}
+				<form id="prevue-{{ prevue.pk }}" method="post" action="{% url 'prevuenoter_colleur' prevue.pk %}"
+					hx-post="{% url 'prevuenoter_colleur' prevue.pk %}" hx-target="#notes-tableau" hx-swap="outerHTML" hx-disabled-elt="find button">
+					{% csrf_token %}
+					<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-valider" title="Enregistrer les notes de cette colle (champ vide : non noté)"><i class="bi bi-check-lg me-0"></i><span class="visually-hidden">Enregistrer les notes de la colle prévue</span></button>
+				</form>
+				<a class="btn btn-sm ec-bouton-icone" href="{% url 'colledeclarer_colleur' classe.pk %}?prevue={{ prevue.pk }}" title="Noter sur la page complète (commentaires, horaire…)"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Noter sur la page complète</span></a>
+				<form method="post" action="{% url 'prevuesuppr_colleur' prevue.pk %}" hx-post="{% url 'prevuesuppr_colleur' prevue.pk %}" hx-target="#notes-tableau" hx-swap="outerHTML"
+					data-ec-confirmer="Supprimer cette colle prévue (semaine {{ prevue.semaine.numero }}, {{ prevue.heure|heure }}) ?" data-ec-confirmer-bouton="Supprimer">
+					{% csrf_token %}
+					<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-danger" title="Supprimer la colle prévue"><i class="bi bi-trash me-0"></i><span class="visually-hidden">Supprimer la colle prévue</span></button>
+				</form>
+				{% endif %}
+			</td>
+			{% else %}
 			<td class="ec-cellule-eleve">
 				<button type="button" class="ec-editable" hx-get="{% url 'noteeleve_colleur' note.pk %}" hx-target="closest td" hx-swap="innerHTML"
 					title="Attribuer cette note à un autre élève">{% if note.eleve %}{{ note.eleve.user.first_name|title }} {{ note.eleve.user.last_name|upper }}{% else %}<span class="text-body-secondary">Élève fictif</span>{% endif %}<i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button>
@@ -70,6 +111,7 @@ public/javascript/notes.js.
 					<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-danger" title="Supprimer la note"><i class="bi bi-trash me-0"></i><span class="visually-hidden">Supprimer la note</span></button>
 				</form>
 			</td>
+			{% endif %}
 		</tr>
 	{% endwith %}{% endfor %}
 	</tbody>

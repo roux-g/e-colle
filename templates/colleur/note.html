@@ -14,6 +14,21 @@
 		<p class="ec-sous-titre"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span> {{ matiere.nomcomplet|default:matiere.nom|title }}<span data-ec-js> · notes, semaines, élèves et groupes se modifient directement dans le tableau</span></p>
 	</div>
 	<div class="ec-actions">
+		<div class="dropdown" data-ec-js>
+			<button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-sliders"></i>Paramètres</button>
+			<div class="dropdown-menu dropdown-menu-end p-3 ec-parametres">
+				<form method="post" action="{% url 'notedecalage_colleur' classe.pk %}"
+					hx-post="{% url 'notedecalage_colleur' classe.pk %}" hx-target="#notes-tableau" hx-swap="outerHTML" hx-disabled-elt="find button">
+					{% csrf_token %}
+					<label class="form-label fw-semibold" for="decalage">Dupliquer une semaine</label>
+					<p class="small text-body-secondary mb-2">Le bouton <i class="bi bi-copy"></i> sous un numéro de semaine prépare la semaine suivant la dernière du tableau : mêmes jours et heures, groupes décalés de ce nombre par semaine de colle écoulée (+1 : le groupe 3 devient le groupe 4).</p>
+					<div class="d-flex gap-2 align-items-center">
+						<input type="number" id="decalage" name="decalage" value="{{ decalage }}" min="-30" max="30" step="1" class="form-control form-control-sm" style="width:5rem">
+						<button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
+					</div>
+				</form>
+			</div>
+		</div>
 		<a class="btn btn-primary" href="{% url 'colledeclarer_colleur' classe.pk %}"><i class="bi bi-plus-lg"></i>Nouvelle colle</a>
 	</div>
 </div>

@@ -18,6 +18,8 @@ class Command(BaseCommand):
                 if BDD in ("postgresql","postgresql_psycopg2"):
                     # on vide les tables en question et on redémarre les ids à 1. 
                     cursor.execute("TRUNCATE accueil_colle,\
+                        accueil_colleprevue,\
+                        accueil_colleprevue_eleves,\
                         accueil_creneau,\
                         accueil_decompte,\
                         accueil_destinataire,\
@@ -42,6 +44,8 @@ class Command(BaseCommand):
                 elif BDD == "mysql":
                     cursor.execute("SET FOREIGN_KEY_CHECKS = 0;\
                         TRUNCATE TABLE accueil_colle;\
+                        TRUNCATE TABLE accueil_colleprevue_eleves;\
+                        TRUNCATE TABLE accueil_colleprevue;\
                         TRUNCATE TABLE accueil_creneau;\
                         TRUNCATE TABLE accueil_decompte;\
                         TRUNCATE TABLE accueil_destinataire;\
@@ -65,6 +69,8 @@ class Command(BaseCommand):
                 else: # cas SQLite
                     with transaction.atomic():
                         cursor.execute("DELETE FROM accueil_colle;")
+                        cursor.execute("DELETE FROM accueil_colleprevue_eleves;")
+                        cursor.execute("DELETE FROM accueil_colleprevue;")
                         cursor.execute("DELETE FROM accueil_creneau;")
                         cursor.execute("DELETE FROM accueil_decompte;")
                         cursor.execute("DELETE FROM accueil_destinataire;")

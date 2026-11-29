@@ -229,10 +229,30 @@ formulaires).
   courante (lien depuis l'agenda, comme le faisait déjà « Noter »).
 - Tests : `tests/test_agenda.py`.
 
+## 14. Semaines modèles (étape 1d du lot 1, commit « Lot 1d : semaines modèles (colles prévues) »)
+
+- **Nouvelles tables** (migration `0036`, ajout seulement) : `CollePrevue` (colle prévue par un
+  colleur : classe, matière, semaine, jour, heure, groupe ou liste d'élèves) et `DecalageGroupes`
+  (décalage des groupes par colleur, classe et matière). Modèles dans `accueil/models/prevue.py`.
+  Une colle prévue n'est pas une note : ni ramassage, ni moyennes, ni élèves, ni application mobile.
+- Tableau des notes : bouton **Dupliquer** sous chaque numéro de semaine (`colleur/prevues.py`,
+  vue `noteDupliquer`) : colles prévues pour la semaine qui suit la dernière semaine du tableau
+  (notes ou colles prévues), mêmes jours et heures, groupe décalé de décalage × écart entre numéros
+  de semaine de colle, cycliquement parmi les groupes concernés par la matière ; élèves sans groupe
+  recopiés. Menu **Paramètres** pour le décalage (+1 par défaut).
+- Les colles prévues apparaissent sur fond distinct dans le tableau (champs de note + ✓, page
+  complète, changement de groupe, suppression) et dans l'agenda (saisie rapide). Noter une colle
+  prévue passe par la déclaration d'une colle, qui supprime les colles prévues du même créneau.
+  Changer le numéro de semaine d'un bloc déplace aussi ses colles prévues.
+- La commande `nouvelle_annee` vide aussi les deux tables des colles prévues (sinon PostgreSQL
+  refuserait de vider `accueil_semaine`). Les décalages sont conservés d'une année sur l'autre.
+- Tests : `tests/test_prevues.py`.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |
 |---|---|---|
+| `0036_colleprevue_decalagegroupes` | tables `accueil_colleprevue` (+ `accueil_colleprevue_eleves`) et `accueil_decalagegroupes` | aucune (création de tables, rien d'existant modifié) |
 | `0034_user_theme` | `User.css` : choix `auto/clair/sombre` | les anciennes valeurs (noms de feuilles de style) deviennent `auto` |
 | `0035_message_corps_20000` | longueur maximale de `Message.corps` portée de 2 000 à 20 000 caractères (HTML + citations) | aucune (`TextField`, pas de limite en base) |
 

@@ -1,7 +1,8 @@
 /* Tableau des notes (templates/colleur/note.html) : saisie au clavier dans le tableau. Les
    modifications partent par htmx et sont contrôlées par les vues (colleur/notes.py).
    1. Notes : « a » = Abs, « n » = n.n ; Entrée ou flèche bas = note suivante, flèche haut = note
-      précédente (la note quittée est enregistrée) ; Échap = valeur d'origine
+      précédente (la note quittée est enregistrée) ; Échap = valeur d'origine. Colle prévue (lot 1d) :
+      Entrée enregistre les notes de toute la colle
    2. Numéro de semaine : Entrée = envoyer, Échap = annuler
    3. Éditeurs de cellule (élève, groupe) : la liste s'ouvre, Échap ou un clic ailleurs annulent
    4. Formules (KaTeX) après une mise à jour du tableau */
@@ -27,6 +28,10 @@
 				champ.select();
 			} else if (/^\d$/.test(e.key) && champ.value && !/^\d+$/.test(champ.value) && champ.selectionStart === champ.selectionEnd) {
 				champ.value = '';  // « Abs » ou « n.n » remplacé par un chiffre
+			} else if (e.key === 'Enter' && champ.hasAttribute('data-ec-note-prevue')) {
+				// colle prévue : Entrée enregistre les notes de toute la colle (formulaire de la ligne)
+				e.preventDefault();
+				champ.form.requestSubmit();
 			} else if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 				e.preventDefault();
 				var liste = champsNotes();

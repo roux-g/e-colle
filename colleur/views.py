@@ -17,7 +17,12 @@ from django.core.exceptions import ValidationError
 from django.views.decorators.http import require_POST
 from accueil.htmx import rendre, rediriger, est_htmx
 from colleur.declaration import Declaration, nom_eleve, semestre, texte_note
-from colleur.agenda import creneaux as agenda_creneaux, creneau_par_cle as agenda_creneau, noter as agenda_noter
+from colleur.agenda import (creneaux as agenda_creneaux, creneau_par_cle as agenda_creneau, noter as agenda_noter,
+                            actualiser as agenda_actualiser)
+from colleur.prevues import (dupliquer as dupliquer_semaine, semaine_cible, decalage as decalage_groupes,
+                              regler_decalage, eleves_prevue, noter as noter_prevue, changer_groupe_prevue)
+from colleur.declaration import groupes_par_semestre
+from accueil.models import CollePrevue
 from colleur.notes import (tableau as tableau_notes, changer_valeur, changer_eleve, changer_groupe, changer_semaine,
                            choix_eleves, groupe_de, groupes_de_la_semaine)
 from pdf.pdf import Pdf, creditsects, attestationects, trombinoscopePdf, publipostage
@@ -107,9 +112,11 @@ def _classe_et_matiere(request, id_classe):
 # ---------- tableau des notes (lot 1b : colleur/notes.py) ----------
 
 def _contexte_notes(request, classe, matiere):
-    lignes, avec_groupes, avec_programmes = tableau_notes(request.user.colleur, classe, matiere)
+    colleur = request.user.colleur
+    lignes, avec_groupes, avec_programmes = tableau_notes(colleur, classe, matiere)
     return {'classe': classe, 'matiere': matiere, 'lignes': lignes, 'avec_groupes': avec_groupes,
-            'avec_programmes': avec_programmes}
+            'avec_programmes': avec_programmes, 'semaine_cible': semaine_cible(colleur, classe, matiere),
+            'decalage': decalage_groupes(colleur, classe, matiere)}
 
 
 def _tableau(request, classe, matiere, status=None):
@@ -220,6 +227,111 @@ def noteGroupe(request, id_note):
         'valeur': str(groupe.pk) if groupe else '', 'aide': "Numéro ou nom d'un élève", 'libelle': "Groupe"})
 
 
+def _refus_htmx(request, erreur):
+    """Refus d'une action htmx : notifications d'erreur, sans rien remplacer dans la page (les
+    valeurs saisies restent en place)."""
+    for message in erreur.messages:
+        messages.error(request, message)
+    reponse = HttpResponse()
+    reponse['HX-Reswap'] = 'none'
+    return reponse
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+@require_POST
+def noteDupliquer(request, id_classe, numero):
+    """Prépare la semaine suivant la dernière semaine du tableau sur le modèle de la semaine
+    `numero` : colles prévues, groupes décalés (lot 1d)."""
+    classe, matiere = _classe_et_matiere(request, id_classe)
+    try:
+        cible, nombre = dupliquer_semaine(request.user.colleur, classe, matiere, int(numero))
+        messages.success(request, "Semaine {} préparée sur le modèle de la semaine {} : {} colle{} prévue{}.".format(
+            cible.numero, numero, nombre, "s" * (nombre > 1), "s" * (nombre > 1)))
+    except ValidationError as erreur:
+        if est_htmx(request):
+            return _refus_htmx(request, erreur)
+        messages.error(request, " ".join(erreur.messages))
+    if est_htmx(request):
+        return _tableau(request, classe, matiere)
+    return redirect('note_colleur', classe.pk)
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+@require_POST
+def noteDecalage(request, id_classe):
+    """Règle le décalage des groupes utilisé pour dupliquer une semaine (lot 1d)."""
+    classe, matiere = _classe_et_matiere(request, id_classe)
+    try:
+        valeur = regler_decalage(request.user.colleur, classe, matiere, request.POST.get('decalage'))
+        messages.success(request, "Décalage des groupes : {:+d} par semaine de colle.".format(valeur))
+    except ValidationError as erreur:
+        if est_htmx(request):
+            return _refus_htmx(request, erreur)
+        messages.error(request, " ".join(erreur.messages))
+    if est_htmx(request):
+        return _tableau(request, classe, matiere)
+    return redirect('note_colleur', classe.pk)
+
+
+def _prevue_du_colleur(request, id_prevue):
+    """Colle prévue du colleur (dans l'une de ses matières et de ses classes), sinon erreur 404."""
+    colleur = request.user.colleur
+    return get_object_or_404(CollePrevue.objects.select_related('semaine', 'classe', 'matiere', 'groupe'),
+                             pk=id_prevue, colleur=colleur, matiere__in=colleur.matieres.all(),
+                             classe__in=colleur.classes.all())
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+@require_POST
+def prevueNoter(request, id_prevue):
+    """Note une colle prévue depuis le tableau des notes : crée les notes, supprime la colle prévue."""
+    prevue = _prevue_du_colleur(request, id_prevue)
+    valeurs = {eleve.pk: request.POST.get('note-{}'.format(eleve.pk), '') for eleve in eleves_prevue(prevue)}
+    try:
+        declaration = noter_prevue(request.user.colleur, prevue, valeurs)
+        messages.success(request, declaration.resume())
+    except ValidationError as erreur:
+        if est_htmx(request):
+            return _refus_htmx(request, erreur)
+        messages.error(request, " ".join(erreur.messages))
+    if est_htmx(request):
+        return _tableau(request, prevue.classe, prevue.matiere)
+    return redirect('note_colleur', prevue.classe.pk)
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+def prevueGroupe(request, id_prevue):
+    """Change le groupe d'une colle prévue. GET (htmx) : éditeur de la cellule ; POST : modification."""
+    prevue = _prevue_du_colleur(request, id_prevue)
+    if request.method == 'POST':
+        try:
+            changer_groupe_prevue(prevue, request.POST.get('groupe', ''))
+        except ValidationError as erreur:
+            messages.error(request, " ".join(erreur.messages))
+        if est_htmx(request):
+            return _tableau(request, prevue.classe, prevue.matiere)
+        return redirect('note_colleur', prevue.classe.pk)
+    if not est_htmx(request):
+        return redirect('note_colleur', prevue.classe.pk)
+    groupes = groupes_par_semestre(prevue.classe, prevue.matiere)[semestre(prevue.classe, prevue.semaine)]
+    return render(request, 'colleur/partials/notes_editeur.html', {
+        'note': prevue, 'champ': 'groupe', 'adresse': reverse('prevuegroupe_colleur', args=(prevue.pk,)),
+        'choix': [(str(g['id']), g['libelle']) for g in groupes],
+        'valeur': str(prevue.groupe_id or ''), 'aide': "Numéro ou nom d'un élève", 'libelle': "Groupe"})
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+def prevueSuppr(request, id_prevue):
+    """Supprime une colle prévue (POST seulement)."""
+    prevue = _prevue_du_colleur(request, id_prevue)
+    if request.method == 'POST':
+        prevue.delete()
+        messages.success(request, "Colle prévue supprimée.")
+        if est_htmx(request):
+            return _tableau(request, prevue.classe, prevue.matiere)
+    return redirect('note_colleur', prevue.classe.pk)
+
+
 @user_passes_test(is_colleur, login_url='accueil')
 @require_POST
 def noteSemaine(request, id_classe, numero):
@@ -263,11 +375,12 @@ def _initial_depuis_adresse(request):
     return (initial or None), initial_eleves
 
 
-def _page_declaration(request, classe, matiere, notes=()):
-    """Page de déclaration (nouvelle colle) ou de modification (notes : celles du créneau)."""
+def _page_declaration(request, classe, matiere, notes=(), prevue=None):
+    """Page de déclaration (nouvelle colle) ou de modification (notes : celles du créneau).
+    `prevue` : colle prévue (lot 1d) que l'on note ; elle est supprimée à l'enregistrement."""
     colleur = request.user.colleur
     if request.method == 'POST':
-        declaration = Declaration(colleur, classe, matiere, data=request.POST, notes=notes)
+        declaration = Declaration(colleur, classe, matiere, data=request.POST, notes=notes, prevue=prevue)
         if 'charger' in request.POST:  # sans JavaScript : élèves du groupe choisi
             declaration = declaration.recharger_groupe(request.POST)
         elif declaration.is_valid():
@@ -278,9 +391,13 @@ def _page_declaration(request, classe, matiere, notes=()):
             return rediriger(request, 'note_colleur', classe.pk)
     else:
         initial, initial_eleves = (None, None) if notes else _initial_depuis_adresse(request)
+        if prevue is not None:
+            initial = {'semaine': prevue.semaine.numero, 'jour': prevue.jour, 'heures': prevue.heure // 60,
+                       'minutes': "{:02d}".format(prevue.heure % 60), 'groupe': prevue.groupe_id}
+            initial_eleves = [{'eleve': str(e.pk)} for e in eleves_prevue(prevue)]
         declaration = Declaration(colleur, classe, matiere, notes=notes, initial=initial,
-                                  initial_eleves=initial_eleves)
-    contexte = {'classe': classe, 'matiere': matiere, 'declaration': declaration,
+                                  initial_eleves=initial_eleves, prevue=prevue)
+    contexte = {'classe': classe, 'matiere': matiere, 'declaration': declaration, 'prevue': prevue,
                 'form': declaration.form, 'formset': declaration.formset, 'modification': bool(notes),
                 'action': request.get_full_path() if request.method == 'GET' else request.path}
     return rendre(request, 'colleur/declaration.html', contexte,
@@ -289,9 +406,16 @@ def _page_declaration(request, classe, matiere, notes=()):
 
 @user_passes_test(is_colleur, login_url='accueil')
 def colleDeclarer(request, id_classe):
-    """Déclarer une colle : horaire, groupe, notes et commentaires des élèves, sur une seule page."""
+    """Déclarer une colle : horaire, groupe, notes et commentaires des élèves, sur une seule page.
+    Paramètre `prevue` : noter une colle prévue (lot 1d), qui donne aussi la matière courante."""
+    id_prevue = request.POST.get('prevue') if request.method == 'POST' else request.GET.get('prevue')
+    prevue = _prevue_du_colleur(request, id_prevue) if id_prevue and id_prevue.isdigit() else None
+    if prevue is not None:
+        request.session['matiere'] = prevue.matiere_id
     classe, matiere = _classe_et_matiere(request, id_classe)
-    return _page_declaration(request, classe, matiere)
+    if prevue is not None and (prevue.classe_id, prevue.matiere_id) != (classe.pk, matiere.pk):
+        raise Http404
+    return _page_declaration(request, classe, matiere, prevue=prevue)
 
 
 @user_passes_test(is_colleur, login_url='accueil')
@@ -675,7 +799,7 @@ def agendaNoter(request):
     try:
         declaration = agenda_noter(colleur, creneau, valeurs)
         messages.success(request, declaration.resume())
-        creneau = agenda_creneau(colleur, creneau.cle)
+        creneau = agenda_actualiser(colleur, creneau)
         valeurs = {}
     except ValidationError as erreur:
         for message in erreur.messages:

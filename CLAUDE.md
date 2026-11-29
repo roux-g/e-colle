@@ -59,7 +59,7 @@ garder cette langue.
     notifications, jeton CSRF des requêtes htmx) ; `test_feries` : page témoin (jours fériés) ;
   - `test_declaration` : page « Nouvelle colle » du colleur (lot 1a) ; `test_notes_tableau` :
     tableau des notes modifiable sur place (lot 1b) ; `test_agenda` : agenda et saisie rapide
-    (lot 1c).
+    (lot 1c) ; `test_prevues` : semaines modèles et colles prévues (lot 1d).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -221,8 +221,14 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
 - La migration historique `0010` lit `settings.DEFAULT_CSS` : ne pas supprimer ce réglage.
 - La migration historique `0022` a été modifiée (`ckeditor.fields.RichTextField` →
   `models.TextField`, même schéma en base) pour pouvoir désinstaller django-ckeditor.
-- Les migrations ajoutées ici (`0034_user_theme`, `0035_message_corps_20000`) n'existent pas dans le
-  dépôt d'origine. Si celui-ci ajoute un jour ses propres `0034_…`, il faudra une migration de fusion.
+- Les migrations ajoutées ici (`0034_user_theme`, `0035_message_corps_20000`,
+  `0036_colleprevue_decalagegroupes`) n'existent pas dans le dépôt d'origine. Si celui-ci ajoute
+  un jour ses propres `0034_…`, il faudra une migration de fusion.
+- `accueil/management/commands/nouvelle_annee.py` vide les tables en **SQL brut** : toute nouvelle
+  table liée à `Semaine`, `Note`, `Colle`… doit y être ajoutée (trois variantes : PostgreSQL,
+  MySQL, SQLite), avant les tables qu'elle référence.
+- `CollePrevue` (lot 1d) n'est pas une note : ne jamais la compter dans le ramassage, les
+  moyennes ou l'API mobile.
 - Les fichiers sont en LF (`.gitattributes`), sauf les configurations Apache Windows
   (`e-collewin*.conf`) et les bibliothèques de `public/vendor/` et `public/katex/`.
 - L'indentation varie selon les fichiers (tabulations dans certaines vues, espaces ailleurs) :

@@ -31,7 +31,7 @@
 	</thead>
 	<tbody>
 	{% for creneau in creneaux %}{% with ligne=creneau.ligne %}
-		<tr class="{% ifchanged creneau.semaine.pk %}{% if not forloop.first %}ec-debut-semaine{% endif %}{% endifchanged %}{% if creneau.aujourdhui %} ec-aujourdhui{% elif creneau.passee %} ec-passee{% endif %}">
+		<tr class="{% ifchanged creneau.semaine.pk %}{% if not forloop.first %}ec-debut-semaine{% endif %}{% endifchanged %}{% if creneau.aujourdhui %} ec-aujourdhui{% elif creneau.passee %} ec-passee{% endif %}{% if creneau.prevue and not creneau.notee %} ec-virtuelle{% endif %}">
 			<td class="text-nowrap"><span class="d-none d-sm-inline">{{ creneau.date|date:"l j F" }}</span><span class="d-sm-none">{{ creneau.date|date:"d/m" }}</span>{% if creneau.aujourdhui %} <span class="badge text-bg-primary">aujourd'hui</span>{% endif %}</td>
 			<td class="text-nowrap text-center">{{ ligne.heure|heure }}</td>
 			<td class="text-nowrap"><span class="ec-puce" style="background:{{ ligne.couleur }}"></span> {{ ligne.nom_matiere|title }}</td>

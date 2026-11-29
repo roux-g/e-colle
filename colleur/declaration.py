@@ -15,7 +15,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.forms.formsets import formset_factory
 
-from accueil.models import Colle, Config, Eleve, Groupe, Note, Semaine
+from accueil.models import Colle, CollePrevue, Config, Eleve, Groupe, Note, Semaine
 
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"]
 NN, ABS = 21, 22  # valeurs de Note.note pour « non noté » et « absent »
@@ -241,8 +241,9 @@ class Declaration:
     """Formulaire d'en-tête + formulaires des élèves d'un créneau, pour une nouvelle colle
     (`notes` vide) ou la modification d'une colle existante (`notes` : ses notes)."""
 
-    def __init__(self, colleur, classe, matiere, data=None, notes=(), initial=None, initial_eleves=None):
+    def __init__(self, colleur, classe, matiere, data=None, notes=(), initial=None, initial_eleves=None, prevue=None):
         self.colleur, self.classe, self.matiere = colleur, classe, matiere
+        self.prevue = prevue  # colle prévue (lot 1d) que cette déclaration note : supprimée à l'enregistrement
         self.notes = list(notes)
         self.eleves = eleves_classe(classe)
         # élèves des notes modifiées qui auraient quitté la classe : gardés dans la liste
@@ -328,7 +329,7 @@ class Declaration:
         ids = [data.get("eleves-{}-id".format(i)) for i in range(NB_ELEVES)]
         initial_eleves = [{"id": ids[i], "eleve": str(eleves[i]) if i < len(eleves) else ""} for i in range(NB_ELEVES)]
         return Declaration(self.colleur, self.classe, self.matiere, notes=self.notes,
-                           initial=initial, initial_eleves=initial_eleves)
+                           initial=initial, initial_eleves=initial_eleves, prevue=self.prevue)
 
     # --- validation ---
 
@@ -402,6 +403,11 @@ class Declaration:
         supprimees = [n for pk, n in existants.items() if pk not in gardees]
         for note in supprimees:
             note.delete()
+        # la colle est notée : les colles prévues de ce créneau (lot 1d) n'ont plus lieu d'être
+        CollePrevue.objects.filter(colleur=self.colleur, classe=self.classe, matiere=self.matiere,
+                                   semaine=donnees["semaine"], jour=donnees["jour"], heure=donnees["heure"]).delete()
+        if self.prevue is not None:
+            CollePrevue.objects.filter(pk=self.prevue.pk, colleur=self.colleur).delete()
         self.resultat = (creees, modifiees, len(supprimees))
         return self.resultat
 

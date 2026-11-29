@@ -15,3 +15,4 @@ from .ramassage import Ramassage, mois, Decompte
 from .contenttype import RestrictedImageField
 from .devoir import Devoir, DevoirRendu, DevoirCorrige, Cours, TD, Document
 
+from .prevue import CollePrevue, DecalageGroupes

@@ -7,6 +7,7 @@ JavaScript, les éléments [data-ec-sans-js] seulement sans.
 	hx-post="{{ action }}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']"
 	{% if declaration.suggere %}data-suggestion="1"{% endif %} novalidate>
 	{% csrf_token %}
+	{% if prevue %}<input type="hidden" name="prevue" value="{{ prevue.pk }}">{% endif %}
 	{{ formset.management_form }}
 	{% if form.non_field_errors or formset.non_form_errors %}
 	<div class="alert alert-danger d-flex gap-2" role="alert">

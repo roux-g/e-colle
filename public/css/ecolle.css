@@ -345,6 +345,14 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-details[open] .ec-extrait, .ec-details:not([open]) .ec-reduire { display: none; }
 .ec-reduire { font-size: .8rem; color: var(--ec-accent); }
 
+/* colles prévues (lot 1d) : fond distinct tant qu'elles ne sont pas notées */
+.ec-tableau-notes tr.ec-virtuelle > td:not([rowspan]),
+.ec-tableau-notes td.ec-virtuelle { --bs-table-bg: var(--bs-warning-bg-subtle); }
+.ec-tableau-notes tr.ec-virtuelle .ec-note-champ { border-style: dashed; }
+.ec-nom-prevu { padding-inline: .4rem; }
+.ec-bouton-valider:hover { color: var(--bs-success); }
+.ec-parametres { width: min(22rem, 90vw); }
+
 /* 3.k Agenda du colleur (colleur/agenda.html) : reprend le cadre du tableau des notes (3.j) */
 .ec-agenda tr.ec-passee > td:first-child { color: var(--ec-texte-doux); }
 .ec-agenda tr.ec-aujourdhui > td { --bs-table-bg: var(--ec-accent-doux); }

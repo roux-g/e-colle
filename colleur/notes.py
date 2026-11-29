@@ -5,13 +5,15 @@ Les fonctions `changer_*` lèvent ValidationError avec un message clair si la mo
 refusée ; elles ne vérifient pas les droits (les vues ne leur passent que des notes du colleur,
 dans sa matière courante et ses classes).
 """
+from datetime import timedelta
 from itertools import groupby
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from accueil.models import Eleve, Groupe, Note, Programme, Semaine
+from accueil.models import CollePrevue, Eleve, Groupe, Note, Programme, Semaine
 
+from .prevues import eleves_prevue
 from .declaration import (FICTIF, NB_ELEVES, NN, eleves_classe, groupes_par_semestre, lire_note, nom_eleve,
                           numero_semestre2, semestre, texte_note)
 
@@ -30,8 +32,9 @@ def groupe_de(note, num_semestre):
 def tableau(colleur, classe, matiere):
     """Lignes du tableau des notes : semaines de la plus récente à la plus ancienne, colles dans
     l'ordre chronologique de la semaine, puis élèves par groupe et par nom. Chaque ligne porte la
-    note et, sur la première ligne d'une semaine, d'une colle ou d'un groupe, la cellule fusionnée
-    correspondante (avec son nombre de lignes). Renvoie (lignes, avec_groupes, avec_programmes)."""
+    note (ou, pour une colle prévue du lot 1d, la colle prévue et l'élève) et, sur la première ligne
+    d'une semaine, d'une colle ou d'un groupe, la cellule fusionnée correspondante (avec son nombre
+    de lignes). Renvoie (lignes, avec_groupes, avec_programmes)."""
     notes = list(Note.objects.filter(colleur=colleur, classe=classe, matiere=matiere)
                  .select_related("semaine", "eleve__user", "eleve__groupe", "eleve__groupe2"))
     semestre2 = numero_semestre2(classe)
@@ -41,32 +44,49 @@ def tableau(colleur, classe, matiere):
             programmes.setdefault(semaine.pk, programme)
     avec_groupes = Groupe.objects.filter(classe=classe).exists()
 
-    def rang(note):
-        groupe = groupe_de(note, semestre(classe, note.semaine, semestre2))
-        nom = (note.eleve.user.last_name.lower(), note.eleve.user.first_name.lower()) if note.eleve else ("~", "")
-        return (groupe.nom if groupe else SANS_GROUPE, nom, note.pk)
+    def nom(eleve):
+        return (eleve.user.last_name.lower(), eleve.user.first_name.lower()) if eleve else ("~", "")
 
-    notes.sort(key=lambda n: (-n.semaine.numero, n.date_colle, n.heure) + rang(n))
+    # éléments du tableau : notes, puis élèves des colles prévues
+    elements = []
+    for note in notes:
+        groupe = groupe_de(note, semestre(classe, note.semaine, semestre2))
+        elements.append({"note": note, "prevue": None, "eleve": note.eleve, "semaine": note.semaine,
+                         "date": note.date_colle, "heure": note.heure, "rattrapee": note.rattrapee,
+                         "groupe": groupe, "bloc": ("g", groupe.pk if groupe else None)})
+    for prevue in CollePrevue.objects.filter(colleur=colleur, classe=classe, matiere=matiere) \
+            .select_related("semaine", "classe", "matiere", "groupe"):
+        for eleve in eleves_prevue(prevue) or [None]:
+            elements.append({"note": None, "prevue": prevue, "eleve": eleve, "semaine": prevue.semaine,
+                             "date": prevue.semaine.lundi + timedelta(days=prevue.jour), "heure": prevue.heure,
+                             "rattrapee": False, "groupe": prevue.groupe, "bloc": ("p", prevue.pk)})
+    elements.sort(key=lambda e: (-e["semaine"].numero, e["date"], e["heure"], e["prevue"] is not None,
+                                 e["groupe"].nom if e["groupe"] else SANS_GROUPE, e["bloc"][1] or 0, nom(e["eleve"])))
+
     lignes = []
-    for numero, (semaine, notes_semaine) in enumerate(groupby(notes, key=lambda n: n.semaine)):
-        notes_semaine = list(notes_semaine)
-        num_semestre = semestre(classe, semaine, semestre2)
+    for numero, (semaine, elements_semaine) in enumerate(groupby(elements, key=lambda e: e["semaine"])):
+        elements_semaine = list(elements_semaine)
         premiere_semaine = True
-        for (date_colle, heure), notes_colle in groupby(notes_semaine, key=lambda n: (n.date_colle, n.heure)):
-            notes_colle = list(notes_colle)
+        for (date_colle, heure), elements_colle in groupby(elements_semaine, key=lambda e: (e["date"], e["heure"])):
+            elements_colle = list(elements_colle)
             premiere_colle = True
-            for groupe, notes_groupe in groupby(notes_colle, key=lambda n: groupe_de(n, num_semestre)):
-                notes_groupe = list(notes_groupe)
-                for i, note in enumerate(notes_groupe):
-                    ligne = {"note": note, "texte": texte_note(note.note), "paire": numero % 2 == 1}
+            for bloc, elements_groupe in groupby(elements_colle, key=lambda e: e["bloc"]):
+                elements_groupe = list(elements_groupe)
+                for i, element in enumerate(elements_groupe):
+                    note = element["note"]
+                    ligne = {"note": note, "prevue": element["prevue"], "eleve": element["eleve"],
+                             "texte": texte_note(note.note) if note else "", "paire": numero % 2 == 1}
                     if premiere_semaine:
-                        ligne["semaine"] = {"semaine": semaine, "lignes": len(notes_semaine),
+                        ligne["semaine"] = {"semaine": semaine, "lignes": len(elements_semaine),
                                             "programme": programmes.get(semaine.pk)}
                     if premiere_colle:
-                        ligne["colle"] = {"date": date_colle, "heure": heure, "lignes": len(notes_colle),
-                                          "rattrapee": note.rattrapee}
+                        ligne["colle"] = {"date": date_colle, "heure": heure, "lignes": len(elements_colle),
+                                          "rattrapee": element["rattrapee"],
+                                          "virtuelle": all(e["prevue"] is not None for e in elements_colle)}
                     if i == 0:
-                        ligne["groupe"] = {"groupe": groupe, "lignes": len(notes_groupe)}
+                        ligne["groupe"] = {"groupe": element["groupe"], "lignes": len(elements_groupe)}
+                        if element["prevue"] is not None:  # première ligne d'une colle prévue
+                            ligne["eleves_prevue"] = [e["eleve"] for e in elements_groupe if e["eleve"]]
                     premiere_semaine = premiere_colle = False
                     lignes.append(ligne)
     return lignes, avec_groupes, bool(programmes)
@@ -176,9 +196,11 @@ def changer_semaine(colleur, classe, matiere, ancien, texte):
     if nouvelle is None:
         raise ValidationError("La semaine {} n'existe pas dans le calendrier des colles.".format(texte))
     notes = list(Note.objects.filter(colleur=colleur, classe=classe, matiere=matiere, semaine__numero=ancien))
-    if nouvelle.numero == ancien or not notes:
+    prevues = CollePrevue.objects.filter(colleur=colleur, classe=classe, matiere=matiere, semaine__numero=ancien)
+    if nouvelle.numero == ancien or not (notes or prevues.exists()):
         return nouvelle
-    if Note.objects.filter(colleur=colleur, classe=classe, matiere=matiere, semaine=nouvelle).exists():
+    if (Note.objects.filter(colleur=colleur, classe=classe, matiere=matiere, semaine=nouvelle).exists()
+            or CollePrevue.objects.filter(colleur=colleur, classe=classe, matiere=matiere, semaine=nouvelle).exists()):
         raise ValidationError("La semaine {} a déjà des notes dans ce tableau.".format(nouvelle.numero))
     for note in notes:
         note.semaine = nouvelle
@@ -193,4 +215,5 @@ def changer_semaine(colleur, classe, matiere, ancien, texte):
     with transaction.atomic():
         for note in notes:
             note.save(update_fields=["semaine", "date_colle"])
+        prevues.update(semaine=nouvelle)
     return nouvelle
