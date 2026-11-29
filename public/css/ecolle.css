@@ -287,7 +287,9 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-semaine-dates { color: var(--ec-texte-doux); min-width: 7.5rem; }
 .ec-calendrier { position: relative; display: inline-block; }
 .ec-calendrier-champ { position: absolute; inset: 0; opacity: 0; pointer-events: none; width: 100%; height: 100%; }
-.ec-groupe { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-start; }
+.ec-groupe { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+.ec-groupe > label { margin: 0; font-weight: 500; }
+.ec-groupe-champ { flex: 1 1 18rem; min-width: 0; }
 .ec-note { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; }
 
 /* ---------- 4. Connexion ---------- */

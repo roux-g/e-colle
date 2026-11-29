@@ -173,7 +173,7 @@ class DeclarationColleForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["groupe"].choices = [("", "")] + [(g["id"], g["libelle"]) for g in groupes]
         self.fields["groupe"].widget.attrs.update({
-            "data-ec-liste": "", "data-ec-liste-vide": "Numéro du groupe ou nom d'un de ses élèves"})
+            "data-ec-liste": "", "data-ec-liste-vide": "Numéro du groupe ou nom d'un élève"})
 
     def clean_semaine(self):
         numero = self.cleaned_data["semaine"]

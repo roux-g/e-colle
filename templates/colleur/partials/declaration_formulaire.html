@@ -15,9 +15,8 @@ JavaScript, les éléments [data-ec-sans-js] seulement sans.
 	</div>
 	{% endif %}
 
-	<section class="card ec-bloc" aria-labelledby="bloc-horaire">
+	<section class="card ec-bloc" aria-label="Horaire">
 		<div class="card-body">
-			<h2 class="ec-bloc-titre" id="bloc-horaire"><i class="bi bi-clock"></i>Horaire</h2>
 			{% comment %}sous-blocs « Libellé : champ », côte à côte (empilés sur téléphone) ; dans chaque
 			compteur, la flèche du bas fait avancer le temps{% endcomment %}
 			<div class="ec-horaire">
@@ -30,15 +29,17 @@ JavaScript, les éléments [data-ec-sans-js] seulement sans.
 							<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Semaine suivante" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
 						</div>
 						<span class="ec-semaine-dates" id="semaine-dates" aria-live="polite">{{ declaration.dates_semaine }}</span>
-						<span class="d-inline-flex gap-1" data-ec-js>
-							<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-semaine-courante>Semaine en cours</button>
-							<span class="ec-calendrier">
-								<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-calendrier title="Choisir la date dans un calendrier"><i class="bi bi-calendar3 me-0"></i><span class="visually-hidden">Choisir la date dans un calendrier</span></button>
-								<input type="date" class="ec-calendrier-champ" tabindex="-1" aria-hidden="true">
-							</span>
-						</span>
 					</div>
 					{% for erreur in form.semaine.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
+				</div>
+				<div class="ec-horaire-champ" data-ec-js>
+					<div class="ec-horaire-ligne gap-1">
+						<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-semaine-courante>Semaine en cours</button>
+						<span class="ec-calendrier">
+							<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-calendrier title="Choisir la date dans un calendrier"><i class="bi bi-calendar3 me-0"></i><span class="visually-hidden">Choisir la date dans un calendrier</span></button>
+							<input type="date" class="ec-calendrier-champ" tabindex="-1" aria-hidden="true">
+						</span>
+					</div>
 				</div>
 				<div class="ec-horaire-champ">
 					<div class="ec-horaire-ligne">
@@ -86,11 +87,11 @@ JavaScript, les éléments [data-ec-sans-js] seulement sans.
 		</div>
 	</section>
 
-	<section class="card ec-bloc" aria-labelledby="bloc-groupe">
+	<section class="card ec-bloc" aria-label="Groupe de colle">
 		<div class="card-body">
-			<h2 class="ec-bloc-titre" id="bloc-groupe"><i class="bi bi-people"></i><label for="{{ form.groupe.id_for_label }}">Groupe de colle</label></h2>
 			<div class="ec-groupe">
-				<div class="flex-grow-1">{{ form.groupe|widget_bootstrap }}</div>
+				<label for="{{ form.groupe.id_for_label }}">Sélection des élèves via leur groupe de colle :</label>
+				<div class="ec-groupe-champ">{{ form.groupe|widget_bootstrap }}</div>
 				<button type="submit" name="charger" value="1" class="btn btn-outline-secondary" data-ec-sans-js>Charger les élèves du groupe</button>
 			</div>
 			<p class="form-text mb-0 mt-2" id="groupe-suggestion"{% if not declaration.suggere %} hidden{% endif %}><i class="bi bi-calendar-check me-1"></i>Groupe prévu au colloscope à cet horaire.</p>
