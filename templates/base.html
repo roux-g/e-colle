@@ -41,7 +41,7 @@
 			<div class="dropdown">
 				<button class="btn ec-utilisateur dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
 					<span class="ec-avatar">{% if user.colleur or user.eleve %}{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}{% elif user.username == 'admin' %}<i class="bi bi-gear"></i>{% else %}<i class="bi bi-building"></i>{% endif %}</span>
-					<span class="d-none d-md-inline">{% if user.colleur or user.eleve %}{{ user.first_name|title }}{% elif user.username == 'admin' %}Administrateur{% else %}Secrétariat{% endif %}</span>
+					<span class="d-none d-md-inline ec-nom-utilisateur">{% if user.colleur or user.eleve %}{{ user.first_name|title }}{% elif user.username == 'admin' %}Administrateur{% else %}Secrétariat{% endif %}</span>
 				</button>
 				<ul class="dropdown-menu dropdown-menu-end shadow">
 					<li class="px-3 py-2">
@@ -71,7 +71,7 @@
 				</ul>
 			</div>
 			{% if user.colleur and request.session.matiere %}{% with request.session.matiere|get_matiere as matiere_courante %}{% if matiere_courante %}
-			<span class="badge ec-matiere d-none d-sm-inline-flex" title="Matière courante"><span class="ec-puce" style="background:{{ matiere_courante.couleur }}"></span>{{ matiere_courante.nom|title }}</span>
+			<span class="badge ec-matiere d-none d-sm-inline-flex" title="Matière courante : {{ matiere_courante.nom|title }}"><span class="ec-puce" style="background:{{ matiere_courante.couleur }}"></span><span class="ec-matiere-nom">{{ matiere_courante.nom|title }}</span></span>
 			{% endif %}{% endwith %}{% endif %}
 			<button class="navbar-toggler ms-1" type="button" data-bs-toggle="collapse" data-bs-target="#navPrincipale" aria-controls="navPrincipale" aria-expanded="false" aria-label="Afficher le menu">
 				<span class="navbar-toggler-icon"></span>

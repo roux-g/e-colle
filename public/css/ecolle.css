@@ -134,6 +134,14 @@ a { text-underline-offset: .15em; }
 	.ec-navbar .navbar-nav { padding-block: .5rem; }
 	.ec-navbar .dropdown-menu { box-shadow: none; border: 0; padding-left: 1.6rem; background: transparent; }
 }
+/* entre 1200 et 1400 px, le menu complet tient tout juste : on resserre les liens et on réduit la
+   matière courante à sa puce de couleur (nom en infobulle) et le compte à son avatar */
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+	.ec-navbar .navbar-nav .nav-link { padding-inline: .5rem; }
+	.ec-brand { margin-right: .75rem; }
+	.ec-matiere-nom, .ec-nom-utilisateur { display: none !important; }
+	.ec-matiere { padding: .45rem; }
+}
 .ec-icone { font-size: 1.25rem; padding: .35rem .55rem !important; color: var(--bs-body-color); border-radius: .45rem; }
 .ec-icone:hover { background: var(--ec-survol); color: var(--ec-accent); }
 .ec-pastille { position: absolute; top: 0; right: -.1rem; font-size: .65rem; }

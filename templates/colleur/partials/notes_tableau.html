@@ -9,13 +9,13 @@ public/javascript/notes.js.
 <table class="table table-sm align-middle mb-0 ec-tableau-notes">
 	<thead>
 		<tr>
-			<th scope="col">Semaine</th>
+			<th scope="col" class="text-center">Semaine</th>
 			{% if avec_programmes %}<th scope="col">Programme</th>{% endif %}
 			<th scope="col">Date</th>
-			<th scope="col">Heure</th>
-			{% if avec_groupes %}<th scope="col">Groupe</th>{% endif %}
+			<th scope="col" class="text-center">Heure</th>
+			{% if avec_groupes %}<th scope="col" class="text-center">Groupe</th>{% endif %}
 			<th scope="col">Élève</th>
-			<th scope="col">Note</th>
+			<th scope="col" class="text-center">Note</th>
 			<th scope="col">Commentaire</th>
 			<th scope="col"><span class="visually-hidden">Actions</span></th>
 		</tr>
@@ -43,8 +43,8 @@ public/javascript/notes.js.
 			{% endif %}
 			{% endwith %}{% endif %}
 			{% if ligne.colle %}
-			<td rowspan="{{ ligne.colle.lignes }}" class="text-nowrap">{{ ligne.colle.date|date:"l j F" }}{% if ligne.colle.rattrapee %}<div><span class="badge text-bg-secondary">rattrapée</span></div>{% endif %}</td>
-			<td rowspan="{{ ligne.colle.lignes }}" class="text-nowrap">{{ ligne.colle.heure|heure }}</td>
+			<td rowspan="{{ ligne.colle.lignes }}" class="text-nowrap"><span class="d-none d-sm-inline">{{ ligne.colle.date|date:"l j F" }}</span><span class="d-sm-none">{{ ligne.colle.date|date:"d/m" }}</span>{% if ligne.colle.rattrapee %}<div><span class="badge text-bg-secondary">rattrapée</span></div>{% endif %}</td>
+			<td rowspan="{{ ligne.colle.lignes }}" class="text-nowrap text-center">{{ ligne.colle.heure|heure }}</td>
 			{% endif %}
 			{% if avec_groupes and ligne.groupe %}
 			<td rowspan="{{ ligne.groupe.lignes }}" id="groupe-{{ note.pk }}" class="ec-cellule-groupe">
