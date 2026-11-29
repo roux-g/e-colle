@@ -57,7 +57,8 @@ garder cette langue.
   - `test_corrections` : bugs corrigés (planches, date limite des devoirs, API mobile, recherche) ;
   - `test_interface` : fondations de l'interface (rendu des formulaires, `accueil/htmx.py`,
     notifications, jeton CSRF des requêtes htmx) ; `test_feries` : page témoin (jours fériés) ;
-  - `test_declaration` : page « Nouvelle colle » du colleur (lot 1a).
+  - `test_declaration` : page « Nouvelle colle » du colleur (lot 1a) ; `test_notes_tableau` :
+    tableau des notes modifiable sur place (lot 1b).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -163,6 +164,10 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
   programme, `ecolle.listeMaj(select)`) ; compteur ▲▼ = `.ec-compteur` ; blocs `.ec-bloc` et
   barre `.ec-barre-actions` fixée en bas. Élément réservé à JavaScript : `data-ec-js` ; réservé
   à son absence : `data-ec-sans-js` (classe `ec-js` posée sur `<html>` par `base.html`).
+- **Modification dans un tableau** (lot 1b, exemple : `templates/colleur/partials/notes_*.html`) :
+  petit formulaire par cellule avec `hx-trigger="change"` ; éditeur chargé dans la cellule par
+  `hx-get` sur un bouton `.ec-editable`. Filtre d'événement htmx : l'expression doit valoir
+  exactement `true` (`change[target.value.length > 0]`, pas `change[target.value]`).
 - **Tests** (`tests/outils.py`) : `self.get_htmx(url)`, `self.post_htmx(url, donnees)`,
   `assertFragment(reponse, *textes)`, `assertPageEntiere`, `assertHxRedirect(reponse, url)`,
   `assertNotification(reponse, texte)`. Pour un POST qui redirige, `assertRedirects(…,

@@ -13,8 +13,12 @@ from django.http import Http404, HttpResponse, HttpResponseForbidden, FileRespon
 from django.forms.formsets import formset_factory
 from django.urls import reverse
 from urllib.parse import urlencode
-from accueil.htmx import rendre, rediriger
-from colleur.declaration import Declaration
+from django.core.exceptions import ValidationError
+from django.views.decorators.http import require_POST
+from accueil.htmx import rendre, rediriger, est_htmx
+from colleur.declaration import Declaration, nom_eleve, semestre, texte_note
+from colleur.notes import (tableau as tableau_notes, changer_valeur, changer_eleve, changer_groupe, changer_semaine,
+                           choix_eleves, groupe_de, groupes_de_la_semaine)
 from pdf.pdf import Pdf, creditsects, attestationects, trombinoscopePdf, publipostage
 import json
 import os
@@ -90,16 +94,6 @@ def action(request):
     """Renvoie la vue de la page d'accueil des colleurs"""
     return render(request,"colleur/action.html")
 
-@user_passes_test(is_colleur, login_url='accueil')
-def note(request,id_classe):
-    """Renvoie la vue de la page avec le récapitulaitf des notes données + des liens pour noter"""
-    classe=get_object_or_404(Classe,pk=id_classe)
-    colleur=request.user.colleur
-    matiere=get_object_or_404(Matiere,pk=request.session['matiere'],colleur=colleur)
-    if classe not in colleur.classes.all() or matiere.pk not in classe.matierespk():
-        raise Http404
-    return render(request,"colleur/note.html",{'classe':classe, 'notes':Note.objects.listeNotes(colleur,classe,matiere)})
-
 def _classe_et_matiere(request, id_classe):
     """Classe (parmi celles du colleur) et matière courante du colleur (enseignée dans la classe),
     sinon erreur 404."""
@@ -107,6 +101,126 @@ def _classe_et_matiere(request, id_classe):
     matiere = get_object_or_404(Matiere, pk=request.session.get('matiere'), colleur=colleur)
     classe = get_object_or_404(colleur.classes.all(), pk=id_classe, matieres=matiere)
     return classe, matiere
+
+
+# ---------- tableau des notes (lot 1b : colleur/notes.py) ----------
+
+def _contexte_notes(request, classe, matiere):
+    lignes, avec_groupes, avec_programmes = tableau_notes(request.user.colleur, classe, matiere)
+    return {'classe': classe, 'matiere': matiere, 'lignes': lignes, 'avec_groupes': avec_groupes,
+            'avec_programmes': avec_programmes}
+
+
+def _tableau(request, classe, matiere, status=None):
+    """Page des notes, ou seulement le tableau pour une requête htmx."""
+    return rendre(request, 'colleur/note.html', _contexte_notes(request, classe, matiere),
+                  fragment='colleur/partials/notes_tableau.html', status=status)
+
+
+def _note_du_colleur(request, id_note):
+    """Note du colleur, dans sa matière courante et l'une de ses classes, sinon erreur 404."""
+    colleur = request.user.colleur
+    return get_object_or_404(Note.objects.select_related('semaine', 'classe', 'matiere', 'eleve__user'), pk=id_note,
+                             colleur=colleur, matiere_id=request.session.get('matiere'), classe__in=colleur.classes.all())
+
+
+def _apres_modification(request, note):
+    """Réponse après une modification structurelle : tableau (htmx) ou retour à la page."""
+    if est_htmx(request):
+        return _tableau(request, note.classe, note.matiere)
+    return redirect('note_colleur', note.classe.pk)
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+def note(request, id_classe):
+    """Tableau des notes données par le colleur dans la classe, modifiable sur place."""
+    classe, matiere = _classe_et_matiere(request, id_classe)
+    return _tableau(request, classe, matiere)
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+@require_POST
+def noteValeur(request, id_note):
+    """Modifie la valeur d'une note (htmx : renvoie la cellule de la note)."""
+    note = _note_du_colleur(request, id_note)
+    ancienne = note.note
+    try:
+        changer_valeur(note, request.POST.get('note', ''))
+    except ValidationError as erreur:
+        note.note = ancienne
+        messages.error(request, " ".join(erreur.messages))
+    if not est_htmx(request):
+        return redirect('note_colleur', note.classe.pk)
+    return render(request, 'colleur/partials/notes_cellule_note.html',
+                  {'note': note, 'texte': texte_note(note.note), 'enregistre': note.note != ancienne})
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+def noteEleve(request, id_note):
+    """Change l'élève d'une note. GET (htmx) : éditeur de la cellule ; POST : modification."""
+    note = _note_du_colleur(request, id_note)
+    if request.method == 'POST':
+        try:
+            changer_eleve(note, request.POST.get('eleve', ''))
+            messages.success(request, "Note attribuée à {}.".format(nom_eleve(note.eleve) if note.eleve else "un élève fictif"))
+        except ValidationError as erreur:
+            messages.error(request, " ".join(erreur.messages))
+        return _apres_modification(request, note)
+    if not est_htmx(request):
+        return redirect('note_colleur', note.classe.pk)
+    return render(request, 'colleur/partials/notes_editeur.html', {
+        'note': note, 'champ': 'eleve', 'adresse': reverse('noteeleve_colleur', args=(note.pk,)),
+        'choix': choix_eleves(note.classe), 'valeur': str(note.eleve_id) if note.eleve_id else '0',
+        'aide': "Nom ou prénom", 'libelle': "Élève"})
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+def noteGroupe(request, id_note):
+    """Remplace les élèves d'un groupe de la colle par ceux d'un autre groupe. GET (htmx) :
+    éditeur de la cellule ; POST : modification, après confirmation si des notes sont effacées."""
+    note = _note_du_colleur(request, id_note)
+    if request.method == 'POST':
+        valeur = request.POST.get('groupe', '')
+        try:
+            perdues = changer_groupe(note, valeur, confirme=bool(request.POST.get('confirme')))
+        except ValidationError as erreur:
+            messages.error(request, " ".join(erreur.messages))
+            return _apres_modification(request, note)
+        if perdues:  # à confirmer : les notes de ces élèves seront effacées
+            if not est_htmx(request):
+                messages.warning(request, "Changement de groupe non effectué : il efface des notes, ce qui demande une confirmation.")
+                return redirect('note_colleur', note.classe.pk)
+            reponse = render(request, 'colleur/partials/notes_confirmation_groupe.html', {
+                'note': note, 'groupe': valeur,
+                'perdues': [(nom_eleve(n.eleve) if n.eleve else "Élève fictif", texte_note(n.note)) for n in perdues]})
+            reponse['HX-Retarget'] = '#groupe-{}'.format(note.pk)
+            reponse['HX-Reswap'] = 'innerHTML'
+            return reponse
+        messages.success(request, "Élèves de la colle remplacés.")
+        return _apres_modification(request, note)
+    if not est_htmx(request):
+        return redirect('note_colleur', note.classe.pk)
+    groupe = groupe_de(note, semestre(note.classe, note.semaine))
+    return render(request, 'colleur/partials/notes_editeur.html', {
+        'note': note, 'champ': 'groupe', 'adresse': reverse('notegroupe_colleur', args=(note.pk,)),
+        'choix': [(str(g['id']), g['libelle']) for g in groupes_de_la_semaine(note)],
+        'valeur': str(groupe.pk) if groupe else '', 'aide': "Numéro ou nom d'un élève", 'libelle': "Groupe"})
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+@require_POST
+def noteSemaine(request, id_classe, numero):
+    """Déplace les notes d'une semaine du tableau vers une autre semaine."""
+    classe, matiere = _classe_et_matiere(request, id_classe)
+    try:
+        nouvelle = changer_semaine(request.user.colleur, classe, matiere, int(numero), request.POST.get('semaine'))
+        if nouvelle.numero != int(numero):
+            messages.success(request, "Notes de la semaine {} déplacées en semaine {}.".format(numero, nouvelle.numero))
+    except ValidationError as erreur:
+        messages.error(request, " ".join(erreur.messages))
+    if est_htmx(request):
+        return _tableau(request, classe, matiere)
+    return redirect('note_colleur', classe.pk)
 
 
 def _adresse_declaration(id_classe, **parametres):
@@ -196,17 +310,14 @@ def noteModif(request, id_note):
     return redirect('collemodifier_colleur', id_note)
 
 @user_passes_test(is_colleur, login_url='accueil')
-def noteSuppr(request,id_note):
-    """Essaie de supprimer la note dont l'id est id_note puis redirige vers la page de gestion des notes"""
-    note=get_object_or_404(Note,pk=id_note)
-    if note.colleur != request.user.colleur:
-        messages.error(request,"Vous n'êtes pas le colleur de cette colle")
-        return redirect('action_colleur')
-    elif note.matiere.pk != request.session['matiere']:
-        messages.error(request,"Ce n'est pas la bonne matière")
-        return redirect('action_colleur')
+def noteSuppr(request, id_note):
+    """Supprime une note (POST seulement : une simple visite de l'adresse ramène au tableau)."""
+    note = _note_du_colleur(request, id_note)
+    if request.method != 'POST':
+        return redirect('note_colleur', note.classe.pk)
     note.delete()
-    return redirect('note_colleur', note.classe.pk)
+    messages.success(request, "Note supprimée{}.".format(" ({})".format(nom_eleve(note.eleve)) if note.eleve else ""))
+    return _apres_modification(request, note)
 
 @user_passes_test(is_colleur, login_url='accueil')
 def trombinoscope(request,id_classe):

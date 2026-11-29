@@ -292,6 +292,51 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-groupe-champ { flex: 1 1 18rem; min-width: 0; }
 .ec-note { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; }
 
+/* 3.j Tableau des notes du colleur (colleur/note.html) */
+.ec-notes-cadre {
+	background: var(--ec-surface); border: 1px solid var(--ec-bordure); border-radius: .75rem;
+	box-shadow: var(--ec-ombre); margin-bottom: 1.5rem;
+}
+@media (max-width: 991.98px) { .ec-notes-cadre { overflow-x: auto; } }
+.ec-tableau-notes { --bs-table-bg: transparent; font-size: .9rem; }
+.ec-tableau-notes > :not(caption) > * > * { padding: .4rem .6rem; border-bottom-color: var(--ec-bordure); }
+.ec-tableau-notes thead th {
+	background: var(--ec-entete-fond); color: var(--ec-entete-texte); font-size: .8rem; font-weight: 600;
+	white-space: nowrap; border-bottom-width: 1px;
+}
+.ec-tableau-notes thead th:first-child { border-top-left-radius: .75rem; }
+.ec-tableau-notes thead th:last-child { border-top-right-radius: .75rem; }
+.ec-tableau-notes tr.ec-semaine-paire > td { --bs-table-bg: var(--ec-surface-2); }
+.ec-tableau-notes tr.ec-debut-semaine > td { border-top: 2px solid var(--ec-bordure); }
+.ec-tableau-notes td[rowspan] { vertical-align: top; }
+.ec-cellule-semaine, .ec-cellule-groupe, .ec-cellule-note, .ec-cellule-actions { text-align: center; }
+.ec-cellule-actions { white-space: nowrap; width: 1%; }
+.ec-cellule-actions form { display: inline; }
+.ec-cellule-commentaire { min-width: 10rem; max-width: 28rem; font-size: .85rem; }
+.ec-cellule-eleve { white-space: nowrap; }
+.ec-semaine-champ { width: 3.2rem; margin-inline: auto; text-align: center; font-weight: 700; }
+.ec-note-champ { display: inline-block; width: 3.6rem; text-align: center; font-weight: 600; }
+.ec-cellule-note form { display: inline-flex; align-items: center; }
+.ec-coche { color: var(--bs-success); margin-left: .25rem; animation: ec-disparait 2.5s forwards; }
+@keyframes ec-disparait { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+.ec-editable {
+	border: 0; background: none; color: inherit; text-align: left;
+	padding: .2rem .4rem; border-radius: .35rem;
+}
+.ec-editable:hover, .ec-editable:focus-visible { background: var(--ec-survol); }
+.ec-editable-icone { margin-left: .4rem; font-size: .75rem; color: var(--ec-texte-doux); opacity: 0; }
+.ec-editable:hover .ec-editable-icone, .ec-editable:focus-visible .ec-editable-icone { opacity: 1; }
+.ec-editeur { min-width: 14rem; text-align: left; }
+.ec-cellule-groupe .ec-editeur { min-width: 22rem; }
+.ec-confirmation-cellule { min-width: 14rem; text-align: left; }
+.ec-bouton-icone { color: var(--ec-texte-doux); padding: .15rem .4rem; }
+.ec-bouton-icone:hover { color: var(--ec-accent); background: var(--ec-survol); }
+.ec-bouton-danger:hover { color: var(--bs-danger); }
+.ec-details > summary { cursor: pointer; color: var(--ec-accent); }
+.ec-cellule-commentaire .ec-details > summary { color: inherit; }
+.ec-details[open] .ec-extrait, .ec-details:not([open]) .ec-reduire { display: none; }
+.ec-reduire { font-size: .8rem; color: var(--ec-accent); }
+
 /* ---------- 4. Connexion ---------- */
 
 .ec-page-connexion .ec-main { display: flex; align-items: flex-start; justify-content: center; padding-top: clamp(1.5rem, 8vh, 5rem); }

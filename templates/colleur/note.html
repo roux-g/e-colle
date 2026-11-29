@@ -1,62 +1,25 @@
-{% extends 'colleur/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
 {% load customfilter %}
+{% block title %}Notes · {{ classe.nom }} · e-colle{% endblock %}
 {% block body %}
-{% get_mathjax as latex %}
-{% with request.session.matiere|get_matiere as matiere %}
-<table class="accueil"><tr><td>Notes de la classe {{classe}} en {{matiere}}</td></tr></table>
-{% endwith %}
-
-<div class="ec-actions mb-3">
-	<a class="btn btn-primary" href="{% url 'colledeclarer_colleur' classe.pk %}"><i class="bi bi-plus-lg"></i>Nouvelle colle</a>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_colleur' %}">Accueil</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Notes de {{ classe.nom }}</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Notes de {{ classe.nom }}</h1>
+		<p class="ec-sous-titre"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span> {{ matiere.nomcomplet|default:matiere.nom|title }}<span data-ec-js> · notes, semaines, élèves et groupes se modifient directement dans le tableau</span></p>
+	</div>
+	<div class="ec-actions">
+		<a class="btn btn-primary" href="{% url 'colledeclarer_colleur' classe.pk %}"><i class="bi bi-plus-lg"></i>Nouvelle colle</a>
+	</div>
 </div>
-
-<table class="tableausimple" id="suppr">
-	<tr class="entete">
-		<td>Semaine</td>
-		<td>Programme</td>
-		<td>Date</td>
-		<td>Heure</td>
-		<td>Élève</td>
-		<td>Note</td>
-		<td>Commentaire</td>
-		<td>Modifier</td>
-		<td>Supprimer</td>
-	</tr>
-	{% for semaine, titre, detail, listeDates, nbDates in notes %}
-	<tr {% cycle '' 'class="plusclair"' as couleur %} >
-		<td rowspan="{{nbDates}}">{{ semaine }}</td>
-		<td rowspan="{{nbDates}}">{{ titre }}{% if detail %}<div class="popup">{% if latex %}{{item.2}}{% else %}{{item.2|linebreaksbr}}{% endif %}</div>{% endif %}</td>
-		{% for dateColle, listeHeures, nbHeures in listeDates %}
-		{% if not forloop.first %}
-	<tr {{couleur}}>
-		{% endif %}
-		<td rowspan="{{nbHeures}}">{{dateColle|date:"l j F"}}</td>
-			{% for heure, colles, nbColles in listeHeures %}
-			{% if not forloop.first %}
-	<tr {{couleur}}>
-			{% endif %}
-		<td rowspan="{{nbColles}}">{{heure|heure}}</td>
-				{% for colle in colles %}
-				{% if not forloop.first %}
-	<tr {{couleur}}>
-				{% endif %}
-		<td>{{colle.0}}</td>
-		<td>{% if colle.1 == 22 %}Abs.{% elif colle.1 == 21 %}n.n.{% else %}{{colle.1}}{% endif %}</td>
-		<td>{% if colle.2 %}Lire<div class="popup">{% if latex %}{{colle.2}}{% else %}{{colle.2|linebreaksbr}}{% endif %}</div>{% endif %}</td>
-		<td><a href="{% url 'collemodifier_colleur' colle.3 %}">Modifier</a></td>
-		<td><a href="{% url 'notesuppr_colleur' colle.3 %}">Supprimer</a></td>
-	</tr>
-				{% endfor %}
-			{% endfor %}
-		{% endfor %}
-	{% endfor %}
-</table>
+{% include 'colleur/partials/notes_tableau.html' %}
 {% endblock %}
 {% block javascript %}
-{% get_mathjax as latex %}
-<script type="text/javascript" src="{% static 'javascript/suppression.js' %}"></script>
-{% if latex %}
-{% include "mathjax.html" %}
-{% endif %}
+<script src="{% static_v 'javascript/notes.js' %}"></script>
+{% get_mathjax as latex %}{% if latex %}{% include "mathjax.html" %}{% endif %}
 {% endblock %}

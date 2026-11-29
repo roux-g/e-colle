@@ -229,7 +229,8 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   « Notation groupe » / « Notation élève » et la modification d'une note : horaire, groupe et
   notes des élèves sur une seule page, pré-remplie. Les heures de colle peuvent être saisies au
   quart d'heure, quel que soit le réglage `INTERVALLE`. Les anciennes adresses redirigent vers la
-  nouvelle page.
+  nouvelle page. Tableau des notes modifiable sur place (note, élève, groupe, semaine) ; la
+  suppression d'une note demande une confirmation.
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
   installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).
   Les commandes `manage.py` fonctionnent maintenant depuis n'importe quel dossier.

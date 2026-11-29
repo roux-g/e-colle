@@ -1,0 +1,83 @@
+{% load customfilter %}{% comment %}
+Tableau des notes du colleur (colleur/notes.py, fonction tableau) : inclus dans note.html et renvoyé
+seul par htmx après une modification qui change sa structure (élève, groupe, semaine, suppression).
+Cellules fusionnées : semaine (et programme), colle (date et heure), groupe. Saisie au clavier :
+public/javascript/notes.js.
+{% endcomment %}<section id="notes-tableau" aria-label="Notes">
+{% if lignes %}
+<div class="ec-notes-cadre">
+<table class="table table-sm align-middle mb-0 ec-tableau-notes">
+	<thead>
+		<tr>
+			<th scope="col">Semaine</th>
+			{% if avec_programmes %}<th scope="col">Programme</th>{% endif %}
+			<th scope="col">Date</th>
+			<th scope="col">Heure</th>
+			{% if avec_groupes %}<th scope="col">Groupe</th>{% endif %}
+			<th scope="col">Élève</th>
+			<th scope="col">Note</th>
+			<th scope="col">Commentaire</th>
+			<th scope="col"><span class="visually-hidden">Actions</span></th>
+		</tr>
+	</thead>
+	<tbody>
+	{% for ligne in lignes %}{% with note=ligne.note %}
+		<tr class="{% if ligne.semaine %}ec-debut-semaine{% elif ligne.colle %}ec-debut-colle{% endif %}{% if ligne.paire %} ec-semaine-paire{% endif %}">
+			{% if ligne.semaine %}{% with s=ligne.semaine.semaine %}
+			<td rowspan="{{ ligne.semaine.lignes }}" class="ec-cellule-semaine">
+				<form method="post" action="{% url 'notesemaine_colleur' classe.pk s.numero %}"
+					hx-post="{% url 'notesemaine_colleur' classe.pk s.numero %}" hx-target="#notes-tableau" hx-swap="outerHTML" hx-trigger="change">
+					{% csrf_token %}
+					<input type="text" name="semaine" value="{{ s.numero }}" class="form-control form-control-sm ec-semaine-champ" inputmode="numeric" autocomplete="off" maxlength="2"
+						aria-label="Numéro de la semaine du {{ s.lundi|date:'j F' }}" title="Changer le numéro de semaine de ces notes" data-ec-semaine>
+				</form>
+				<div class="small text-body-secondary mt-1">{{ s.lundi|date:"d/m" }}</div>
+			</td>
+			{% if avec_programmes %}
+			<td rowspan="{{ ligne.semaine.lignes }}" class="ec-cellule-programme">
+				{% with p=ligne.semaine.programme %}{% if p %}
+				{% if p.fichier %}<a href="{{ p.fichier.url }}">{{ p.titre }}</a>{% else %}{{ p.titre }}{% endif %}
+				{% if p.detail %}<details class="ec-details"><summary>Détails</summary><div class="small">{{ p.detail|linebreaksbr }}</div></details>{% endif %}
+				{% endif %}{% endwith %}
+			</td>
+			{% endif %}
+			{% endwith %}{% endif %}
+			{% if ligne.colle %}
+			<td rowspan="{{ ligne.colle.lignes }}" class="text-nowrap">{{ ligne.colle.date|date:"l j F" }}{% if ligne.colle.rattrapee %}<div><span class="badge text-bg-secondary">rattrapée</span></div>{% endif %}</td>
+			<td rowspan="{{ ligne.colle.lignes }}" class="text-nowrap">{{ ligne.colle.heure|heure }}</td>
+			{% endif %}
+			{% if avec_groupes and ligne.groupe %}
+			<td rowspan="{{ ligne.groupe.lignes }}" id="groupe-{{ note.pk }}" class="ec-cellule-groupe">
+				<button type="button" class="ec-editable" hx-get="{% url 'notegroupe_colleur' note.pk %}" hx-target="closest td" hx-swap="innerHTML"
+					title="Remplacer ces élèves par ceux d'un autre groupe">{% if ligne.groupe.groupe %}{{ ligne.groupe.groupe.nom }}{% else %}<span class="text-body-secondary">—</span>{% endif %}<i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button>
+			</td>
+			{% endif %}
+			<td class="ec-cellule-eleve">
+				<button type="button" class="ec-editable" hx-get="{% url 'noteeleve_colleur' note.pk %}" hx-target="closest td" hx-swap="innerHTML"
+					title="Attribuer cette note à un autre élève">{% if note.eleve %}{{ note.eleve.user.first_name|title }} {{ note.eleve.user.last_name|upper }}{% else %}<span class="text-body-secondary">Élève fictif</span>{% endif %}<i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button>
+			</td>
+			{% include 'colleur/partials/notes_cellule_note.html' with texte=ligne.texte %}
+			<td class="ec-cellule-commentaire">
+				{% if note.commentaire %}{% if note.commentaire|length > 70 %}
+				<details class="ec-details"><summary><span class="ec-extrait">{{ note.commentaire|truncatechars:70 }}</span><span class="ec-reduire">Réduire</span></summary><div>{{ note.commentaire|linebreaksbr }}</div></details>
+				{% else %}{{ note.commentaire|linebreaksbr }}{% endif %}{% endif %}
+			</td>
+			<td class="ec-cellule-actions">
+				<a class="btn btn-sm ec-bouton-icone" href="{% url 'collemodifier_colleur' note.pk %}" title="Modifier la colle (horaire, élèves, commentaires)"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Modifier la colle</span></a>
+				<form method="post" action="{% url 'notesuppr_colleur' note.pk %}" hx-post="{% url 'notesuppr_colleur' note.pk %}" hx-target="#notes-tableau" hx-swap="outerHTML"
+					data-ec-confirmer="Supprimer la note de {% if note.eleve %}{{ note.eleve.user.first_name|title }} {{ note.eleve.user.last_name|upper }}{% else %}l'élève fictif{% endif %} ({{ ligne.texte }}) du {{ note.date_colle|date:'l j F' }} ?" data-ec-confirmer-bouton="Supprimer">
+					{% csrf_token %}
+					<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-danger" title="Supprimer la note"><i class="bi bi-trash me-0"></i><span class="visually-hidden">Supprimer la note</span></button>
+				</form>
+			</td>
+		</tr>
+	{% endwith %}{% endfor %}
+	</tbody>
+</table>
+</div>
+{% else %}
+<div class="card"><div class="card-body text-body-secondary">
+	<i class="bi bi-inbox me-2"></i>Aucune note pour l'instant dans cette classe. Utilisez « Nouvelle colle » pour en déclarer une.
+</div></div>
+{% endif %}
+</section>

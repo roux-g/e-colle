@@ -1,0 +1,14 @@
+{% comment %}
+Confirmation d'un changement de groupe qui efface des notes : insérée dans la cellule du groupe
+(en-têtes HX-Retarget / HX-Reswap de la vue noteGroupe).
+{% endcomment %}<div class="ec-confirmation-cellule" role="alertdialog" aria-label="Confirmer le changement de groupe">
+	<p class="small mb-2"><i class="bi bi-exclamation-triangle text-danger me-1"></i>Notes effacées :
+		{% for nom, valeur in perdues %}{{ nom }} ({{ valeur }}){% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+	<form method="post" action="{% url 'notegroupe_colleur' note.pk %}" hx-post="{% url 'notegroupe_colleur' note.pk %}" hx-target="#notes-tableau" hx-swap="outerHTML">
+		{% csrf_token %}
+		<input type="hidden" name="groupe" value="{{ groupe }}">
+		<input type="hidden" name="confirme" value="1">
+		<button type="submit" class="btn btn-danger btn-sm" autofocus>Remplacer</button>
+		<button type="button" class="btn btn-outline-secondary btn-sm" data-ec-annuler>Annuler</button>
+	</form>
+</div>

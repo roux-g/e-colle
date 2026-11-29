@@ -50,26 +50,6 @@ class NoteManager(models.Manager):
             return [[note["id"], note["matiere_id"], note["classe_id"], note["note"],  note["commentaire"], note["semaine"], datetime.combine(note["date_colle"],
                 time(note["heure"] // 60, note["heure"] % 60)).replace(tzinfo=timezone.utc).timestamp(), note["eleve_id"], bool(note["rattrapee"])] for note in notes]
 
-    def listeNotes(self,colleur,classe,matiere):
-        requete = "SELECT s.numero semaine, p.titre, p.detail, n.date_colle, n.heure, COALESCE(u.first_name,'Élève Fictif') prenom, COALESCE(u.last_name,'') nom, n.note, n.commentaire, n.id pk\
-                   FROM accueil_note n\
-                   LEFT OUTER JOIN accueil_eleve e\
-                   ON n.eleve_id = e.id\
-                   LEFT OUTER JOIN accueil_user u\
-                   ON u.eleve_id = e.id\
-                   INNER JOIN accueil_semaine s\
-                   ON n.semaine_id=s.id\
-                   LEFT OUTER JOIN (SELECT ps.semaine_id, sub.matiere_id, sub.classe_id, sub.titre, sub.detail, sub.fichier FROM accueil_programme_semaine ps\
-                   INNER JOIN accueil_programme sub\
-                   ON ps.programme_id = sub.id) p\
-                   ON p.semaine_id = s.id AND p.classe_id = %s AND p.matiere_id = %s\
-                   WHERE n.classe_id = %s AND n.colleur_id= %s AND n.matiere_id = %s\
-                   ORDER BY s.numero DESC, n.date_colle DESC, n.heure DESC, u.last_name, u.first_name"
-        with connection.cursor() as cursor:
-            cursor.execute(requete,(classe.pk,matiere.pk,classe.pk,colleur.pk,matiere.pk))
-            notes = cursor.fetchall()
-        return array2tree(notes,[3,1,1,5],[lambda l:("Semaine n°{}".format(l[0]),l[1] or "",l[2] or ""),lambda t:t, lambda t:t, lambda t:("{} {}".format(t[0].title(),t[1].upper()),t[2],t[3],t[4])])
-
     def classe2resultat(self,matiere,classe,semin,semax):
         semaines = Semaine.objects.filter(semainenote__classe=classe,semainenote__matiere=matiere,lundi__range=(semin.lundi,semax.lundi)).distinct().order_by('lundi')
         yield semaines

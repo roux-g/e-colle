@@ -191,6 +191,25 @@ formulaires).
   `[data-ec-js]` / `[data-ec-sans-js]` (3.e).
 - Tests : `tests/test_declaration.py`. Aucun effet sur la base ni sur l'API mobile.
 
+## 12. Tableau des notes (étape 1b du lot 1, commit « Lot 1b : tableau des notes modifiable sur place »)
+
+- Page `note_colleur` réécrite (`colleur/notes.py`, `templates/colleur/note.html` et
+  `partials/notes_*.html`, script `public/javascript/notes.js`) : semaines de la plus récente à la
+  plus ancienne, colles dans l'ordre chronologique de la semaine ; colonnes Semaine (numéro seul),
+  Programme (masquée sans programme), Date, Heure, Groupe (groupe **actuel** de l'élève, cellule
+  fusionnée par colle ; masquée si la classe n'a pas de groupe), Élève, Note, Commentaire, puis
+  icônes crayon (page de modification de la colle) et poubelle.
+- Modifications sur place (htmx) : la note (Entrée ou flèches pour passer à la suivante, touches
+  `a` / `n`, coche de confirmation) ; l'élève d'une note et le groupe d'une colle (liste
+  filtrable ; changer de groupe remplace les élèves, avec confirmation si des notes sont
+  effacées) ; le numéro de semaine d'un bloc (refusé si la semaine a déjà des notes ou n'existe
+  pas). Mêmes contrôles qu'à la déclaration (3 élèves par créneau, un élève par semaine pour les
+  colles de 20 min).
+- Suppression d'une note en POST avec confirmation ; l'adresse `notesuppr_colleur` en GET ne
+  supprime plus rien (point M6 de [securite.md](securite.md) pour cette page).
+- `NoteManager.listeNotes` (SQL brut de l'ancien tableau) supprimé.
+- Tests : `tests/test_notes_tableau.py`. Aucun effet sur la base ni sur l'API mobile.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |
