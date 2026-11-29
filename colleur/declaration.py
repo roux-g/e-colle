@@ -185,7 +185,9 @@ class DeclarationColleForm(forms.Form):
     def clean(self):
         donnees = super().clean()
         if "heures" in donnees:
-            donnees["heure"] = donnees["heures"] * 60 + (donnees.get("minutes") or 0)
+            # minutes arrondies au quart d'heure le plus proche (00, 15, 30 ou 45)
+            heure = donnees["heures"] * 60 + round((donnees.get("minutes") or 0) / 15) * 15
+            donnees["heure"] = min(heure, 23 * 60 + 45)
         if donnees.get("rattrapee"):
             if not donnees.get("date_colle"):
                 self.add_error("date_colle", "Indiquez la date à laquelle la colle a été rattrapée.")

@@ -156,6 +156,15 @@ class DeclarationTests(TestAvecDonnees):
         self.client.post(self.adresse, self.donnees(minutes="45"))
         self.assertEqual(set(self.notes_semaine().values_list("heure", flat=True)), {10 * 60 + 45})
 
+    def test_minutes_arrondies_au_quart_d_heure(self):
+        for minutes, attendu in (("7", 10 * 60), ("8", 10 * 60 + 15), ("50", 10 * 60 + 45), ("53", 11 * 60)):
+            Note.objects.filter(semaine=self.semaine).delete()
+            self.client.post(self.adresse, self.donnees(minutes=minutes))
+            self.assertEqual(set(self.notes_semaine().values_list("heure", flat=True)), {attendu}, minutes)
+        Note.objects.filter(semaine=self.semaine).delete()
+        self.client.post(self.adresse, self.donnees(heures=23, minutes="55"))  # pas de passage au lendemain
+        self.assertEqual(set(self.notes_semaine().values_list("heure", flat=True)), {23 * 60 + 45})
+
     # ---------- refus ----------
 
     def assertRefus(self, donnees, *textes):

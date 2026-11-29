@@ -86,8 +86,11 @@
 		}
 		var compteur = entree.closest('[data-ec-compteur]');
 		if (compteur && entree.tagName === 'INPUT' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+			// comme les boutons : pour l'horaire, la flèche du bas fait avancer le temps ;
+			// pour une note, la flèche du haut augmente la note
 			e.preventDefault();
-			avancer(compteur, e.key === 'ArrowUp' ? 1 : -1);
+			var bas = e.key === 'ArrowDown' ? 1 : -1;
+			avancer(compteur, compteur.dataset.ecCompteur === 'note' ? -bas : bas);
 		} else if (compteur && compteur.dataset.ecCompteur === 'note' && !e.ctrlKey && !e.altKey && !e.metaKey) {
 			saisieNote(e, entree);
 		} else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -236,6 +239,28 @@
 		}
 	}
 
+	// minutes : seulement 00, 15, 30 ou 45 (arrondi au quart d'heure le plus proche, comme le
+	// fait aussi le serveur ; 53 devient 00 de l'heure suivante)
+	function arrondirMinutes() {
+		var minutes = champ('minutes'), heures = champ('heures');
+		var m = entier(minutes.value);
+		if (m === null) {
+			minutes.value = minutes.value.trim() === '' ? '00' : minutes.value;
+			return;
+		}
+		var q = Math.round(Math.min(m, 59) / 15) * 15;
+		var h = entier(heures.value);
+		if (q === 60) {
+			if (h !== null && h < 23) {
+				heures.value = h + 1;
+				q = 0;
+			} else {
+				q = 45;
+			}
+		}
+		minutes.value = deuxChiffres(q);
+	}
+
 	function horaireChange() {
 		majSemaine();
 		suggerer();
@@ -247,8 +272,8 @@
 			return;
 		}
 		if (cible.name === 'semaine' || cible.name === 'jour' || cible.name === 'heures' || cible.name === 'minutes') {
-			if (cible.name === 'minutes' && entier(cible.value) !== null) {
-				cible.value = deuxChiffres(entier(cible.value));
+			if (cible.name === 'minutes') {
+				arrondirMinutes();
 			}
 			horaireChange();
 		} else if (cible.name === 'groupe') {

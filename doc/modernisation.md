@@ -166,8 +166,9 @@ formulaires).
 - **Une seule page** (`colleur/declaration.py`, vues `colleDeclarer` et `colleModifier`, gabarits
   `templates/colleur/declaration.html` et `partials/declaration_formulaire.html`, script
   `public/javascript/declaration.js`) remplace les deux pages « Notation groupe / élève » puis
-  « notes » et la page de modification d'une note : horaire (semaine, jour, heure au quart
-  d'heure, flèches ▲▼, calendrier, « Semaine en cours », colle rattrapée), groupe de colle, puis
+  « notes » et la page de modification d'une note : horaire en ligne (semaine, jour, heure ;
+  minutes arrondies au quart d'heure ; flèches ▲▼ dont celle du bas fait avancer le temps ;
+  calendrier, « Semaine en cours », colle rattrapée), groupe de colle, puis
   nom, note et commentaire de trois élèves. Choisir un groupe remplit les élèves concernés par la
   matière (LV, options, groupes du 2e semestre) ; remplacer un élève vide le groupe.
 - **Pré-remplissage** : semaine et jour de la dernière colle déclarée par le colleur dans la classe

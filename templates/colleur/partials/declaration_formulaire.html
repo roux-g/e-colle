@@ -18,14 +18,16 @@ JavaScript, les éléments [data-ec-sans-js] seulement sans.
 	<section class="card ec-bloc" aria-labelledby="bloc-horaire">
 		<div class="card-body">
 			<h2 class="ec-bloc-titre" id="bloc-horaire"><i class="bi bi-clock"></i>Horaire</h2>
+			{% comment %}sous-blocs « Libellé : champ », côte à côte (empilés sur téléphone) ; dans chaque
+			compteur, la flèche du bas fait avancer le temps{% endcomment %}
 			<div class="ec-horaire">
-				<div>
-					<label class="form-label" for="{{ form.semaine.id_for_label }}">Semaine</label>
-					<div class="d-flex align-items-center gap-2 flex-wrap">
+				<div class="ec-horaire-champ">
+					<div class="ec-horaire-ligne">
+						<label for="{{ form.semaine.id_for_label }}">Semaine :</label>
 						<div class="ec-compteur" data-ec-compteur="semaine">
-							<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Semaine suivante" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
+							<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Semaine précédente" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
 							{{ form.semaine|widget_bootstrap }}
-							<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Semaine précédente" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
+							<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Semaine suivante" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
 						</div>
 						<span class="ec-semaine-dates" id="semaine-dates" aria-live="polite">{{ declaration.dates_semaine }}</span>
 						<span class="d-inline-flex gap-1" data-ec-js>
@@ -38,43 +40,47 @@ JavaScript, les éléments [data-ec-sans-js] seulement sans.
 					</div>
 					{% for erreur in form.semaine.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
 				</div>
-				<div>
-					<label class="form-label" for="{{ form.jour.id_for_label }}">Jour</label>
-					<div class="ec-compteur" data-ec-compteur="jour">
-						<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Jour suivant" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
-						{{ form.jour|widget_bootstrap }}
-						<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Jour précédent" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
+				<div class="ec-horaire-champ">
+					<div class="ec-horaire-ligne">
+						<label for="{{ form.jour.id_for_label }}">Jour :</label>
+						<div class="ec-compteur" data-ec-compteur="jour">
+							<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Jour précédent" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
+							{{ form.jour|widget_bootstrap }}
+							<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Jour suivant" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
+						</div>
 					</div>
 					{% for erreur in form.jour.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
 				</div>
-				<div>
-					<label class="form-label" for="{{ form.heures.id_for_label }}">Heure</label>
-					<div class="d-flex align-items-center gap-1">
+				<div class="ec-horaire-champ">
+					<div class="ec-horaire-ligne">
+						<label for="{{ form.heures.id_for_label }}">Heure :</label>
 						<div class="ec-compteur" data-ec-compteur="heures">
-							<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Heure suivante" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
+							<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Une heure plus tôt" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
 							{{ form.heures|widget_bootstrap }}
-							<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Heure précédente" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
+							<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Une heure plus tard" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
 						</div>
 						<span class="fw-semibold" aria-hidden="true">:</span>
 						<div class="ec-compteur" data-ec-compteur="minutes">
-							<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Un quart d'heure plus tard" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
+							<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Un quart d'heure plus tôt" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
 							{{ form.minutes|widget_bootstrap }}
-							<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Un quart d'heure plus tôt" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
+							<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Un quart d'heure plus tard" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
 						</div>
 					</div>
 					{% for erreur in form.heures.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
 					{% for erreur in form.minutes.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
 				</div>
-				<div class="ec-rattrapage">
-					<div class="form-check mb-2">
-						{{ form.rattrapee|widget_bootstrap }}
-						<label class="form-check-label" for="{{ form.rattrapee.id_for_label }}">Colle rattrapée</label>
+				<div class="ec-horaire-champ">
+					<div class="ec-horaire-ligne">
+						<div class="form-check mb-0">
+							{{ form.rattrapee|widget_bootstrap }}
+							<label class="form-check-label" for="{{ form.rattrapee.id_for_label }}">Colle rattrapée</label>
+						</div>
+						<div id="bloc-rattrapage" class="ec-horaire-ligne{% if not form.rattrapee.value %} ec-replie{% endif %}">
+							<label for="{{ form.date_colle.id_for_label }}"><span class="visually-hidden">Rattrapée </span>le</label>
+							{{ form.date_colle|widget_bootstrap }}
+						</div>
 					</div>
-					<div id="bloc-rattrapage"{% if not form.rattrapee.value %} class="ec-replie"{% endif %}>
-						<label class="form-label small mb-1" for="{{ form.date_colle.id_for_label }}">Date du rattrapage</label>
-						{{ form.date_colle|widget_bootstrap:"sm" }}
-						{% for erreur in form.date_colle.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
-					</div>
+					{% for erreur in form.date_colle.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
 				</div>
 			</div>
 		</div>
