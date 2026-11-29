@@ -1,7 +1,7 @@
 #-*- coding: utf-8 -*-
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login
-from colleur.forms import ColleurConnexionForm, ProgrammeForm, SemaineForm, EleveForm, MatiereECTSForm, SelectEleveForm, NoteEleveForm, NoteGlobaleEleveForm, NoteEleveFormSet, NoteGlobaleEleveFormSet, ECTSForm, SelectEleveNoteForm, NoteElevesHeadForm, NoteElevesTailForm, NoteElevesFormset, DevoirForm, CopieForm, CopiesForm, TDForm, CoursForm, DocumentForm, PlancheForm, MultiPlancheForm, SelectPlancheForm, PlancheProfForm
+from colleur.forms import ColleurConnexionForm, ProgrammeForm, SemaineForm, EleveForm, MatiereECTSForm, SelectEleveForm, NoteEleveForm, NoteGlobaleEleveForm, NoteEleveFormSet, NoteGlobaleEleveFormSet, ECTSForm, DevoirForm, CopieForm, CopiesForm, TDForm, CoursForm, DocumentForm, PlancheForm, MultiPlancheForm, SelectPlancheForm, PlancheProfForm
 from accueil.models import Config, Colleur, Matiere, Prof, Classe, Note, Eleve, Semaine, Programme, Groupe, Creneau, Colle, MatiereECTS, NoteECTS, NoteGlobaleECTS, Devoir, DevoirCorrige, DevoirRendu, Ramassage, Decompte, TD, Cours, Document, Planche
 from mixte.mixte import mixtegroupe, mixtegroupesuppr, mixtegroupemodif, mixtecolloscope, mixtecolloscopemodif, mixtecreneaudupli, mixtecreneausuppr, mixteajaxcompat, mixteajaxcolloscope, mixteajaxcolloscopeeleve, mixteajaxmajcolleur, mixteajaxcolloscopeeffacer, mixteajaxcolloscopemulti, mixteajaxcolloscopemulticonfirm, mixteRamassagePdfParColleur, mixteCSV, mixtegroupeSwap, mixtegroupeCreer, mixtegroupecsv, mixteColloscopeImport
 from django.contrib import messages
@@ -11,6 +11,10 @@ from django.db.models.functions import Lower
 from datetime import date
 from django.http import Http404, HttpResponse, HttpResponseForbidden, FileResponse
 from django.forms.formsets import formset_factory
+from django.urls import reverse
+from urllib.parse import urlencode
+from accueil.htmx import rendre, rediriger
+from colleur.declaration import Declaration
 from pdf.pdf import Pdf, creditsects, attestationects, trombinoscopePdf, publipostage
 import json
 import os
@@ -96,73 +100,100 @@ def note(request,id_classe):
         raise Http404
     return render(request,"colleur/note.html",{'classe':classe, 'notes':Note.objects.listeNotes(colleur,classe,matiere)})
 
-@user_passes_test(is_colleur, login_url='accueil')
-def notation(request,id_classe,groupeeleve):
-    """Renvoie la vue de sélection du ou des élèves à coller en fonction de groupe / élève et de l'éventuel semestre"""
-    classe=get_object_or_404(Classe,pk=id_classe)
-    groupeeleve = int(groupeeleve)
-    colleur=request.user.colleur
-    matiere=get_object_or_404(Matiere,pk=request.session['matiere'],colleur=colleur)
-    if classe not in colleur.classes.all() or matiere.pk not in classe.matierespk():
-        raise Http404
-    form = SelectEleveNoteForm(classe, groupeeleve, request.POST or None)
-    if form.is_valid():
-        return redirect('noteeleves_colleur', id_classe, "-".join([str(max(int(eleve),0)) for eleve in form.cleaned_data['eleve']]))
-    return render(request,"colleur/notation.html",{'form':form,'classe':classe,'groupeeleve':groupeeleve})
+def _classe_et_matiere(request, id_classe):
+    """Classe (parmi celles du colleur) et matière courante du colleur (enseignée dans la classe),
+    sinon erreur 404."""
+    colleur = request.user.colleur
+    matiere = get_object_or_404(Matiere, pk=request.session.get('matiere'), colleur=colleur)
+    classe = get_object_or_404(colleur.classes.all(), pk=id_classe, matieres=matiere)
+    return classe, matiere
 
 
-@user_passes_test(is_colleur, login_url='accueil')
-def noteEleves(request, id_classe, eleves_str, noteColle=None):
-    matiere=get_object_or_404(Matiere,pk=request.session['matiere'],colleur=request.user.colleur)
-    classe = get_object_or_404(Classe, pk=id_classe, matieres=matiere)
-    if classe not in request.user.colleur.classes.all():
-        raise Http404
-    ids = [int(x) for x in eleves_str.split("-")]
-    nbFictifs = ids.count(0)
-    eleves = Eleve.objects.filter(pk__in = ids, classe = classe)
-    total = eleves.count()+nbFictifs
-    form = NoteElevesHeadForm(matiere, request.user.colleur, classe, request.POST or None, instance = noteColle)
-    if total == 1 and noteColle is not None and noteColle.pk: # si on modifie une note
-        NoteElevesformset = formset_factory(NoteElevesTailForm,extra=0,max_num=1,formset=NoteElevesFormset)
-        formset = NoteElevesformset(form, list(eleves) + [None]*nbFictifs, request.POST or None, initial=[{'note':noteColle.note, 'commentaire':noteColle.commentaire}])
-    elif noteColle is None: # si on ne note pas depuis l'agenda
-        initial = dict()
-        if 'semaine' in request.session:
-            initial['semaine'] = request.session['semaine']
-        if 'jour' in request.session:
-            initial['jour'] = request.session['jour']
-        if 'heure' in request.session:
-            initial['heure'] = request.session['heure']
-        form.initial = initial
-        NoteElevesformset = formset_factory(NoteElevesTailForm,extra=total,max_num=3,formset=NoteElevesFormset)
-        formset = NoteElevesformset(form, list(eleves) + [None]*nbFictifs, request.POST or None)
-    else:
-        NoteElevesformset = formset_factory(NoteElevesTailForm,extra=total,max_num=3,formset=NoteElevesFormset)
-        formset = NoteElevesformset(form, list(eleves) + [None]*nbFictifs, request.POST or None)
+def _adresse_declaration(id_classe, **parametres):
+    """Adresse de la page de déclaration d'une colle, pré-remplie par des paramètres (semaine,
+    jour, heure en minutes, groupe, eleves = « pk,pk,0 »)."""
+    adresse = reverse('colledeclarer_colleur', args=(id_classe,))
+    parametres = {cle: valeur for cle, valeur in parametres.items() if valeur not in (None, '')}
+    return adresse + ('?' + urlencode(parametres) if parametres else '')
+
+
+def _initial_depuis_adresse(request):
+    """Pré-remplissage demandé par les paramètres de l'adresse (venus de l'agenda, d'une planche
+    ou d'une ancienne adresse). Les valeurs invalides sont ignorées."""
+    initial, initial_eleves = {}, None
+    entier = lambda cle: int(request.GET[cle]) if request.GET.get(cle, '').isdigit() else None
+    if entier('semaine') is not None:
+        initial['semaine'] = entier('semaine')
+    if entier('jour') is not None and entier('jour') < 6:
+        initial['jour'] = entier('jour')
+    if entier('heure') is not None and entier('heure') < 24 * 60:
+        initial['heures'], initial['minutes'] = entier('heure') // 60, "{:02d}".format(entier('heure') % 60)
+    if entier('groupe') is not None:
+        initial['groupe'] = entier('groupe')
+    eleves = [x for x in request.GET.get('eleves', '').split(',') if x.isdigit()][:3]
+    if eleves:
+        initial_eleves = [{'eleve': x} for x in eleves]
+    return (initial or None), initial_eleves
+
+
+def _page_declaration(request, classe, matiere, notes=()):
+    """Page de déclaration (nouvelle colle) ou de modification (notes : celles du créneau)."""
+    colleur = request.user.colleur
     if request.method == 'POST':
-        if formset.is_valid():
-            formset.save()
-            request.session['semaine']=form.cleaned_data['semaine'].pk
-            request.session['jour']=form.cleaned_data['jour']
-            request.session['heure']=form.cleaned_data['heure']
-            return redirect('note_colleur',id_classe)
-    return render(request,"colleur/noteEleves.html", {'form':form, 'formset':formset, 'classe':classe.nom, 'matiere':matiere})
+        declaration = Declaration(colleur, classe, matiere, data=request.POST, notes=notes)
+        if 'charger' in request.POST:  # sans JavaScript : élèves du groupe choisi
+            declaration = declaration.recharger_groupe(request.POST)
+        elif declaration.is_valid():
+            declaration.save()
+            messages.success(request, declaration.resume())
+            if 'suivante' in request.POST:
+                return rediriger(request, 'colledeclarer_colleur', classe.pk)
+            return rediriger(request, 'note_colleur', classe.pk)
+    else:
+        initial, initial_eleves = (None, None) if notes else _initial_depuis_adresse(request)
+        declaration = Declaration(colleur, classe, matiere, notes=notes, initial=initial,
+                                  initial_eleves=initial_eleves)
+    contexte = {'classe': classe, 'matiere': matiere, 'declaration': declaration,
+                'form': declaration.form, 'formset': declaration.formset, 'modification': bool(notes),
+                'action': request.get_full_path() if request.method == 'GET' else request.path}
+    return rendre(request, 'colleur/declaration.html', contexte,
+                  fragment='colleur/partials/declaration_formulaire.html')
+
 
 @user_passes_test(is_colleur, login_url='accueil')
-def noteModif(request,id_note):
-    """Renvoie la vue de la page de modifcation de la note dont l'id est id_note"""
-    note=get_object_or_404(Note,pk=id_note)
-    colleur=request.user.colleur
-    if note.colleur != colleur:
-        messages.error(request,"Vous n'êtes pas le colleur de cette colle")
-        return redirect('note_colleur')
-    elif note.matiere.pk != request.session['matiere']:
-        messages.error(request,"Ce n'est pas la bonne matière")
-        return redirect('note_colleur')
-    elif note.classe not in request.user.colleur.classes.all():
-        messages.error(request,"Ce n'est pas la bonne classe")
-        return redirect('note_colleur')
-    return noteEleves(request, note.classe.pk, "0" if note.eleve is None else str(note.eleve.pk), note)
+def colleDeclarer(request, id_classe):
+    """Déclarer une colle : horaire, groupe, notes et commentaires des élèves, sur une seule page."""
+    classe, matiere = _classe_et_matiere(request, id_classe)
+    return _page_declaration(request, classe, matiere)
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+def colleModifier(request, id_note):
+    """Modifier la colle (toutes les notes du créneau) à laquelle appartient la note id_note."""
+    colleur = request.user.colleur
+    note = get_object_or_404(Note, pk=id_note, colleur=colleur, matiere_id=request.session.get('matiere'),
+                             classe__in=colleur.classes.all())
+    notes = (Note.objects.filter(colleur=colleur, matiere=note.matiere, classe=note.classe, semaine=note.semaine,
+                                 date_colle=note.date_colle, heure=note.heure)
+             .select_related('semaine', 'eleve__user').order_by('eleve__user__last_name', 'eleve__user__first_name', 'pk'))
+    return _page_declaration(request, note.classe, note.matiere, notes=list(notes)[:3])
+
+
+# anciennes adresses de notation (favoris) : redirigées vers la page de déclaration
+
+@user_passes_test(is_colleur, login_url='accueil')
+def notation(request, id_classe, groupeeleve):
+    return redirect('colledeclarer_colleur', id_classe)
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+def noteEleves(request, id_classe, eleves_str):
+    return redirect(_adresse_declaration(id_classe, eleves=",".join(eleves_str.split("-")[:3])))
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+def noteModif(request, id_note):
+    return redirect('collemodifier_colleur', id_note)
 
 @user_passes_test(is_colleur, login_url='accueil')
 def noteSuppr(request,id_note):
@@ -530,25 +561,25 @@ def colleNote(request,id_colles):
         eleves = eleves.filter(lv1 = colle.matiere)
     elif colles[0].matiere.lv == 2:
         eleves = eleves.filter(lv2 = colle.matiere)
-    eleves_str = "-".join([str(x.pk) for x in eleves] + ["0"]*(3-eleves.count()))
-    note = Note(semaine = colle.semaine, jour = colle.creneau.jour, heure = colle.creneau.heure)
-    return noteEleves(request,classe.pk,eleves_str,note)
+    eleves = ",".join([str(x.pk) for x in eleves[:3]])
+    return redirect(_adresse_declaration(classe.pk, semaine=semaine, jour=colle.creneau.jour, heure=colle.creneau.heure,
+                                         groupe=colle.groupe_id if len(groupes) == 1 else None, eleves=eleves))
 
 @user_passes_test(is_colleur, login_url='accueil')
 def plancheNote(request,id_planche):
     """Récupère la planche dont l'id est id_planche puis redirige vers la page de notation de l'élève sur la planche concernée"""
     planche=get_object_or_404(Planche,pk=id_planche,colleur=request.user.colleur,matiere__in=request.user.colleur.matieres.all())
     request.session['matiere']=planche.matiere.pk # on met à jour la matière courante
-    note = Note(semaine = planche.semaine, jour = planche.jour, heure = planche.heure)
-    return noteEleves(request, planche.eleve.classe.pk, str(planche.eleve.pk), note)
+    return redirect(_adresse_declaration(planche.eleve.classe.pk, semaine=planche.semaine.numero, jour=planche.jour,
+                                         heure=planche.heure, eleves=planche.eleve.pk))
 
 @user_passes_test(is_colleur, login_url='accueil')
 def colleNoteEleve(request,id_colle):
     """Récupère la colle dont l'id est id_colle puis redirige vers la page de notation de l'élève sur la colle concernée"""
     colle=get_object_or_404(Colle,pk=id_colle,colleur=request.user.colleur,matiere__in=request.user.colleur.matieres.all())
     request.session['matiere']=colle.matiere.pk # on met à jour la matière courante
-    note = Note(semaine = colle.semaine, jour = colle.creneau.jour, heure = colle.creneau.heure)
-    return noteEleves(request, colle.creneau.classe.pk, "0" if not colle.eleve else str(colle.eleve.pk), note)
+    return redirect(_adresse_declaration(colle.creneau.classe.pk, semaine=colle.semaine.numero, jour=colle.creneau.jour,
+                                         heure=colle.creneau.heure, eleves=colle.eleve.pk if colle.eleve else "0"))
     
 @user_passes_test(is_colleur, login_url='accueil')
 def decompte(request):

@@ -4,7 +4,8 @@
    3. Thème automatique
    4. Notifications flottantes (toasts) : ecolle.notifier(texte, niveau)
    5. htmx : notifications des réponses, erreurs du serveur
-   6. Confirmation des actions dangereuses : attribut data-ec-confirmer */
+   6. Confirmation des actions dangereuses : attribut data-ec-confirmer
+   7. Listes filtrables : <select data-ec-liste> */
 (function () {
 	'use strict';
 
@@ -199,4 +200,217 @@
 			e.detail.issueRequest(true);
 		});
 	});
+
+	/* ---------- 7. Listes filtrables ----------
+	   <select data-ec-liste data-ec-liste-vide="texte d'aide"> : le menu est remplacé par un champ de
+	   saisie avec une liste déroulante. La frappe filtre (sans tenir compte des accents ni de l'ordre
+	   des mots), les flèches haut / bas naviguent, Entrée ou Tab valident, Échap annule ; vider le
+	   champ efface le choix. Le <select>, caché, reste dans le formulaire et porte la valeur envoyée
+	   (sans JavaScript, c'est lui qui s'affiche). Un choix déclenche l'événement « change » du
+	   <select>. Après avoir modifié la valeur ou les options du <select> par programme, appeler
+	   ecolle.listeMaj(select). Attribut data-recherche d'une <option> : mots de recherche en plus. */
+	var numeroListe = 0;
+
+	function normaliser(texte) {
+		return texte.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+	}
+
+	function initListe(select) {
+		if (select.dataset.ecListePrete) {
+			return;
+		}
+		select.dataset.ecListePrete = '1';
+		numeroListe += 1;
+		var conteneur = document.createElement('div');
+		var champ = document.createElement('input');
+		var menu = document.createElement('ul');
+		conteneur.className = 'ec-liste';
+		champ.type = 'text';
+		champ.id = (select.id || 'ec-liste-' + numeroListe) + '-saisie';
+		champ.className = 'form-control' + (select.classList.contains('is-invalid') ? ' is-invalid' : '');
+		champ.placeholder = select.dataset.ecListeVide || '';
+		champ.autocomplete = 'off';
+		champ.spellcheck = false;
+		champ.setAttribute('role', 'combobox');
+		champ.setAttribute('aria-autocomplete', 'list');
+		champ.setAttribute('aria-expanded', 'false');
+		menu.id = champ.id + '-liste';
+		menu.className = 'dropdown-menu ec-liste-menu';
+		menu.setAttribute('role', 'listbox');
+		champ.setAttribute('aria-controls', menu.id);
+		if (select.id) {  // le libellé désigne désormais le champ de saisie
+			document.querySelectorAll('label[for="' + select.id + '"]').forEach(function (label) { label.htmlFor = champ.id; });
+		}
+		select.parentNode.insertBefore(conteneur, select);
+		conteneur.appendChild(champ);
+		conteneur.appendChild(menu);
+		conteneur.appendChild(select);
+		select.hidden = true;
+		select.tabIndex = -1;
+
+		var visibles = [], actif = -1;
+
+		function texteChoisi() {
+			var option = select.options[select.selectedIndex];
+			return option && option.value !== '' ? option.text : '';
+		}
+		function afficherChoix() {
+			champ.value = texteChoisi();
+		}
+		function ouvert() {
+			return menu.classList.contains('show');
+		}
+		function marquer() {
+			var elements = menu.querySelectorAll('[role="option"]');
+			elements.forEach(function (li, i) {
+				li.classList.toggle('active', i === actif);
+			});
+			if (actif >= 0 && elements[actif]) {
+				champ.setAttribute('aria-activedescendant', elements[actif].id);
+				elements[actif].scrollIntoView({ block: 'nearest' });
+			} else {
+				champ.removeAttribute('aria-activedescendant');
+			}
+		}
+		function ouvrir(filtre) {
+			var mots = normaliser(filtre || '').split(/\s+/).filter(Boolean);
+			visibles = Array.prototype.filter.call(select.options, function (option) {
+				if (option.value === '') {
+					return false;
+				}
+				var cible = normaliser(option.text + ' ' + (option.dataset.recherche || ''));
+				return mots.every(function (mot) { return cible.indexOf(mot) !== -1; });
+			});
+			menu.textContent = '';
+			if (!visibles.length) {
+				var vide = document.createElement('li');
+				vide.className = 'ec-liste-vide';
+				vide.textContent = 'Aucun résultat';
+				menu.appendChild(vide);
+			}
+			visibles.forEach(function (option, i) {
+				var li = document.createElement('li');
+				li.id = menu.id + '-' + i;
+				li.className = 'dropdown-item';
+				li.setAttribute('role', 'option');
+				li.dataset.index = i;
+				li.textContent = option.text;
+				if (option.selected) {
+					li.classList.add('ec-choisi');
+					li.setAttribute('aria-selected', 'true');
+				}
+				menu.appendChild(li);
+			});
+			actif = visibles.findIndex(function (option) { return option.selected; });
+			if (actif < 0 && mots.length && visibles.length) {
+				actif = 0;
+			}
+			menu.classList.add('show');
+			champ.setAttribute('aria-expanded', 'true');
+			marquer();
+		}
+		function fermer() {
+			menu.classList.remove('show');
+			champ.setAttribute('aria-expanded', 'false');
+			champ.removeAttribute('aria-activedescendant');
+			actif = -1;
+		}
+		function choisir(option) {
+			var avant = select.value;
+			select.value = option ? option.value : '';
+			afficherChoix();
+			fermer();
+			if (select.value !== avant) {
+				select.dispatchEvent(new Event('change', { bubbles: true }));
+			}
+		}
+
+		champ.addEventListener('focus', function () {
+			champ.select();
+			if (champ.dataset.ecSansOuvrir) {
+				delete champ.dataset.ecSansOuvrir;
+			} else {
+				ouvrir('');
+			}
+		});
+		champ.addEventListener('click', function () {
+			if (!ouvert()) {
+				ouvrir('');
+			}
+		});
+		champ.addEventListener('input', function () {
+			ouvrir(champ.value);
+		});
+		champ.addEventListener('keydown', function (e) {
+			if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+				e.preventDefault();
+				if (!ouvert()) {
+					ouvrir('');
+				} else if (visibles.length) {
+					actif = e.key === 'ArrowDown' ? Math.min(actif + 1, visibles.length - 1) : Math.max(actif - 1, 0);
+					marquer();
+				}
+			} else if (e.key === 'Enter' && ouvert()) {
+				e.preventDefault();
+				if (actif >= 0) {
+					choisir(visibles[actif]);
+				} else if (champ.value.trim() === '') {
+					choisir(null);
+				} else {
+					fermer();
+				}
+			} else if (e.key === 'Escape' && ouvert()) {
+				e.preventDefault();
+				fermer();
+				afficherChoix();
+			} else if (e.key === 'Tab' && ouvert()) {
+				if (actif >= 0 && champ.value !== texteChoisi()) {
+					choisir(visibles[actif]);
+				} else {
+					fermer();
+				}
+			}
+		});
+		champ.addEventListener('blur', function () {
+			fermer();
+			if (champ.value.trim() === '' && select.value !== '') {
+				choisir(null);
+			} else {
+				afficherChoix();
+			}
+		});
+		menu.addEventListener('mousedown', function (e) {
+			e.preventDefault();  // garde le focus dans le champ
+		});
+		menu.addEventListener('click', function (e) {
+			var li = e.target.closest('[role="option"]');
+			if (li) {
+				choisir(visibles[Number(li.dataset.index)]);
+			}
+		});
+
+		select.ecListe = { maj: afficherChoix, champ: champ };
+		afficherChoix();
+	}
+
+	window.ecolle.listeMaj = function (select) {
+		if (select.ecListe) {
+			select.ecListe.maj();
+		}
+	};
+	window.ecolle.listeChamp = function (select) {
+		return select.ecListe ? select.ecListe.champ : select;
+	};
+
+	function initListes(racine) {
+		if (racine.matches && racine.matches('select[data-ec-liste]')) {
+			initListe(racine);
+		}
+		racine.querySelectorAll('select[data-ec-liste]').forEach(initListe);
+	}
+	if (window.htmx) {
+		htmx.onLoad(initListes);  // page entière, puis chaque fragment inséré par htmx
+	} else {
+		initListes(document);
+	}
 })();

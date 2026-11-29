@@ -56,7 +56,8 @@ garder cette langue.
     durée des sessions, en-têtes, contrôles `check --deploy` ;
   - `test_corrections` : bugs corrigés (planches, date limite des devoirs, API mobile, recherche) ;
   - `test_interface` : fondations de l'interface (rendu des formulaires, `accueil/htmx.py`,
-    notifications, jeton CSRF des requêtes htmx) ; `test_feries` : page témoin (jours fériés).
+    notifications, jeton CSRF des requêtes htmx) ; `test_feries` : page témoin (jours fériés) ;
+  - `test_declaration` : page « Nouvelle colle » du colleur (lot 1a).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -156,6 +157,12 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
   `data-ec-confirmer="Supprimer … ?"` et, si besoin, `data-ec-confirmer-bouton="Supprimer"` :
   fenêtre de confirmation de `base.html`, avec ou sans htmx. La vue refuse le GET (redirection
   vers la liste, sans rien modifier). Ne plus utiliser `suppression.js` ni `confirm()`.
+- **Saisie rapide** (lot 1a, exemple : `templates/colleur/partials/declaration_formulaire.html`) :
+  liste filtrable = `<select data-ec-liste data-ec-liste-vide="aide">` (remplacé par un champ de
+  recherche au clavier ; le `<select>` caché porte la valeur ; après une modification par
+  programme, `ecolle.listeMaj(select)`) ; compteur ▲▼ = `.ec-compteur` ; blocs `.ec-bloc` et
+  barre `.ec-barre-actions` fixée en bas. Élément réservé à JavaScript : `data-ec-js` ; réservé
+  à son absence : `data-ec-sans-js` (classe `ec-js` posée sur `<html>` par `base.html`).
 - **Tests** (`tests/outils.py`) : `self.get_htmx(url)`, `self.post_htmx(url, donnees)`,
   `assertFragment(reponse, *textes)`, `assertPageEntiere`, `assertHxRedirect(reponse, url)`,
   `assertNotification(reponse, texte)`. Pour un POST qui redirige, `assertRedirects(…,

@@ -161,6 +161,35 @@ formulaires).
   `assertFragment`, `assertHxRedirect`, `assertNotification` dans `tests/outils.py`.
 - Aucun effet sur la base ni sur l'API mobile.
 
+## 11. Déclaration d'une colle (étape 1a du lot 1 de [chantier-interface.md](chantier-interface.md), commit « Lot 1a : page de déclaration d'une colle »)
+
+- **Une seule page** (`colleur/declaration.py`, vues `colleDeclarer` et `colleModifier`, gabarits
+  `templates/colleur/declaration.html` et `partials/declaration_formulaire.html`, script
+  `public/javascript/declaration.js`) remplace les deux pages « Notation groupe / élève » puis
+  « notes » et la page de modification d'une note : horaire (semaine, jour, heure au quart
+  d'heure, flèches ▲▼, calendrier, « Semaine en cours », colle rattrapée), groupe de colle, puis
+  nom, note et commentaire de trois élèves. Choisir un groupe remplit les élèves concernés par la
+  matière (LV, options, groupes du 2e semestre) ; remplacer un élève vide le groupe.
+- **Pré-remplissage** : semaine et jour de la dernière colle déclarée par le colleur dans la classe
+  et la matière, une heure plus tard ; groupe prévu au colloscope à cet horaire, s'il y en a un.
+  « Enregistrer et saisir la suivante » garde la page ouverte pour la colle suivante.
+- **Notes** : chiffres de 0 à 20, « n.n » (champ vide ou touche `n`) et « Abs » (touche `a`).
+- **Modification** : le lien « Modifier » du tableau des notes ouvre la même page sur toute la
+  colle (les notes du même créneau) ; vider le nom d'un élève supprime sa note.
+- Contrôles conservés : 3 élèves au plus par créneau, un élève noté une seule fois par semaine
+  pour les colles de 20 min ; élèves limités à la classe ; colleur limité à sa matière courante et
+  à ses classes. Sans JavaScript, la page fonctionne (bouton « Charger les élèves du groupe »).
+- Anciennes adresses (`notation_colleur`, `noteeleves_colleur`, `notemodif_colleur`) redirigées ;
+  « Noter » de l'agenda (`collenote_colleur`, `collenoteeleve_colleur`, `planchenote_colleur`)
+  ouvre la nouvelle page pré-remplie. Supprimés : `notation.html`, `noteEleves.html`,
+  `noteModif.html`, `groupeeleves.js`, `rattrapage.js` et les formulaires `SelectEleveNoteForm`,
+  `NoteElevesHeadForm`, `NoteElevesTailForm`, `NoteElevesFormset`.
+- Outils communs ajoutés : **liste filtrable** (`<select data-ec-liste>`, `ecolle.js` section 7,
+  `ecolle.css` 3.f), **compteur** ▲▼ (`.ec-compteur`, 3.g), blocs de saisie et barre d'actions
+  fixée en bas (`.ec-bloc`, `.ec-barre-actions`, 3.h), classe `ec-js` sur `<html>` avec
+  `[data-ec-js]` / `[data-ec-sans-js]` (3.e).
+- Tests : `tests/test_declaration.py`. Aucun effet sur la base ni sur l'API mobile.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

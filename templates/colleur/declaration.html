@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% load customfilter %}
+{% block title %}{% if modification %}Modifier une colle{% else %}Nouvelle colle{% endif %} · {{ classe.nom }} · e-colle{% endblock %}
+{% block body %}
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_colleur' %}">Accueil</a></li>
+		<li class="breadcrumb-item"><a href="{% url 'note_colleur' classe.pk %}">Notes de {{ classe.nom }}</a></li>
+		<li class="breadcrumb-item active" aria-current="page">{% if modification %}Modifier la colle{% else %}Nouvelle colle{% endif %}</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>{% if modification %}Modifier la colle{% else %}Nouvelle colle{% endif %}</h1>
+		<p class="ec-sous-titre"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span> {{ matiere.nomcomplet|default:matiere.nom|title }} · {{ classe.nom }}</p>
+	</div>
+</div>
+{{ declaration.donnees_page|json_script:"declaration-donnees" }}
+{% include 'colleur/partials/declaration_formulaire.html' %}
+{% endblock %}
+{% block javascript %}
+<script src="{% static_v 'javascript/declaration.js' %}"></script>
+{% endblock %}

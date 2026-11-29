@@ -19,7 +19,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | Lot | Écran | État | Commit / remarques |
 |---|---|---|---|
 | 0 | Fondations (formulaires, htmx, confirmations, notifications) | fait | « Lot 0 : fondations de l'interface… » ; page témoin : jours fériés (admin). Mode d'emploi dans `CLAUDE.md`, section « Interface » |
-| 1 | Saisie et suivi des notes (colleur) | à faire | |
+| 1 | Saisie et suivi des notes (colleur) | en cours | 1a fait (« Lot 1a : page de déclaration d'une colle ») ; restent 1b (tableau des notes), 1c (agenda), 1d (semaines modèles) |
 | 2 | Messagerie | à faire | |
 | 3 | Profil et compte | à faire | |
 | 4a | Colloscope — consultation | à faire | |
@@ -103,27 +103,94 @@ d'administration) utilise ces fondations, les tests passent et les anciennes pag
 
 ## Lot 1 — Saisie et suivi des notes (colleur)
 
-L'écran le plus utilisé par les colleurs.
+L'écran le plus utilisé par les colleurs. Cahier des charges établi avec le propriétaire
+(novembre 2026), réalisé en **quatre étapes** livrées et commitées séparément : 1a, 1b, 1c, 1d.
 
 - **Fichiers** : `colleur/views.py` (`note`, `notation`, `noteEleves`, `noteModif`, `noteSuppr`,
-  `colleNote`, `colleNoteEleve`), `colleur/forms.py` (`SelectEleveNoteForm`, `NoteEleves*`,
-  `NoteEleveFormSet`), `templates/colleur/note.html`, `notation.html`, `noteEleves.html`,
-  `noteModif.html`, `public/javascript/groupeeleves.js`. Les calculs passent par
-  `Note.objects` (`accueil/models/note.py`, avec du SQL brut).
+  `agenda`, `colleNote`, `colleNoteEleve`, `plancheNote`), `colleur/forms.py`
+  (`SelectEleveNoteForm`, `NoteEleves*`), `templates/colleur/note.html`, `notation.html`,
+  `noteEleves.html`, `agenda.html`, `public/javascript/groupeeleves.js`. Les calculs passent par
+  `Note.objects` et `Colle.objects.agenda` (`accueil/models/note.py`, `colle.py`, SQL brut).
 - **Aujourd'hui** : une liste de notes par semaine ; pour noter, on choisit un groupe ou des élèves
-  sur une page, puis on remplit un formulaire sur une autre, et la page se recharge.
-- **Cible** :
-  - depuis la liste, noter directement un groupe de la semaine (ou des élèves choisis) dans un
-    panneau ou une fenêtre, sans changer de page ;
-  - modifier une note sur place (htmx), avec un retour visible : coche, ligne mise à jour ;
-  - suppression en POST avec confirmation ;
-  - « n.n » (non noté) et « Abs » restent faciles à saisir ;
-  - les colles rattrapées gardent leur date de rattrapage.
-- **Points d'attention** :
-  - `Note.update()` calcule la date de la colle, à appeler avant chaque enregistrement ;
-  - droits : le colleur ne note que dans sa matière courante (`request.session['matiere']`) et
-    ses classes ;
-  - les formsets existants contiennent des validations à conserver.
+  sur une page (« Notation groupe » / « Notation élève »), puis on remplit un formulaire sur une
+  autre. L'agenda ne lit que le colloscope.
+- **Rappels sur les données** : une note = une ligne `Note` (élève, semaine, jour, heure,
+  `date_colle`, note, commentaire, `rattrapee`) ; une « colle » n'existe pas en base, c'est un
+  ensemble de notes au même créneau (colleur, classe, matière, date, heure). Valeurs : entiers
+  0 à 20, `21` = n.n (non noté), `22` = Abs ; les moyennes excluent `note > 20`. Le ramassage
+  (paiement des heures) et l'application mobile comptent et lisent **toutes** les notes.
+
+### 1a — Page de déclaration de colle (remplace « Notation groupe / élève » et « Modifier »)
+
+Une seule page, en blocs (sur ordinateur : horaire, puis groupe, puis les trois élèves côte à
+côte ; sur téléphone : blocs empilés, bouton Enregistrer toujours visible en bas).
+
+1. **Horaire** : semaine, jour, heure : minutes. Saisie au clavier ou par flèches haut / bas
+   (minutes par pas de 15 : 00, 15, 30, 45). Bouton **calendrier** (sélecteur de date du
+   navigateur) qui règle d'un coup la semaine et le jour. Bouton **« Semaine en cours »** à côté de
+   la semaine. Case **« Colle rattrapée »** (avec sa date de rattrapage).
+   **Pré-remplissage** : même semaine et même jour que la dernière colle déclarée dans cette classe
+   (par ce colleur, dans cette matière), heure = heure de cette colle + 1 h ; sans colle
+   précédente, semaine en cours.
+2. **Groupe de colle** : champ avec liste filtrable (« 8 : DUPONT Pierre, MARTIN Olivier, BONNIN
+   Astrid ») ; la frappe filtre, flèches haut / bas pour naviguer, Entrée pour valider. Choisir un
+   groupe charge ses élèves **concernés par la matière** (LV1, LV2, options, groupes du
+   2e semestre) dans les blocs élèves. Remplacer ensuite un élève vide le champ groupe (groupe
+   personnalisé). Si le colloscope (ou, après 1d, une colle prévue) annonce une colle à ce créneau,
+   le groupe est proposé automatiquement.
+3. **Trois blocs élèves** : nom (même liste filtrable, élèves de la classe par ordre alphabétique,
+   plus « Élève fictif »), note (0 à 20 au clavier ou par flèches, boutons « n.n » et « Abs »,
+   touches `n` et `a` ; champ vide = non noté), commentaire.
+
+- Boutons « Enregistrer » et **« Enregistrer et saisir la suivante »** (la page reste ouverte,
+  heure + 1 h, groupe et élèves vidés).
+- L'icône crayon du tableau des notes rouvre cette page sur le créneau (les élèves de la colle).
+- Le composant « liste filtrable » est réutilisable (tableau des notes, plus tard messagerie).
+- Validations conservées : au plus 3 notes par créneau pour un colleur ; pour les matières de
+  20 min, un élève n'est noté qu'une fois par semaine dans la matière ; `Note.update()` avant
+  chaque enregistrement ; le colleur ne note que dans sa matière courante et ses classes.
+- Les anciennes adresses (`notation_colleur`, `noteeleves_colleur`, `notemodif_colleur`,
+  `collenote_colleur`…) redirigent vers la nouvelle page.
+
+### 1b — Tableau des notes
+
+- Bouton unique **« Nouvelle colle »** (page de 1a).
+- Colonnes : **Groupe** (groupe **actuel** de l'élève, case fusionnée pour les élèves d'un même
+  groupe à un même créneau ; colonne masquée si la classe n'a aucun groupe), **Semaine** (numéro
+  seul), **Programme** (masquée si aucun programme n'est chargé), boutons icônes crayon (page de
+  1a) et poubelle (POST + confirmation) à côté de chaque ligne.
+- **Modification sur place** (htmx, coche de confirmation) :
+  - la note ;
+  - le numéro de semaine d'un bloc : toutes ses notes passent à cette semaine (dates
+    recalculées) ; refusé si ce n'est pas un entier, si la semaine n'existe pas dans le calendrier
+    de l'administrateur, ou si elle a déjà des notes dans le tableau ;
+  - l'élève d'une ligne (liste filtrable) ;
+  - le groupe d'une colle (liste filtrable) : remplace les élèves de la colle par ceux du nouveau
+    groupe, en effaçant leurs notes après avertissement.
+
+### 1c — Agenda
+
+- Corriger les colonnes Date et Noter, vides sous SQLite (la date calculée en SQL y revient en
+  texte) : convertir en `date` côté Python.
+- À la place de « Noter » : sur une ligne, les élèves du groupe avec un petit champ de note
+  chacun (enregistrement htmx), et un bouton vers la page complète de 1a (commentaires, date…).
+  Saisie active pour les colles du jour ou passées.
+
+### 1d — Semaines modèles (colles prévues)
+
+- Bouton **Dupliquer** à gauche de chaque bloc de semaine du tableau des notes : crée des
+  **colles prévues** (mêmes jours, mêmes heures) pour la semaine qui suit la dernière semaine
+  ayant des notes ou des colles prévues.
+- Groupes devinés : nouveau groupe = ancien groupe + décalage × (écart en **numéros de semaines de
+  colle**, pas en temps réel), en revenant au premier groupe après le dernier. Bouton
+  **« Paramètres »** pour régler le décalage (entier relatif, + 1 par défaut).
+- Les colles prévues sont stockées dans une **nouvelle table** (migration qui ne fait qu'ajouter
+  une table) et **pas** comme des notes : elles ne doivent compter ni dans le ramassage, ni dans
+  les moyennes, ni apparaître aux élèves ou dans l'application mobile. Elles s'affichent dans le
+  tableau des notes avec un **fond de couleur différent** (colle « virtuelle ») tant qu'aucune
+  note n'est saisie, et dans l'agenda avec la saisie rapide de 1c. Noter une colle prévue crée les
+  notes et supprime la colle prévue.
+- Pensé comme complément du colloscope, rarement rempli par les professeurs.
 
 ## Lot 2 — Messagerie
 

@@ -7,16 +7,9 @@
 <table class="accueil"><tr><td>Notes de la classe {{classe}} en {{matiere}}</td></tr></table>
 {% endwith %}
 
-<table class="accueil">
-	<tr>{% if classe.semestres %}
-		<td><a href="{% url 'notation_colleur' classe.pk 1 %}">Notation Groupe Semestre 1</a></td>
-		<td><a href="{% url 'notation_colleur' classe.pk 2 %}">Notation Groupe Semestre 2</a></td>
-		{% else %}
-		<td><a href="{% url 'notation_colleur' classe.pk 1 %}">Notation Groupe</a></td>
-		{% endif %}
-		<td><a href="{% url 'notation_colleur' classe.pk 0 %}">Notation Élève</a></td>
-	</tr>
-</table>
+<div class="ec-actions mb-3">
+	<a class="btn btn-primary" href="{% url 'colledeclarer_colleur' classe.pk %}"><i class="bi bi-plus-lg"></i>Nouvelle colle</a>
+</div>
 
 <table class="tableausimple" id="suppr">
 	<tr class="entete">
@@ -51,7 +44,7 @@
 		<td>{{colle.0}}</td>
 		<td>{% if colle.1 == 22 %}Abs.{% elif colle.1 == 21 %}n.n.{% else %}{{colle.1}}{% endif %}</td>
 		<td>{% if colle.2 %}Lire<div class="popup">{% if latex %}{{colle.2}}{% else %}{{colle.2|linebreaksbr}}{% endif %}</div>{% endif %}</td>
-		<td><a href="{% url 'notemodif_colleur' colle.3 %}">Modifier</a></td>
+		<td><a href="{% url 'collemodifier_colleur' colle.3 %}">Modifier</a></td>
 		<td><a href="{% url 'notesuppr_colleur' colle.3 %}">Supprimer</a></td>
 	</tr>
 				{% endfor %}

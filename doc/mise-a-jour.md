@@ -225,6 +225,11 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   déclarés dans `settings.py`, sans nouveau réglage dans `config.py` ni nouvelle dépendance Python.
   Page « Jours fériés » de l'administrateur réécrite (ajout et suppression sans rechargement,
   suppression en POST avec confirmation).
+- Colleurs (rien à faire sur le serveur) : nouvelle page **« Nouvelle colle »** qui remplace
+  « Notation groupe » / « Notation élève » et la modification d'une note : horaire, groupe et
+  notes des élèves sur une seule page, pré-remplie. Les heures de colle peuvent être saisies au
+  quart d'heure, quel que soit le réglage `INTERVALLE`. Les anciennes adresses redirigent vers la
+  nouvelle page.
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
   installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).
   Les commandes `manage.py` fonctionnent maintenant depuis n'importe quel dossier.

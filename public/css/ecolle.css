@@ -236,6 +236,55 @@ form.htmx-request { cursor: progress; }
 .ec-mis-a-jour { animation: ec-surligne 1.6s ease-out; }
 @keyframes ec-surligne { from { background-color: rgba(var(--ec-accent-rgb), .18); } to { background-color: transparent; } }
 
+/* 3.e Éléments réservés à JavaScript ou à son absence (classe ec-js posée par base.html) */
+html:not(.ec-js) [data-ec-js] { display: none !important; }
+.ec-js [data-ec-sans-js] { display: none !important; }
+.ec-js .ec-replie { display: none; }
+
+/* 3.f Liste filtrable (ecolle.js, section 7) : <select data-ec-liste> remplacé par un champ de
+   saisie et une liste déroulante */
+.ec-liste { position: relative; }
+.ec-liste-menu {
+	top: 100%; left: 0; width: 100%; max-height: 18rem; overflow-y: auto; margin-top: .2rem;
+	--bs-dropdown-link-active-color: #fff;
+}
+[data-bs-theme="dark"] .ec-liste-menu { --bs-dropdown-link-active-color: #10131a; }
+.ec-liste-menu .dropdown-item { white-space: normal; cursor: pointer; padding-block: .35rem; }
+.ec-liste-menu .ec-choisi { font-weight: 600; }
+.ec-liste-menu .ec-liste-vide { color: var(--ec-texte-doux); font-style: italic; padding: .35rem 1rem; }
+
+/* 3.g Compteur : champ entouré de flèches ▲▼ */
+.ec-compteur { display: inline-flex; flex-direction: column; align-items: center; }
+.ec-compteur > .form-control, .ec-compteur > .form-select { width: 4rem; text-align: center; font-weight: 600; }
+.ec-compteur > .form-select { width: auto; text-align: left; }
+.ec-compteur-bouton {
+	border: 0; background: none; padding: 0 .75rem; line-height: 1; font-size: .8rem;
+	color: var(--ec-texte-doux); border-radius: .3rem;
+}
+.ec-compteur-bouton:hover { color: var(--ec-accent); background: var(--ec-survol); }
+
+/* 3.h Blocs de saisie et barre d'actions fixée en bas de l'écran */
+.ec-bloc { margin-bottom: 1rem; }
+.ec-bloc-titre {
+	display: flex; align-items: center; gap: .45rem; margin-bottom: .85rem;
+	font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--ec-texte-doux);
+}
+.ec-bloc-titre .bi { color: var(--ec-accent); font-size: 1rem; }
+.ec-bloc-titre label { margin: 0; cursor: pointer; }
+.ec-barre-actions {
+	position: sticky; bottom: 0; z-index: 5;
+	display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+	margin-top: 1rem; padding: .75rem 0; background: var(--ec-fond); border-top: 1px solid var(--ec-bordure);
+}
+
+/* 3.i Déclaration d'une colle (colleur/declaration.html) */
+.ec-horaire { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.25rem 2.5rem; }
+.ec-semaine-dates { color: var(--ec-texte-doux); min-width: 7.5rem; }
+.ec-calendrier { position: relative; display: inline-block; }
+.ec-calendrier-champ { position: absolute; inset: 0; opacity: 0; pointer-events: none; width: 100%; height: 100%; }
+.ec-groupe { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-start; }
+.ec-note { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; }
+
 /* ---------- 4. Connexion ---------- */
 
 .ec-page-connexion .ec-main { display: flex; align-items: flex-start; justify-content: center; padding-top: clamp(1.5rem, 8vh, 5rem); }

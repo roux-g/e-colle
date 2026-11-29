@@ -6,9 +6,11 @@
 	<title>{% block title %}e-colle{% endblock %}{% with 0|nometab as etab %}{% if etab %} · {{ etab }}{% endif %}{% endwith %}</title>
 	<link rel="icon" href="{% static 'images/calendar-48px.png' %}">
 	<script>
-	/* thème : appliqué avant l'affichage pour éviter un flash */
+	/* thème : appliqué avant l'affichage pour éviter un flash ; classe ec-js : JavaScript actif
+	   (affiche les éléments [data-ec-js], masque les [data-ec-sans-js]) */
 	(function () {
 		var root = document.documentElement, pref = root.dataset.themePref || 'auto';
+		root.classList.add('ec-js');
 		var sombre = pref === 'sombre' || (pref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 		root.setAttribute('data-bs-theme', sombre ? 'dark' : 'light');
 	})();

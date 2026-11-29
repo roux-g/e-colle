@@ -1,0 +1,143 @@
+{% load customfilter %}{% comment %}
+Formulaire de déclaration d'une colle : inclus dans declaration.html et renvoyé seul par htmx quand
+il contient des erreurs (après un enregistrement réussi, la vue redirige). Le comportement de saisie
+est dans public/javascript/declaration.js ; les éléments [data-ec-js] ne s'affichent qu'avec
+JavaScript, les éléments [data-ec-sans-js] seulement sans.
+{% endcomment %}<form id="declaration" class="ec-declaration" method="post" action="{{ action }}"
+	hx-post="{{ action }}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']"
+	{% if declaration.suggere %}data-suggestion="1"{% endif %} novalidate>
+	{% csrf_token %}
+	{{ formset.management_form }}
+	{% if form.non_field_errors or formset.non_form_errors %}
+	<div class="alert alert-danger d-flex gap-2" role="alert">
+		<i class="bi bi-exclamation-triangle flex-shrink-0"></i>
+		<div>{% for erreur in form.non_field_errors %}<div>{{ erreur }}</div>{% endfor %}{% for erreur in formset.non_form_errors %}<div>{{ erreur }}</div>{% endfor %}</div>
+	</div>
+	{% endif %}
+
+	<section class="card ec-bloc" aria-labelledby="bloc-horaire">
+		<div class="card-body">
+			<h2 class="ec-bloc-titre" id="bloc-horaire"><i class="bi bi-clock"></i>Horaire</h2>
+			<div class="ec-horaire">
+				<div>
+					<label class="form-label" for="{{ form.semaine.id_for_label }}">Semaine</label>
+					<div class="d-flex align-items-center gap-2 flex-wrap">
+						<div class="ec-compteur" data-ec-compteur="semaine">
+							<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Semaine suivante" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
+							{{ form.semaine|widget_bootstrap }}
+							<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Semaine précédente" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
+						</div>
+						<span class="ec-semaine-dates" id="semaine-dates" aria-live="polite">{{ declaration.dates_semaine }}</span>
+						<span class="d-inline-flex gap-1" data-ec-js>
+							<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-semaine-courante>Semaine en cours</button>
+							<span class="ec-calendrier">
+								<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-calendrier title="Choisir la date dans un calendrier"><i class="bi bi-calendar3 me-0"></i><span class="visually-hidden">Choisir la date dans un calendrier</span></button>
+								<input type="date" class="ec-calendrier-champ" tabindex="-1" aria-hidden="true">
+							</span>
+						</span>
+					</div>
+					{% for erreur in form.semaine.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
+				</div>
+				<div>
+					<label class="form-label" for="{{ form.jour.id_for_label }}">Jour</label>
+					<div class="ec-compteur" data-ec-compteur="jour">
+						<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Jour suivant" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
+						{{ form.jour|widget_bootstrap }}
+						<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Jour précédent" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
+					</div>
+					{% for erreur in form.jour.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
+				</div>
+				<div>
+					<label class="form-label" for="{{ form.heures.id_for_label }}">Heure</label>
+					<div class="d-flex align-items-center gap-1">
+						<div class="ec-compteur" data-ec-compteur="heures">
+							<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Heure suivante" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
+							{{ form.heures|widget_bootstrap }}
+							<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Heure précédente" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
+						</div>
+						<span class="fw-semibold" aria-hidden="true">:</span>
+						<div class="ec-compteur" data-ec-compteur="minutes">
+							<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Un quart d'heure plus tard" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
+							{{ form.minutes|widget_bootstrap }}
+							<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Un quart d'heure plus tôt" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
+						</div>
+					</div>
+					{% for erreur in form.heures.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
+					{% for erreur in form.minutes.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
+				</div>
+				<div class="ec-rattrapage">
+					<div class="form-check mb-2">
+						{{ form.rattrapee|widget_bootstrap }}
+						<label class="form-check-label" for="{{ form.rattrapee.id_for_label }}">Colle rattrapée</label>
+					</div>
+					<div id="bloc-rattrapage"{% if not form.rattrapee.value %} class="ec-replie"{% endif %}>
+						<label class="form-label small mb-1" for="{{ form.date_colle.id_for_label }}">Date du rattrapage</label>
+						{{ form.date_colle|widget_bootstrap:"sm" }}
+						{% for erreur in form.date_colle.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="card ec-bloc" aria-labelledby="bloc-groupe">
+		<div class="card-body">
+			<h2 class="ec-bloc-titre" id="bloc-groupe"><i class="bi bi-people"></i><label for="{{ form.groupe.id_for_label }}">Groupe de colle</label></h2>
+			<div class="ec-groupe">
+				<div class="flex-grow-1">{{ form.groupe|widget_bootstrap }}</div>
+				<button type="submit" name="charger" value="1" class="btn btn-outline-secondary" data-ec-sans-js>Charger les élèves du groupe</button>
+			</div>
+			<p class="form-text mb-0 mt-2" id="groupe-suggestion"{% if not declaration.suggere %} hidden{% endif %}><i class="bi bi-calendar-check me-1"></i>Groupe prévu au colloscope à cet horaire.</p>
+			{% for erreur in form.groupe.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
+		</div>
+	</section>
+
+	<div class="row g-3 row-cols-1 row-cols-md-3 mb-3">
+		{% for f in formset %}
+		<div class="col">
+			<section class="card ec-bloc h-100 mb-0" aria-labelledby="bloc-eleve-{{ forloop.counter }}" data-ec-eleve>
+				<div class="card-body">
+					{{ f.id }}
+					<h2 class="ec-bloc-titre" id="bloc-eleve-{{ forloop.counter }}"><i class="bi bi-person"></i><label for="{{ f.eleve.id_for_label }}">Élève {{ forloop.counter }}</label></h2>
+					<div class="mb-3">
+						{{ f.eleve|widget_bootstrap }}
+						{% for erreur in f.eleve.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
+					</div>
+					<div class="ec-note mb-3">
+						<label class="form-label mb-0" for="{{ f.note.id_for_label }}">Note</label>
+						<div class="ec-compteur" data-ec-compteur="note">
+							<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Un point de plus" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
+							{{ f.note|widget_bootstrap }}
+							<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Un point de moins" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
+						</div>
+						<div class="btn-group btn-group-sm" role="group" aria-label="Valeurs particulières" data-ec-js>
+							<button type="button" class="btn btn-outline-secondary" data-ec-note="n.n" title="Non noté (touche n)">n.n</button>
+							<button type="button" class="btn btn-outline-secondary" data-ec-note="Abs" title="Absent (touche a)">Abs</button>
+						</div>
+					</div>
+					{% for erreur in f.note.errors %}<div class="invalid-feedback d-block mt-n2 mb-2">{{ erreur }}</div>{% endfor %}
+					<label class="form-label" for="{{ f.commentaire.id_for_label }}">Commentaire</label>
+					{{ f.commentaire|widget_bootstrap }}
+					{% for erreur in f.commentaire.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
+				</div>
+			</section>
+		</div>
+		{% endfor %}
+	</div>
+	{% if modification %}
+	<p class="form-text"><i class="bi bi-info-circle me-1"></i>Vider le nom d'un élève supprime sa note.</p>
+	{% endif %}
+
+	<div class="ec-barre-actions">
+		<a class="btn btn-outline-secondary" href="{% url 'note_colleur' classe.pk %}">Annuler</a>
+		<span class="ms-auto d-none d-sm-inline small text-body-secondary" data-ec-js>Ctrl + Entrée : enregistrer</span>
+		{% if not modification %}
+		<button type="submit" name="suivante" value="1" class="btn btn-outline-primary">
+			<span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-plus-lg"></i>Enregistrer et saisir la suivante
+		</button>
+		{% endif %}
+		<button type="submit" class="btn btn-primary" data-ec-enregistrer>
+			<span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-check-lg"></i>Enregistrer
+		</button>
+	</div>
+</form>
