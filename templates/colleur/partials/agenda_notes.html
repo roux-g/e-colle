@@ -1,0 +1,32 @@
+{% load customfilter %}{% comment %}
+Élèves et notes d'une ligne de l'agenda (colleur/agenda.py, classe Creneau) : renvoyé seul par htmx
+après la saisie rapide. Colle passée sans note : un champ par élève et un bouton « Enregistrer »
+(champ vide = n.n) ; colle notée : chaque note se modifie sur place (agenda_note.html) ; colle à
+venir : les noms seuls. Le bouton ↗ ouvre la page complète (commentaires, horaire…).
+{% endcomment %}<div class="ec-agenda-notes" id="{{ creneau.ident }}">
+{% if not creneau.eleves %}
+	<span class="small text-body-secondary">Élèves à choisir sur la page complète</span>
+{% elif creneau.notee %}
+	{% for eleve, nom, note, texte in creneau.eleves_notes %}
+	{% if note %}{% include 'colleur/partials/agenda_note.html' %}
+	{% else %}<span class="ec-agenda-eleve"><span class="ec-agenda-nom">{{ nom }}</span><span class="text-body-secondary px-2">—</span></span>{% endif %}
+	{% endfor %}
+{% elif creneau.passee %}
+	<form class="ec-agenda-saisie" method="post" action="{% url 'agendanoter_colleur' %}"
+		hx-post="{% url 'agendanoter_colleur' %}" hx-target="closest .ec-agenda-notes" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']">
+		{% csrf_token %}
+		<input type="hidden" name="creneau" value="{{ creneau.cle }}">
+		{% for eleve, nom, note, texte in creneau.eleves_notes %}
+		<label class="ec-agenda-eleve"><span class="ec-agenda-nom">{{ nom }}</span>
+			<input type="text" name="note-{{ eleve.pk }}" value="{{ valeurs|lookup:eleve.pk }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="n.n" data-ec-note>
+		</label>
+		{% endfor %}
+		<button type="submit" class="btn btn-sm btn-primary" title="Enregistrer les notes (champ vide : non noté)">
+			<span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-check-lg me-0"></i><span class="visually-hidden">Enregistrer les notes</span>
+		</button>
+	</form>
+{% else %}
+	{% for eleve, nom, note, texte in creneau.eleves_notes %}<span class="ec-agenda-eleve"><span class="ec-agenda-nom">{{ nom }}</span></span>{% endfor %}
+{% endif %}
+	<a class="btn btn-sm ec-bouton-icone" href="{{ creneau.adresse_complete }}" title="{% if creneau.notee %}Ouvrir la colle (commentaires, horaire…){% else %}Noter sur la page complète (commentaires, horaire…){% endif %}"><i class="bi bi-box-arrow-up-right me-0"></i><span class="visually-hidden">Page complète</span></a>
+</div>

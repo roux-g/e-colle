@@ -17,6 +17,7 @@ from django.core.exceptions import ValidationError
 from django.views.decorators.http import require_POST
 from accueil.htmx import rendre, rediriger, est_htmx
 from colleur.declaration import Declaration, nom_eleve, semestre, texte_note
+from colleur.agenda import creneaux as agenda_creneaux, creneau_par_cle as agenda_creneau, noter as agenda_noter
 from colleur.notes import (tableau as tableau_notes, changer_valeur, changer_eleve, changer_groupe, changer_semaine,
                            choix_eleves, groupe_de, groupes_de_la_semaine)
 from pdf.pdf import Pdf, creditsects, attestationects, trombinoscopePdf, publipostage
@@ -141,8 +142,15 @@ def note(request, id_classe):
 @user_passes_test(is_colleur, login_url='accueil')
 @require_POST
 def noteValeur(request, id_note):
-    """Modifie la valeur d'une note (htmx : renvoie la cellule de la note)."""
-    note = _note_du_colleur(request, id_note)
+    """Modifie la valeur d'une note (htmx : renvoie la cellule de la note, ou le champ de l'agenda
+    avec contexte=agenda : l'agenda mêle toutes les matières du colleur)."""
+    agenda = request.POST.get('contexte') == 'agenda'
+    if agenda:
+        colleur = request.user.colleur
+        note = get_object_or_404(Note.objects.select_related('classe', 'eleve__user'), pk=id_note, colleur=colleur,
+                                 matiere__in=colleur.matieres.all(), classe__in=colleur.classes.all())
+    else:
+        note = _note_du_colleur(request, id_note)
     ancienne = note.note
     try:
         changer_valeur(note, request.POST.get('note', ''))
@@ -150,7 +158,12 @@ def noteValeur(request, id_note):
         note.note = ancienne
         messages.error(request, " ".join(erreur.messages))
     if not est_htmx(request):
-        return redirect('note_colleur', note.classe.pk)
+        return redirect('agenda_colleur') if agenda else redirect('note_colleur', note.classe.pk)
+    if agenda:
+        return render(request, 'colleur/partials/agenda_note.html',
+                      {'note': note, 'texte': texte_note(note.note), 'enregistre': note.note != ancienne,
+                       'nom': "{} {}".format(note.eleve.user.first_name.title(), note.eleve.user.last_name.upper())
+                       if note.eleve else "Élève fictif"})
     return render(request, 'colleur/partials/notes_cellule_note.html',
                   {'note': note, 'texte': texte_note(note.note), 'enregistre': note.note != ancienne})
 
@@ -285,8 +298,9 @@ def colleDeclarer(request, id_classe):
 def colleModifier(request, id_note):
     """Modifier la colle (toutes les notes du créneau) à laquelle appartient la note id_note."""
     colleur = request.user.colleur
-    note = get_object_or_404(Note, pk=id_note, colleur=colleur, matiere_id=request.session.get('matiere'),
+    note = get_object_or_404(Note, pk=id_note, colleur=colleur, matiere__in=colleur.matieres.all(),
                              classe__in=colleur.classes.all())
+    request.session['matiere'] = note.matiere_id  # depuis l'agenda, la colle peut être dans une autre matière
     notes = (Note.objects.filter(colleur=colleur, matiere=note.matiere, classe=note.classe, semaine=note.semaine,
                                  date_colle=note.date_colle, heure=note.heure)
              .select_related('semaine', 'eleve__user').order_by('eleve__user__last_name', 'eleve__user__first_name', 'pk'))
@@ -645,10 +659,30 @@ def ajaxcolloscopemulticonfirm(request, id_matiere, id_colleur, id_groupe, id_el
 
 @user_passes_test(is_colleur, login_url='accueil')
 def agenda(request):
-    """Renvoie la vue de la page de l'agenda"""
-    jour=date.today()
-    colles = Colle.objects.agenda(request.user.colleur)
-    return render(request,"colleur/agenda.html",{'colles':colles,'media_url':MEDIA_URL,'jour':jour})
+    """Agenda du colleur (colloscope et planches) avec saisie rapide des notes (colleur/agenda.py)."""
+    return render(request, "colleur/agenda.html", {'creneaux': agenda_creneaux(request.user.colleur)})
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+@require_POST
+def agendaNoter(request):
+    """Saisie rapide des notes d'une colle depuis l'agenda (htmx : renvoie la cellule des notes)."""
+    colleur = request.user.colleur
+    creneau = agenda_creneau(colleur, request.POST.get('creneau', ''))
+    if creneau is None:
+        raise Http404
+    valeurs = {eleve.pk: request.POST.get('note-{}'.format(eleve.pk), '') for eleve in creneau.eleves}
+    try:
+        declaration = agenda_noter(colleur, creneau, valeurs)
+        messages.success(request, declaration.resume())
+        creneau = agenda_creneau(colleur, creneau.cle)
+        valeurs = {}
+    except ValidationError as erreur:
+        for message in erreur.messages:
+            messages.error(request, message)
+    if not est_htmx(request):
+        return redirect('agenda_colleur')
+    return render(request, 'colleur/partials/agenda_notes.html', {'creneau': creneau, 'valeurs': valeurs})
 
 @user_passes_test(is_colleur, login_url='accueil')
 def colleNote(request,id_colles):

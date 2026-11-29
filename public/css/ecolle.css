@@ -345,6 +345,14 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-details[open] .ec-extrait, .ec-details:not([open]) .ec-reduire { display: none; }
 .ec-reduire { font-size: .8rem; color: var(--ec-accent); }
 
+/* 3.k Agenda du colleur (colleur/agenda.html) : reprend le cadre du tableau des notes (3.j) */
+.ec-agenda tr.ec-passee > td:first-child { color: var(--ec-texte-doux); }
+.ec-agenda tr.ec-aujourdhui > td { --bs-table-bg: var(--ec-accent-doux); }
+.ec-agenda td:last-child { min-width: 37rem; }  /* élèves sur une ligne ; le tableau défile sur téléphone */
+.ec-agenda-notes, .ec-agenda-saisie { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .9rem; }
+.ec-agenda-eleve { display: inline-flex; align-items: center; gap: .4rem; margin: 0; white-space: nowrap; }
+.ec-agenda-nom { font-size: .85rem; }
+
 /* ---------- 4. Connexion ---------- */
 
 .ec-page-connexion .ec-main { display: flex; align-items: flex-start; justify-content: center; padding-top: clamp(1.5rem, 8vh, 5rem); }

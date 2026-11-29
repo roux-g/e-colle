@@ -58,7 +58,8 @@ garder cette langue.
   - `test_interface` : fondations de l'interface (rendu des formulaires, `accueil/htmx.py`,
     notifications, jeton CSRF des requêtes htmx) ; `test_feries` : page témoin (jours fériés) ;
   - `test_declaration` : page « Nouvelle colle » du colleur (lot 1a) ; `test_notes_tableau` :
-    tableau des notes modifiable sur place (lot 1b).
+    tableau des notes modifiable sur place (lot 1b) ; `test_agenda` : agenda et saisie rapide
+    (lot 1c).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 

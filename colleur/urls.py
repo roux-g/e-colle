@@ -47,6 +47,7 @@ re_path(r'^action/colloscope/ajax/effacer/(\d+|semaine)/(\d+|creneau)$', views.a
 re_path(r'^action/colloscope/ajax/multi/(-?\d+|matiere)/(\d+|kolleur)/(\d*|groupe)/(\d*|eleve)/(\d+|semaine)/(\d+|creneau)/([1-9]{1}|[1-2]{1}[0-9]{1}|30|duree)/(1|2|3|4|8|frequence)/([1-9]{1}|1[0-9]{1}|20|permu)$', views.ajaxcolloscopemulti,name="ajaxmulti_colleur"),
 re_path(r'^action/colloscope/ajax/multi/confirm/(-?\d+|matiere)/(\d+|kolleur)/(\d*|groupe)/(\d*|eleve)/(\d+|semaine)/(\d+|creneau)/([1-9]{1}|[1-2]{1}[0-9]{1}|30|duree)/(1|2|3|4|8|frequence)/([1-9]{1}|1[0-9]{1}|20|permu)$', views.ajaxcolloscopemulticonfirm,name="ajaxmulticonfirm_colleur"),
 re_path(r'^action/agenda$', views.agenda,name="agenda_colleur"),
+re_path(r'^action/agenda/noter$', views.agendaNoter,name="agendanoter_colleur"),
 re_path(r'^action/note/planche/(\d+)$', views.plancheNote,name="planchenote_colleur"),
 re_path(r'^action/note/colle/(\d+(?:,\d+)*)$', views.colleNote,name="collenote_colleur"),
 re_path(r'^action/note/colleeleve/(\d+)$', views.colleNoteEleve,name="collenoteeleve_colleur"),

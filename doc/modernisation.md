@@ -210,6 +210,25 @@ formulaires).
 - `NoteManager.listeNotes` (SQL brut de l'ancien tableau) supprimé.
 - Tests : `tests/test_notes_tableau.py`. Aucun effet sur la base ni sur l'API mobile.
 
+## 13. Agenda du colleur (étape 1c du lot 1, commit « Lot 1c : agenda avec saisie rapide des notes »)
+
+- **Bug SQLite corrigé** : `date_plus_jour` (`accueil/models/autre.py`) produisait
+  `date(s.lundi,'+cr.jour days')`, où le nom de colonne restait dans le texte : la date valait NULL
+  (colonnes Date et Noter vides dans l'agenda du colleur, ordre faux ; même défaut dans l'agenda des
+  élèves et de l'application mobile sous SQLite). Désormais `date(s.lundi, '+' || cr.jour || ' days')`.
+  PostgreSQL et MySQL n'étaient pas concernés.
+- Page réécrite (`colleur/agenda.py`, `templates/colleur/agenda.html`, `partials/agenda_*.html`,
+  `public/javascript/agenda.js`) : date (JJ/MM sur téléphone), heure, matière, classe, programme,
+  groupe, salle et, sur une ligne, les élèves de la colle (concernés par la matière) :
+  - colle passée sans note : un champ de note par élève et un bouton ✓ (vue `agendaNoter`, qui
+    réutilise la déclaration d'une colle et ses contrôles ; champ vide = n.n) ;
+  - colle notée : chaque note se modifie sur place (`noteValeur` avec `contexte=agenda`) ;
+  - colle à venir : les noms seuls ;
+  - bouton ↗ vers la page complète (déclaration pré-remplie, ou modification de la colle).
+- `colleModifier` accepte une note de n'importe quelle matière du colleur et en fait la matière
+  courante (lien depuis l'agenda, comme le faisait déjà « Noter »).
+- Tests : `tests/test_agenda.py`.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

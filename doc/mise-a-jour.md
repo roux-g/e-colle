@@ -230,7 +230,10 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   notes des élèves sur une seule page, pré-remplie. Les heures de colle peuvent être saisies au
   quart d'heure, quel que soit le réglage `INTERVALLE`. Les anciennes adresses redirigent vers la
   nouvelle page. Tableau des notes modifiable sur place (note, élève, groupe, semaine) ; la
-  suppression d'une note demande une confirmation.
+  suppression d'une note demande une confirmation. Agenda : notes saisies directement sur la
+  ligne de chaque colle passée.
+- Correction (bases SQLite seulement) : dates vides ou fausses dans les agendas (colleur, élève,
+  application mobile).
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
   installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).
   Les commandes `manage.py` fonctionnent maintenant depuis n'importe quel dossier.
