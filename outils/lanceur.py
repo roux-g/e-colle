@@ -95,11 +95,68 @@ def afficher_comptes():
     print("  visibles dans l'espace administrateur (Comptes > Élèves / Colleurs).")
 
 
+def pids_serveur():
+    """Numéros des processus qui écoutent sur HOTE:PORT (Windows : netstat). Il peut y en avoir
+    plusieurs : sous Windows, deux « runserver » peuvent ouvrir le même port."""
+    try:
+        sortie = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True,
+                                errors="replace").stdout
+    except OSError:
+        return []
+    pids = []
+    for ligne in sortie.splitlines():
+        colonnes = ligne.split()
+        # colonnes : protocole, adresse locale, adresse distante, état, processus
+        if len(colonnes) == 5 and colonnes[1] == "{}:{}".format(HOTE, PORT) and colonnes[2].endswith(":0")                 and colonnes[4].isdigit() and int(colonnes[4]) not in pids:
+            pids.append(int(colonnes[4]))
+    return pids
+
+
+def arreter_serveur(pids):
+    """Arrête les serveurs (chacun avec son processus de rechargement automatique, qui s'arrête
+    quand le serveur s'arrête)."""
+    for pid in pids:
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
+    for _ in range(20):
+        if not serveur_actif():
+            return True
+        time.sleep(0.5)
+    return False
+
+
+def serveur_deja_lance():
+    """Un serveur tourne déjà sur le port (lancé par une autre fenêtre du lanceur, ou par l'aperçu
+    d'une session Claude, dont la fenêtre est invisible). Propose de l'utiliser ou de l'arrêter.
+    Renvoie True s'il faut démarrer un serveur dans cette fenêtre."""
+    pids = pids_serveur()
+    print("Un serveur tourne déjà sur {}{}.".format(
+        URL, " (processus {})".format(", ".join(str(pid) for pid in pids)) if pids else ""))
+    print("Il a été lancé ailleurs : par une autre fenêtre de ce lanceur, ou par Claude (aperçu")
+    print("d'une session), auquel cas il n'a pas de fenêtre visible.\n")
+    print("  Entrée       : l'utiliser tel quel (ouverture du navigateur)")
+    if pids:
+        print("  A + Entrée   : l'arrêter, puis démarrer un serveur dans cette fenêtre")
+        print("  S + Entrée   : l'arrêter, sans en démarrer d'autre")
+    choix = input("\nVotre choix : ").strip().lower()
+    if pids and choix in ("a", "s"):
+        if not arreter_serveur(pids):
+            sys.exit("Impossible d'arrêter le serveur : fermez la session Claude qui l'a lancé, ou "
+                     "redémarrez l'ordinateur.")
+        print("Serveur arrêté.")
+        if choix == "a":
+            return True
+        input("\nAppuyez sur Entrée pour fermer cette fenêtre.")
+        return False
+    webbrowser.open(URL)
+    print("\nCe serveur n'appartient pas à cette fenêtre : la fermer ne l'arrêtera pas.")
+    print("Pour l'arrêter plus tard, relancez lancer-ecolle.bat et choisissez S.")
+    input("Appuyez sur Entrée pour fermer cette fenêtre.")
+    return False
+
+
 def demarrer():
     titre("Serveur")
-    if serveur_actif():
-        print("Un serveur tourne déjà sur {} : ouverture du navigateur.".format(URL))
-        webbrowser.open(URL)
+    if serveur_actif() and not serveur_deja_lance():
         return
     processus = subprocess.Popen([sys.executable, "manage.py", "runserver", "{}:{}".format(HOTE, PORT)])
     for _ in range(60):

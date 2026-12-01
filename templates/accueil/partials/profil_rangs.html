@@ -1,0 +1,34 @@
+{% comment %}
+Section « Rangs des élèves » de la page Mon compte (accueil.views.profil_rangs, professeurs
+seulement) : incluse dans profil.html et renvoyée seule par htmx. Une bascule Afficher / Masquer
+(deux boutons radio) par enseignement.
+{% endcomment %}<section class="card ec-ancre" id="compte-rangs" aria-labelledby="compte-rangs-titre">
+	<div class="card-header">
+		<h2 class="h6 mb-0" id="compte-rangs-titre"><i class="bi bi-trophy me-2"></i>Rangs des élèves</h2>
+	</div>
+	<div class="card-body">
+		<p class="text-body-secondary small">Dans leurs résultats, les élèves voient leur rang dans la classe pour chaque matière. Vous pouvez le masquer pour vos enseignements.</p>
+		<form method="post" action="{% url 'profil_rangs' %}"
+			hx-post="{% url 'profil_rangs' %}" hx-target="#compte-rangs" hx-swap="outerHTML"
+			hx-disabled-elt="find button[type='submit']">
+			{% csrf_token %}
+			<ul class="list-group mb-3">
+				{% for champ in form_rangs %}
+				<li class="list-group-item ec-ligne-rang">
+					<span id="{{ champ.auto_id }}_titre">{{ champ.label }}</span>
+					<div class="btn-group btn-group-sm" role="radiogroup" aria-labelledby="{{ champ.auto_id }}_titre">
+						{% for option in champ %}
+						<input type="radio" class="btn-check" name="{{ option.data.name }}" value="{{ option.data.value }}" id="{{ option.id_for_label }}" autocomplete="off"{% if option.data.selected %} checked{% endif %}>
+						<label class="btn btn-outline-secondary" for="{{ option.id_for_label }}"><i class="bi {% if option.data.value == 'masquer' %}bi-eye-slash{% else %}bi-eye{% endif %}"></i>{{ option.choice_label }}</label>
+						{% endfor %}
+					</div>
+					{% if champ.errors %}<div class="invalid-feedback d-block w-100">{{ champ.errors|join:" " }}</div>{% endif %}
+				</li>
+				{% endfor %}
+			</ul>
+			<button type="submit" class="btn btn-primary">
+				<span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-check-lg"></i>Enregistrer
+			</button>
+		</form>
+	</div>
+</section>

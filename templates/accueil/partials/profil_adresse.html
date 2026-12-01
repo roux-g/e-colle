@@ -1,0 +1,19 @@
+{% comment %}
+Section « Adresse électronique » de la page Mon compte (accueil.views.profil_adresse) : incluse
+dans profil.html et renvoyée seule par htmx.
+{% endcomment %}<section class="card ec-carte-formulaire ec-ancre h-100" id="compte-adresse" aria-labelledby="compte-adresse-titre">
+	<div class="card-header">
+		<h2 class="h6 mb-0" id="compte-adresse-titre"><i class="bi bi-envelope-at me-2"></i>Adresse électronique</h2>
+	</div>
+	<div class="card-body">
+		<form method="post" action="{% url 'profil_adresse' %}"
+			hx-post="{% url 'profil_adresse' %}" hx-target="#compte-adresse" hx-swap="outerHTML"
+			hx-disabled-elt="find button[type='submit']">
+			{% csrf_token %}
+			{{ form_adresse }}
+			<button type="submit" class="btn btn-primary">
+				<span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-check-lg"></i>Enregistrer
+			</button>
+		</form>
+	</div>
+</section>

@@ -1,0 +1,37 @@
+{% load customfilter %}{% comment %}
+Section « Mot de passe » de la page Mon compte (accueil.views.profil_motdepasse) : incluse dans
+profil.html et renvoyée seule par htmx (vidée après un changement réussi, avec ses erreurs sinon).
+Jauge de solidité et règles cochées en direct : public/javascript/compte.js.
+{% endcomment %}<section class="card ec-carte-formulaire ec-ancre h-100" id="compte-motdepasse" aria-labelledby="compte-motdepasse-titre">
+	<div class="card-header">
+		<h2 class="h6 mb-0" id="compte-motdepasse-titre"><i class="bi bi-key me-2"></i>Mot de passe</h2>
+	</div>
+	<div class="card-body">
+		<form method="post" action="{% url 'profil_motdepasse' %}" data-ec-motdepasse
+			hx-post="{% url 'profil_motdepasse' %}" hx-target="#compte-motdepasse" hx-swap="outerHTML"
+			hx-disabled-elt="find button[type='submit']">
+			{% csrf_token %}
+			{% if form_mdp.non_field_errors %}<div class="alert alert-danger py-2">{{ form_mdp.non_field_errors|join:" " }}</div>{% endif %}
+			{% include 'accueil/partials/champ_motdepasse.html' with field=form_mdp.old_password %}
+			{% include 'accueil/partials/champ_motdepasse.html' with field=form_mdp.new_password1 %}
+			<div class="ec-solidite mb-3" data-ec-js aria-live="polite">
+				<div class="ec-solidite-barre" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+				<div class="small mt-1"><span class="text-body-secondary">Solidité :</span> <span class="ec-solidite-texte">—</span></div>
+			</div>
+			<ul class="ec-regles small mb-3" id="regles-motdepasse">
+				{% for code, minimum, texte in regles_mdp %}
+				<li data-regle="{{ code }}" data-min="{{ minimum }}"><i class="bi bi-dot me-1" aria-hidden="true"></i>{{ texte }}</li>
+				{% endfor %}
+				<li class="text-body-secondary"><i class="bi bi-dot me-1" aria-hidden="true"></i>ni trop courant, ni proche de votre nom ou de votre identifiant</li>
+			</ul>
+			{% include 'accueil/partials/champ_motdepasse.html' with field=form_mdp.new_password2 %}
+			<p class="small mb-3 ec-correspondance" data-ec-js aria-live="polite"></p>
+			<div class="d-flex flex-wrap align-items-center gap-3">
+				<button type="submit" class="btn btn-primary">
+					<span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-check-lg"></i>Changer le mot de passe
+				</button>
+				<span class="small text-body-secondary">Vous restez connecté sur cet appareil.</span>
+			</div>
+		</form>
+	</div>
+</section>

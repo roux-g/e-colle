@@ -307,6 +307,49 @@ remplies exactement comme avant (`listedestinataires`, `luPar`, `reponses`, `has
 - Tests : `tests/test_messagerie_interface.py` (règles, sélecteur, boîte, lecture, réponses) ;
   `tests/test_messagerie.py` et `tests/test_securite.py` adaptés au nouveau champ.
 
+## 17. Mon compte (lot 3 de [chantier-interface.md](chantier-interface.md), commit « Lot 3 : page Mon compte et bascule du thème »)
+
+Aucun changement de modèle ni de l'API mobile : mêmes champs `User.email`, `User.css`,
+`Prof.cacherang`, `Prof.modifgroupe`, `Prof.modifcolloscope`.
+
+- **Page « Mon compte »** (même adresse `/profil/`, `templates/accueil/profil.html`) : carte
+  d'identité (nom, rôle, identifiant, matières, dernière connexion), sommaire pour les
+  professeurs, et des **sections indépendantes**, chacune avec son formulaire, sa vue POST et son
+  fragment htmx (`templates/accueil/partials/profil_*.html`) :
+  - **Mot de passe** (`profil/motdepasse`, `MotDePasseForm`, fondé sur `PasswordChangeForm`) : le
+    **mot de passe actuel est exigé** (point M8 de [securite.md](securite.md)), le nouveau est
+    saisi deux fois, bouton « afficher » ; liste des règles du site
+    (`accueil.forms.regles_mot_de_passe`, d'après `PASSWORDMIN` et `PASSWORDSPEC`) cochées pendant
+    la frappe, jauge de solidité et contrôle de la confirmation (`public/javascript/compte.js`,
+    aide visuelle seulement : la validation reste celle du serveur). Après le changement, la
+    session en cours reste ouverte (`update_session_auth_hash`) ; les autres (autres appareils,
+    application mobile) sont fermées, comme avant. Auparavant, l'utilisateur était déconnecté sans
+    explication, et le champ des élèves s'affichait en clair ;
+  - **Adresse électronique** (`profil/adresse`, `AdresseForm`) ;
+  - **Rangs des élèves** (`profil/rangs`, `RangsForm`, professeurs) : une bascule « Afficher /
+    Masquer » par classe et matière ;
+  - **Droits des collègues** (`profil/droits/<classe>`, `DroitsClasseForm`, professeur
+    principal) : un tableau par classe, une ligne par collègue, cases à cocher « Modifier les
+    groupes » et « Modifier le colloscope ». Une colonne n'apparaît que si l'administrateur
+    autorise ce droit (`Config.modif_prof_groupe`, `modif_prof_col`). Corrections : l'ancien
+    formulaire ne regardait que le premier professeur de chaque matière (un deuxième professeur
+    de la même matière recevait les droits du premier) et remettait à zéro les droits des comptes
+    inactifs ; désormais chaque collègue actif reçoit exactement ce qui est coché (sur toutes ses
+    rangées `Prof` de la classe), les comptes inactifs et le professeur principal ne sont pas
+    modifiés. La vue vérifie que la classe a bien pour professeur principal le colleur connecté.
+- **Thème** : il ne se règle plus dans le profil mais par une **bascule à trois boutons** (clair /
+  automatique / sombre) dans le menu du compte (`base.html`, vue `theme`). Le thème change
+  immédiatement (`ecolle.js`, section 3) et le choix est enregistré par htmx ; sans JavaScript, le
+  formulaire recharge la page. Le menu du compte reste ouvert pendant ce choix
+  (`data-bs-auto-close="outside"`). L'entrée « Profil et thème » devient « Mon compte ».
+- Les anciens formulaires `UserForm`, `UserProfForm` et `UserProfprincipalForm` sont supprimés.
+  `public/javascript/motdepasse.js` n'était pas utilisé par le profil (c'est le générateur de mots
+  de passe des pages d'ajout d'élèves et de colleurs) : il relève du lot 5.
+- Tests : `tests/test_profil.py`.
+- Lanceur (`outils/lanceur.py`) : quand un serveur occupe déjà le port 8000 (autre fenêtre du
+  lanceur, ou aperçu d'une session Claude, sans fenêtre visible), il ne se ferme plus aussitôt :
+  il propose de l'utiliser, de l'arrêter ou de le remplacer par un serveur dans sa propre fenêtre.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

@@ -36,7 +36,7 @@
 		<div class="d-flex align-items-center gap-1 order-xl-last ms-auto">
 			{% include 'partials/nav_messages.html' %}
 			<div class="dropdown">
-				<button class="btn ec-utilisateur dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+				<button class="btn ec-utilisateur dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
 					<span class="ec-avatar">{% if user.colleur or user.eleve %}{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}{% elif user.username == 'admin' %}<i class="bi bi-gear"></i>{% else %}<i class="bi bi-building"></i>{% endif %}</span>
 					<span class="d-none d-md-inline ec-nom-utilisateur">{% if user.colleur or user.eleve %}{{ user.first_name|title }}{% elif user.username == 'admin' %}Administrateur{% else %}Secrétariat{% endif %}</span>
 				</button>
@@ -54,7 +54,18 @@
 					{% endif %}{% endwith %}{% endif %}
 					<li><hr class="dropdown-divider"></li>
 					<li><a class="dropdown-item" href="{% url 'messages' %}"><i class="bi bi-envelope me-2"></i>Messages <span class="text-body-secondary">({{ user.messagesnonlus }}/{{ user.totalmessages }})</span></a></li>
-					<li><a class="dropdown-item" href="{% url 'profil' %}"><i class="bi bi-person-gear me-2"></i>Profil et thème</a></li>
+					<li><a class="dropdown-item" href="{% url 'profil' %}"><i class="bi bi-person-gear me-2"></i>Mon compte</a></li>
+					<li class="px-3 py-1">{# bascule du thème : accueil.views.theme ; appliqué tout de suite par ecolle.js (section 3) #}
+						<form class="ec-theme" method="post" action="{% url 'theme' %}" hx-post="{% url 'theme' %}" hx-swap="none">
+							{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+							<span class="small text-body-secondary" id="ec-theme-titre">Thème</span>
+							<div class="btn-group btn-group-sm" role="group" aria-labelledby="ec-theme-titre">
+								<button type="submit" name="css" value="clair" data-ec-theme class="btn btn-outline-secondary{% if user.css == 'clair' %} active{% endif %}" aria-pressed="{% if user.css == 'clair' %}true{% else %}false{% endif %}" title="Clair"><i class="bi bi-sun me-0"></i><span class="visually-hidden">Clair</span></button>
+								<button type="submit" name="css" value="auto" data-ec-theme class="btn btn-outline-secondary{% if user.css != 'clair' and user.css != 'sombre' %} active{% endif %}" aria-pressed="{% if user.css != 'clair' and user.css != 'sombre' %}true{% else %}false{% endif %}" title="Automatique (selon l'appareil)"><i class="bi bi-circle-half me-0"></i><span class="visually-hidden">Automatique (selon l'appareil)</span></button>
+								<button type="submit" name="css" value="sombre" data-ec-theme class="btn btn-outline-secondary{% if user.css == 'sombre' %} active{% endif %}" aria-pressed="{% if user.css == 'sombre' %}true{% else %}false{% endif %}" title="Sombre"><i class="bi bi-moon-stars me-0"></i><span class="visually-hidden">Sombre</span></button>
+							</div>
+						</form>
+					</li>
 					{% if user.username == 'admin' %}
 					<li><a class="dropdown-item" href="{% url 'information_admin' %}"><i class="bi bi-megaphone me-2"></i>Informations d'accueil</a></li>
 					{% elif user.username == 'Secrétariat' %}

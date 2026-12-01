@@ -243,6 +243,13 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   jointe (auparavant il restait indéfiniment).
   Seul l'expéditeur d'un message voit qui l'a lu, sur le site comme dans l'application mobile
   (champ `readBy` vide pour les messages reçus ; l'application n'a pas besoin d'être mise à jour).
+- Page **« Mon compte »** (rien à faire sur le serveur, données inchangées), qui remplace
+  « Profil et thème » : sections séparées pour le mot de passe, l'adresse électronique, les rangs
+  des élèves et les droits accordés aux collègues par le professeur principal. Changer de mot de
+  passe demande désormais le **mot de passe actuel** et une confirmation ; on reste connecté
+  après le changement. Le thème se choisit directement dans le menu du compte. Correction : les
+  droits accordés à un deuxième professeur d'une même matière étaient remplacés par ceux du
+  premier, et ceux des comptes désactivés étaient effacés à chaque enregistrement.
 - Correction (bases SQLite seulement) : dates vides ou fausses dans les agendas (colleur, élève,
   application mobile).
 - **Correction du ramassage** (paiement des heures, bug de la version d'origine) : enregistrer un

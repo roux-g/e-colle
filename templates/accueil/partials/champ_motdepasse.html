@@ -1,0 +1,10 @@
+{% load customfilter %}{% comment %}
+Champ de mot de passe avec bouton « afficher » (ecolle.js, section 2). Variable : field (BoundField).
+{% endcomment %}<div class="mb-3">
+	<label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}<span class="ec-requis" aria-hidden="true">*</span></label>
+	<div class="input-group{% if field.errors %} has-validation{% endif %}">
+		{{ field|widget_bootstrap }}
+		<button class="btn btn-outline-secondary" type="button" data-ec-voir-mdp="{{ field.id_for_label }}" title="Afficher le mot de passe" aria-label="Afficher le mot de passe"><i class="bi bi-eye me-0"></i></button>
+	</div>
+	{% include "partials/formulaire/aide_erreurs.html" %}
+</div>

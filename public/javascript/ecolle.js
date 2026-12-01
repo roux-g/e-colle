@@ -48,13 +48,36 @@
 		bouton.setAttribute('aria-label', visible ? 'Afficher le mot de passe' : 'Masquer le mot de passe');
 	});
 
-	/* ---------- 3. Thème automatique : suit les changements de réglage du système en direct ---------- */
+	/* ---------- 3. Thème ----------
+	   Préférence (auto | clair | sombre) dans data-theme-pref de <html>, posée par base.html. En mode
+	   automatique, le thème suit les changements de réglage du système en direct. La bascule du menu
+	   du compte (boutons [data-ec-theme] de form.ec-theme) applique le thème tout de suite ; htmx
+	   envoie ensuite le choix au serveur (accueil.views.theme). */
 	var racine = document.documentElement;
-	if ((racine.dataset.themePref || 'auto') === 'auto' && window.matchMedia) {
-		window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
-			racine.setAttribute('data-bs-theme', e.matches ? 'dark' : 'light');
+	var modeSombre = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+	function appliquerTheme(pref) {
+		racine.dataset.themePref = pref;
+		var sombre = pref === 'sombre' || (pref === 'auto' && modeSombre && modeSombre.matches);
+		racine.setAttribute('data-bs-theme', sombre ? 'dark' : 'light');
+	}
+	if (modeSombre) {
+		modeSombre.addEventListener('change', function () {
+			if ((racine.dataset.themePref || 'auto') === 'auto') {
+				appliquerTheme('auto');
+			}
 		});
 	}
+	document.addEventListener('click', function (e) {
+		var bouton = e.target.closest('.ec-theme [data-ec-theme]');
+		if (!bouton || !window.htmx) {
+			return;  // sans htmx, le formulaire part normalement et la page se recharge
+		}
+		appliquerTheme(bouton.value);
+		bouton.parentElement.querySelectorAll('[data-ec-theme]').forEach(function (autre) {
+			autre.classList.toggle('active', autre === bouton);
+			autre.setAttribute('aria-pressed', autre === bouton ? 'true' : 'false');
+		});
+	});
 
 	/* ---------- 4. Notifications flottantes ----------
 	   Les messages Django d'une réponse htmx arrivent déjà mis en forme dans #ec-toasts

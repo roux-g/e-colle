@@ -28,7 +28,8 @@ garder cette langue.
 - **Lanceur** : `lancer-ecolle.bat` (double-clic) → `outils/lanceur.py` : migre la base, crée les
   données de démo si elle est vide, affiche les comptes de test, démarre le serveur et ouvre le
   navigateur. Le propriétaire s'en sert pour tester seul : le garder fonctionnel (si les comptes de
-  démo changent, adapter `afficher_comptes`).
+  démo changent, adapter `afficher_comptes`). Si le port 8000 est déjà pris (par exemple par un
+  aperçu de Claude, invisible), il propose d'arrêter ce serveur.
 - Serveur seul : configuration « e-colle » dans `.claude/launch.json` (127.0.0.1:8000), ou
   `.venv\python.exe manage.py runserver`.
 - Données de démonstration : `.venv\python.exe manage.py demo` sur une base vide (supprimer
@@ -61,7 +62,8 @@ garder cette langue.
   - `test_declaration` : page « Nouvelle colle » du colleur (lot 1a) ; `test_notes_tableau` :
     tableau des notes modifiable sur place (lot 1b) ; `test_agenda` : agenda et saisie rapide
     (lot 1c) ; `test_prevues` : semaines modèles et colles prévues (lot 1d) ;
-    `test_messagerie_interface` : règles des destinataires, boîte, lecture, réponses (lot 2).
+    `test_messagerie_interface` : règles des destinataires, boîte, lecture, réponses (lot 2) ;
+    `test_profil` : page « Mon compte » et bascule du thème (lot 3).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -103,7 +105,9 @@ Points clés du domaine :
 - La page d'accueil (`accueil.views.home`) est une **connexion unique** qui redirige selon le rôle ;
   les anciennes pages de connexion par rôle (`/colleur/`, `/eleve/`…) restent en service.
 - Thème clair / sombre / automatique : champ `User.css` (nom historique), valeurs
-  `auto|clair|sombre`, appliqué par l'attribut `data-bs-theme` de `<html>`.
+  `auto|clair|sombre`, appliqué par l'attribut `data-bs-theme` de `<html>`. Il se règle par la
+  bascule du menu du compte (`base.html`, vue `accueil.views.theme`, `ecolle.js` section 3) ; la
+  page « Mon compte » (`/profil/`) regroupe mot de passe, adresse, rangs et droits des collègues.
 - **Contenu hérité** : la plupart des ~110 pages n'ont pas été réécrites. Elles utilisent
   `<table class="accueil">` (titre ou barre de boutons) et `<table class="tableausimple">`
   (tableau de données, avec lignes `.entete` et `.plusclair`), habillés par la section 5 de

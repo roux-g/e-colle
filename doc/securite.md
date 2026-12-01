@@ -129,9 +129,10 @@ n'accepte pas d'images. Recommandé : passer ces actions en POST lors de la ré�
 Ni la page de connexion, ni `/app_mobile/connect` ne limitent les essais. Recommandé : fail2ban
 sur les journaux Apache, ou une bibliothèque comme `django-axes` (nouvelle dépendance).
 
-**M8. Changement de mot de passe sans l'ancien — à faire.**
-Le profil permet de changer de mot de passe sans saisir l'actuel : une session volée suffit à
-prendre le compte. Recommandé : demander le mot de passe actuel dans les formulaires de profil.
+**M8. Changement de mot de passe sans l'ancien — corrigé** (lot 3, page « Mon compte »).
+Le profil permettait de changer de mot de passe sans saisir l'actuel : une session volée suffisait
+à prendre le compte. Le mot de passe actuel est désormais exigé (`MotDePasseForm`, fondé sur
+`PasswordChangeForm`), le nouveau est saisi deux fois et n'est plus affiché en clair.
 
 ## Faible
 

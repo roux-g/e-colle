@@ -1,7 +1,7 @@
 #-*- coding: utf-8 -*-
 from django import forms
 from accueil.models import Colleur, Groupe, Matiere, Destinataire, Message, Classe, Eleve, User, Prof
-from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.forms import PasswordChangeForm
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from accueil.widgets import EditeurRiche
@@ -22,105 +22,137 @@ class ColleurForm(forms.Form):
         self.fields['email'] = forms.EmailField(label="email(facultatif)",max_length=50,required=False)
     
 
-class UserForm(forms.ModelForm):
-    motdepasse = forms.CharField(label="Mot de passe",max_length=30,required=False)
+# ---------- Mon compte (lot 3) : un formulaire par section de la page « Mon compte » ----------
+
+class ThemeForm(forms.ModelForm):
+    """Thème de l'interface (bascule du menu du compte, base.html)."""
     class Meta:
         model = User
-        fields=['email','css']
-
-    def clean_motdepasse(self):
-        data = self.cleaned_data['motdepasse']
-        if data:
-            validate_password(data)
-        return data
-
-    def save(self):
-        user = self.instance
-        if self.cleaned_data['motdepasse']:
-            user.set_password(self.cleaned_data['motdepasse'])
-        user.save()
+        fields = ['css']
 
 
-class ColleurMultipleChoiceField(forms.ModelMultipleChoiceField):
-    def __init__(self,classe,matiere=False,*args,**kwargs):
-        super().__init__(*args,**kwargs)
-        self.classe=classe
-        self.matiere=matiere
-
-    def label_from_instance(self,colleur,*args,**kwargs):
-        chaine = str(colleur)
-        if not self.matiere:
-            chaine += " ("+ " et ".join([str(mat).title() for mat in Matiere.objects.filter(matiereprof__colleur=colleur,matiereprof__classe=self.classe)]) +")"
-        return chaine
-
-class UserProfprincipalForm(forms.ModelForm):
+class AdresseForm(forms.ModelForm):
+    """Adresse électronique du compte (facultative)."""
     class Meta:
         model = User
-        fields=['email','css']
+        fields = ['email']
+        labels = {'email': "Adresse électronique"}
+        help_texts = {'email': "Facultative. Elle figure dans les listes et les exports de "
+                               "l'administration ; e-colle n'envoie pas de courriel."}
 
-    def __init__(self,colleur,classes,*args,**kwargs):
-        super().__init__(*args,**kwargs)
-        self.classes = classes
-        self.fields['motdepasse']=forms.CharField(label="Mot de passe",widget=forms.PasswordInput,required=False)
-        for classe in classes:
-            self.fields["{}_groupe".format(classe.pk)] = ColleurMultipleChoiceField(classe,label="Droits de modifier les groupes de {}".format(classe.nom.upper()),queryset=Colleur.objects.filter(colleurprof__classe=classe,user__is_active=True).select_related('user').exclude(pk=colleur.pk),widget=forms.CheckboxSelectMultiple,required=False)
-            self.fields["{}_colloscope".format(classe.pk)] = ColleurMultipleChoiceField(classe,label="Droits de modifier le colloscope de {}".format(classe.nom.upper()),queryset=Colleur.objects.filter(colleurprof__classe=classe,user__is_active=True).select_related('user').exclude(pk=colleur.pk),widget=forms.CheckboxSelectMultiple,required=False)
-        self.fields["cacherang"] = forms.MultipleChoiceField(label="Masquer les rangs des élèves",choices = [(x.pk,"{}/{}".format(x.classe,x.matiere)) for x in Prof.objects.filter(colleur=colleur).all()],widget=forms.CheckboxSelectMultiple,required=False,
-            initial = list(Prof.objects.filter(colleur=colleur,cacherang=True).values_list("pk",flat=True)))
 
-    def clean_motdepasse(self):
-        data = self.cleaned_data['motdepasse']
-        if data:
-            validate_password(data)
-        return data
+class MotDePasseForm(PasswordChangeForm):
+    """Changement de mot de passe : le mot de passe actuel est exigé (point M8 de doc/securite.md),
+    le nouveau est saisi deux fois et passe par les validateurs de AUTH_PASSWORD_VALIDATORS
+    (longueur minimale PASSWORDMIN, règles PASSWORDSPEC, mots de passe courants…)."""
+
+    error_messages = {
+        **PasswordChangeForm.error_messages,
+        'password_incorrect': "Le mot de passe actuel est incorrect.",
+        'password_mismatch': "Les deux saisies du nouveau mot de passe sont différentes.",
+    }
+
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(user, *args, **kwargs)
+        self.fields['old_password'].label = "Mot de passe actuel"
+        self.fields['old_password'].widget.attrs.pop('autofocus', None)
+        self.fields['new_password1'].label = "Nouveau mot de passe"
+        self.fields['new_password1'].help_text = ""  # règles affichées par la page (regles_mot_de_passe)
+        self.fields['new_password2'].label = "Confirmation du nouveau mot de passe"
+        self.fields['new_password2'].help_text = ""
+
+
+def regles_mot_de_passe():
+    """Règles de mot de passe du site, pour les afficher (et les vérifier en direct dans le
+    navigateur, public/javascript/compte.js) : liste de (code, minimum, texte). La validation qui
+    compte reste celle du serveur (AUTH_PASSWORD_VALIDATORS)."""
+    from ecolle.settings import PASSWORDMIN, PASSWORDSPEC
+    regles = [('longueur', PASSWORDMIN, "au moins {} caractères".format(PASSWORDMIN))]
+    if PASSWORDSPEC:
+        for code, minimum, singulier, pluriel in zip(
+                ('minuscules', 'majuscules', 'chiffres', 'ponctuation'), PASSWORDSPEC,
+                ("lettre minuscule", "lettre majuscule", "chiffre", "signe de ponctuation"),
+                ("lettres minuscules", "lettres majuscules", "chiffres", "signes de ponctuation")):
+            if minimum:
+                regles.append((code, minimum, "au moins {} {}".format(minimum, singulier if minimum == 1 else pluriel)))
+    regles.append(('lettres', 0, "pas uniquement des chiffres"))
+    return regles
+
+
+class RangsForm(forms.Form):
+    """Rang des élèves affiché ou masqué, pour chaque enseignement (classe × matière) du professeur :
+    un champ « rang_<pk de Prof> » valant « afficher » ou « masquer » (bascule dans la page)."""
+    CHOIX = (('afficher', "Afficher"), ('masquer', "Masquer"))
+
+    def __init__(self, colleur, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.profs = list(Prof.objects.filter(colleur=colleur).select_related('classe', 'matiere')
+                          .order_by('classe__nom', 'matiere__nom', 'matiere__pk'))
+        for prof in self.profs:
+            self.fields['rang_{}'.format(prof.pk)] = forms.ChoiceField(
+                label="{} · {}{}".format(prof.classe.nom, prof.matiere.nom.title(),
+                                         " (LV{})".format(prof.matiere.lv) if prof.matiere.lv else ""),
+                choices=self.CHOIX,
+                widget=forms.RadioSelect, initial='masquer' if prof.cacherang else 'afficher')
 
     def save(self):
-        user = self.instance
-        if self.cleaned_data['motdepasse']:
-            user.set_password(self.cleaned_data['motdepasse'])
-        user.save()
-        for classe in self.classes:
-            for matiere in classe.matieres.all():
-                prof = Prof.objects.filter(classe=classe,matiere=matiere)
-                if prof and prof[0].colleur in self.cleaned_data["{}_groupe".format(classe.pk)]:
-                    prof.update(modifgroupe=True)
-                else:
-                    prof.update(modifgroupe=False)
-                if prof and prof[0].colleur in self.cleaned_data["{}_colloscope".format(classe.pk)]:
-                    prof.update(modifcolloscope=True)
-                else:
-                    prof.update(modifcolloscope=False)
-        for prof in self.cleaned_data['cacherang']:
-            Prof.objects.filter(colleur=user.colleur,pk=prof).update(cacherang=True)
-        for prof in set(Prof.objects.filter(colleur=user.colleur).values_list('pk',flat=True)) - set(int(x) for x in self.cleaned_data['cacherang']):
-            Prof.objects.filter(colleur=user.colleur,pk=prof).update(cacherang=False)
+        for prof in self.profs:
+            masque = self.cleaned_data['rang_{}'.format(prof.pk)] == 'masquer'
+            if prof.cacherang != masque:
+                Prof.objects.filter(pk=prof.pk).update(cacherang=masque)
+                prof.cacherang = masque
 
-class UserProfForm(forms.ModelForm):
-    class Meta:
-        model = User
-        fields=['email','css']
 
-    def __init__(self,colleur,*args,**kwargs):
-        super().__init__(*args,**kwargs)
-        self.fields['motdepasse']=forms.CharField(label="Mot de passe",widget=forms.PasswordInput,required=False)
-        self.fields["cacherang"] = forms.MultipleChoiceField(label="Masquer les rangs des élèves",choices = [(x.pk,"{}/{}".format(x.classe,x.matiere)) for x in Prof.objects.filter(colleur=colleur).all()],widget=forms.CheckboxSelectMultiple,required=False,
-            initial = list(Prof.objects.filter(colleur=colleur,cacherang=True).values_list("pk",flat=True)))
+class DroitsClasseForm(forms.Form):
+    """Droits accordés par le professeur principal d'une classe aux autres professeurs actifs de
+    cette classe : modifier les groupes de colle, modifier le colloscope.
 
-    def clean_motdepasse(self):
-        data = self.cleaned_data['motdepasse']
-        if data:
-            validate_password(data)
-        return data
+    Les droits sont stockés dans les rangées Prof (colleur × classe × matière) ; un colleur les a
+    pour la classe dès qu'une de ses rangées les porte (colleur/views.py, modifgroupe et
+    modifcolloscope). On donne donc la même valeur à toutes les rangées du colleur dans la classe.
+    Les rangées du professeur principal (qui a tous les droits) et des comptes inactifs ne sont
+    pas modifiées. Un droit que l'administrateur n'autorise pas (Config.modif_prof_groupe,
+    modif_prof_col) n'est ni affiché ni modifié."""
+    groupe = forms.ModelMultipleChoiceField(queryset=Colleur.objects.none(), required=False,
+                                            widget=forms.CheckboxSelectMultiple)
+    colloscope = forms.ModelMultipleChoiceField(queryset=Colleur.objects.none(), required=False,
+                                                widget=forms.CheckboxSelectMultiple)
+
+    def __init__(self, classe, config, *args, **kwargs):
+        kwargs.setdefault('auto_id', 'droits{}_%s'.format(classe.pk))
+        super().__init__(*args, **kwargs)
+        self.classe = classe
+        self.droits = [nom for nom, permis in (('groupe', config.modif_prof_groupe),
+                                               ('colloscope', config.modif_prof_col)) if permis]
+        collegues = {}
+        profs = (Prof.objects.filter(classe=classe, colleur__user__is_active=True)
+                 .exclude(colleur=classe.profprincipal).select_related('colleur__user', 'matiere')
+                 .order_by('colleur__user__last_name', 'colleur__user__first_name', 'matiere__nom'))
+        for prof in profs:
+            ligne = collegues.setdefault(prof.colleur_id, {'colleur': prof.colleur, 'matieres': [],
+                                                           'groupe': False, 'colloscope': False})
+            ligne['matieres'].append(prof.matiere)
+            ligne['groupe'] |= prof.modifgroupe
+            ligne['colloscope'] |= prof.modifcolloscope
+        self.collegues = list(collegues.values())
+        for nom in ('groupe', 'colloscope'):
+            self.fields[nom].queryset = Colleur.objects.filter(pk__in=list(collegues))
+            self.fields[nom].initial = [ligne['colleur'].pk for ligne in self.collegues if ligne[nom]]
+
+    def lignes(self):
+        """Pour le gabarit : un dictionnaire par collègue (colleur, matières, et pour chaque droit
+        permis, l'état de sa case : valeurs envoyées si le formulaire a été soumis, sinon base)."""
+        coches = {nom: {str(pk) for pk in (self[nom].value() or [])} for nom in self.droits}
+        return [dict(ligne, coches=[(nom, str(ligne['colleur'].pk) in coches[nom]) for nom in self.droits])
+                for ligne in self.collegues]
 
     def save(self):
-        user = self.instance
-        if self.cleaned_data['motdepasse']:
-            user.set_password(self.cleaned_data['motdepasse'])
-        user.save()
-        for prof in self.cleaned_data['cacherang']:
-            Prof.objects.filter(colleur=user.colleur,pk=prof).update(cacherang=True)
-        for prof in set(Prof.objects.filter(colleur=user.colleur).values_list('pk',flat=True)) - set(int(x) for x in self.cleaned_data['cacherang']):
-            Prof.objects.filter(colleur=user.colleur,pk=prof).update(cacherang=False)
+        champs = {'groupe': 'modifgroupe', 'colloscope': 'modifcolloscope'}
+        for ligne in self.collegues:
+            colleur = ligne['colleur']
+            valeurs = {champs[nom]: colleur in self.cleaned_data[nom] for nom in self.droits}
+            if valeurs:
+                Prof.objects.filter(classe=self.classe, colleur=colleur).update(**valeurs)
 
 
 # ---------- Messagerie (lot 2 ; règles dans accueil/messagerie.py) ----------

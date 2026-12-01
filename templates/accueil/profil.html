@@ -1,14 +1,63 @@
 {% extends 'base.html' %}
 {% load customfilter %}
+{% comment %}
+Page « Mon compte » (accueil.views.profil) : une carte d'identité et des sections indépendantes,
+chacune enregistrée par sa propre vue (htmx : seule la section est renvoyée). Le thème se règle
+dans le menu du compte (base.html).
+{% endcomment %}
+{% block title %}Mon compte · e-colle{% endblock %}
 {% block body %}
-<table class="accueil"><tr><td>Modifier profil</td></tr></table>
-<form method="post">
-{% csrf_token %}
-<table class="tableausimple">
-	<tr><td colspan="2">(Mot de passe inchangé si non renseigné)</td></tr>
-		{{ form.as_table }}
-	<tr><td colspan="2"><input type="submit"/></td></tr>
-</table>
-</form>
-<table class="accueil"><tr><td><a href="{% url 'accueil' %}">Annuler</a></td></tr></table>
+<div class="ec-titre">
+	<h1>Mon compte</h1>
+</div>
+
+<div class="row g-4 align-items-start">
+	<div class="col-lg-4 col-xl-3 ec-compte-cote">
+		<section class="card" aria-label="Identité">
+			<div class="card-body d-flex align-items-center gap-3">
+				<span class="ec-avatar ec-avatar-grand">{% if user.colleur or user.eleve %}{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}{% elif user.username == 'admin' %}<i class="bi bi-gear me-0"></i>{% else %}<i class="bi bi-building me-0"></i>{% endif %}</span>
+				<div class="min-w-0">
+					<div class="fw-semibold">{% if user.colleur or user.eleve %}{{ user.first_name|title }} {{ user.last_name|upper }}{% elif user.username == 'admin' %}Administrateur{% else %}Secrétariat{% endif %}</div>
+					<div class="small text-body-secondary">{% if user.colleur %}Colleur{% elif user.eleve %}Élève{% if user.eleve.classe %} · {{ user.eleve.classe.nom }}{% endif %}{% elif user.username == 'admin' %}Gestion du site{% else %}Administration{% endif %}</div>
+				</div>
+			</div>
+			<ul class="list-group list-group-flush small">
+				<li class="list-group-item d-flex justify-content-between gap-2"><span class="text-body-secondary">Identifiant</span><span class="text-break text-end">{{ user.username }}</span></li>
+				{% if user.colleur %}{% with user.colleur.matieres.all as matieres %}{% if matieres %}
+				<li class="list-group-item d-flex justify-content-between gap-2"><span class="text-body-secondary">{{ matieres|length|pluralize:"Matière,Matières" }}</span><span class="text-end">{% for matiere in matieres %}<span class="d-block"><span class="ec-puce me-1" style="background:{{ matiere.couleur }}"></span>{{ matiere.nom|title }}</span>{% endfor %}</span></li>
+				{% endif %}{% endwith %}{% endif %}
+				{% if user.last_login %}<li class="list-group-item d-flex justify-content-between gap-2"><span class="text-body-secondary">Connexion</span><span class="text-end">{{ user.last_login|date:"j F Y, H:i" }}</span></li>{% endif %}
+			</ul>
+		</section>
+		{% if form_rangs or forms_droits %}
+		<nav class="list-group mt-3 d-none d-lg-flex" aria-label="Sections de la page">
+			<a class="list-group-item list-group-item-action" href="#compte-motdepasse"><i class="bi bi-key"></i>Mot de passe</a>
+			<a class="list-group-item list-group-item-action" href="#compte-adresse"><i class="bi bi-envelope-at"></i>Adresse électronique</a>
+			{% if form_rangs %}<a class="list-group-item list-group-item-action" href="#compte-rangs"><i class="bi bi-trophy"></i>Rangs des élèves</a>{% endif %}
+			{% if forms_droits %}<a class="list-group-item list-group-item-action" href="#compte-droits"><i class="bi bi-people"></i>Droits des collègues</a>{% endif %}
+		</nav>
+		{% endif %}
+		{% if user.colleur or user.eleve %}{% get_app_mobile as app_mobile %}{% if app_mobile %}
+		<p class="small mt-3 mb-0"><a href="{% url 'qrcode' %}"><i class="bi bi-qr-code me-1"></i>Configurer l'application mobile</a></p>
+		{% endif %}{% endif %}
+	</div>
+
+	<div class="col-lg-8 col-xl-9 d-grid gap-4">
+		<div class="row g-4">
+			<div class="col-xl-7">{% include 'accueil/partials/profil_motdepasse.html' %}</div>
+			<div class="col-xl-5">{% include 'accueil/partials/profil_adresse.html' %}</div>
+		</div>
+		{% if form_rangs %}{% include 'accueil/partials/profil_rangs.html' %}{% endif %}
+		{% if forms_droits %}
+		<section id="compte-droits" class="ec-ancre" aria-labelledby="compte-droits-titre">
+			<h2 class="ec-section mt-0" id="compte-droits-titre">Droits des collègues</h2>
+			<p class="text-body-secondary small">En tant que professeur principal, vous choisissez quels professeurs de la classe peuvent modifier ses groupes de colle et son colloscope. Vous gardez vous-même tous les droits.</p>
+			<div class="d-grid gap-4">
+				{% for form_droits in forms_droits %}{% include 'accueil/partials/profil_droits.html' %}{% endfor %}
+			</div>
+		</section>
+		{% endif %}
+	</div>
+</div>
 {% endblock %}
+{% block javascript %}<script src="{% static_v 'javascript/compte.js' %}"></script>{% endblock %}

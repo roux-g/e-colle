@@ -21,7 +21,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | 0 | Fondations (formulaires, htmx, confirmations, notifications) | fait | « Lot 0 : fondations de l'interface… » ; page témoin : jours fériés (admin). Mode d'emploi dans `CLAUDE.md`, section « Interface » |
 | 1 | Saisie et suivi des notes (colleur) | fait | 1a « Lot 1a : page de déclaration d'une colle » ; 1b « Lot 1b : tableau des notes modifiable sur place » ; 1c « Lot 1c : agenda avec saisie rapide des notes » ; 1d « Lot 1d : semaines modèles (colles prévues) », migration `0036` |
 | 2 | Messagerie | fait | « Lot 2 : messagerie » ; règles dans `accueil/messagerie.py`, sélecteur de destinataires `public/javascript/messagerie.js` |
-| 3 | Profil et compte | à faire | |
+| 3 | Profil et compte | fait | « Lot 3 : page Mon compte et bascule du thème » ; thème déplacé dans le menu du compte |
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
 | 5 | Gestion par l'administrateur | à faire | |
@@ -218,6 +218,11 @@ d'origine :
 
 ## Lot 3 — Profil et compte
 
+**Fait** (détail dans [modernisation.md](modernisation.md), section 17). À la demande du
+propriétaire, le thème se règle par une bascule dans le menu du compte plutôt que dans la page
+(pas d'aperçus). `motdepasse.js` n'était pas utilisé par le profil : il passe au lot 5. Cahier des
+charges d'origine :
+
 - **Fichiers** : `accueil/views.py` (`profil`), `accueil/forms.py` (`UserForm`,
   `UserProfprincipalForm`, `UserProfForm`), `templates/accueil/profil.html`,
   `public/javascript/motdepasse.js`.
@@ -264,7 +269,9 @@ AJAX en GET).
 
 - **Fichiers** : `administrateur/views.py`, `administrateur/forms.py`, `templates/administrateur/`
   (élèves, colleurs, classes, matières, professeurs, semaines, jours fériés, établissements,
-  configuration, sauvegardes, nouvelle année).
+  configuration, sauvegardes, nouvelle année), `public/javascript/motdepasse.js` (génération des
+  mots de passe et identifiants des pages d'ajout et de modification d'élèves et de colleurs,
+  fichier CSV ; il lit `PASSWORDSPEC` avec `eval`).
 - **Cible** : listes avec recherche, tri, filtres (classe, matière) et pagination ; ajout et
   modification dans une fenêtre ou un panneau ; actions groupées ; import CSV avec **aperçu avant
   validation** ; suppressions en POST avec confirmation et message clair quand c'est impossible

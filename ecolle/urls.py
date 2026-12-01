@@ -19,6 +19,11 @@ urlpatterns = [
     re_path(r'^secretariat/', include('secretariat.urls')),
     re_path(r'^logout/$', views.deconnexion, name="deconnexion"),
     re_path(r'^profil/$', views.profil, name="profil"),
+    re_path(r'^profil/motdepasse$', views.profil_motdepasse, name="profil_motdepasse"),
+    re_path(r'^profil/adresse$', views.profil_adresse, name="profil_adresse"),
+    re_path(r'^profil/rangs$', views.profil_rangs, name="profil_rangs"),
+    re_path(r'^profil/droits/(\d+)$', views.profil_droits, name="profil_droits"),
+    re_path(r'^theme$', views.theme, name="theme"),
     re_path(r'^qrcode/$', views.qrcode, name="qrcode"),
     re_path(r'^qrcodepng/$', views.qrcodepng, name="qrcodepng")
 ]

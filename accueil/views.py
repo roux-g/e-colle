@@ -1,17 +1,20 @@
 #-*- coding: utf-8 -*-
 from django.http import HttpResponseForbidden, Http404, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Count, F
 from django.urls import reverse
 from urllib.parse import urlencode
+from functools import wraps
+from django.utils.http import url_has_allowed_host_and_scheme
 from accueil import messagerie
 from accueil.models import Classe, Colleur, Message, Destinataire, Config, Prof
 from accueil.htmx import est_htmx, rendre, rediriger
 from accueil.texte_riche import apercu, citer
-from accueil.forms import ConnexionForm, UserForm, UserProfprincipalForm, UserProfForm, EcrireForm
+from accueil.forms import (ConnexionForm, EcrireForm, ThemeForm, AdresseForm, MotDePasseForm, RangsForm,
+	DroitsClasseForm, regles_mot_de_passe)
 from django.contrib import messages as messagees
 from ecolle.settings import IP_FILTRE_ADMIN, IP_FILTRE_ADRESSES
 import re
@@ -69,34 +72,146 @@ def deconnexion(request):
 	logout(request)
 	return redirect('accueil')
 
+def post_seulement(destination):
+	"""Vue qui modifie des données : un GET (ancien lien, favori) ramène à `destination` sans rien
+	modifier."""
+	def decorateur(vue):
+		@wraps(vue)
+		def enveloppe(request, *args, **kwargs):
+			if request.method != 'POST':
+				return redirect(destination)
+			return vue(request, *args, **kwargs)
+		return enveloppe
+	return decorateur
+
+
+# ---------- Mon compte (lot 3) : une section = un formulaire = une adresse POST ----------
+
+def _formulaires_compte(request):
+	"""Formulaires vierges de la page « Mon compte », selon le rôle : mot de passe et adresse pour
+	tous ; rangs pour un professeur ; droits des collègues pour un professeur principal (un
+	formulaire par classe)."""
+	user = request.user
+	colleur = user.colleur
+	formulaires = {
+		'form_mdp': MotDePasseForm(user),
+		'form_adresse': AdresseForm(instance=user),
+		'form_rangs': None,
+		'forms_droits': [],
+	}
+	if colleur:
+		if Prof.objects.filter(colleur=colleur).exists():
+			formulaires['form_rangs'] = RangsForm(colleur)
+		config = Config.objects.get_config()
+		formulaires['forms_droits'] = [DroitsClasseForm(classe, config)
+			for classe in Classe.objects.filter(profprincipal=colleur).order_by('nom')]
+	return formulaires
+
+
+def _rendre_compte(request, fragment=None, **formulaires):
+	"""Page « Mon compte » entière ou, pour htmx, le fragment d'une section. `formulaires` remplace
+	les formulaires vierges (formulaire soumis, avec ses erreurs). Pour un formulaire de droits :
+	form_droits=… (la classe concernée), remplacé aussi dans la liste de la page entière."""
+	contexte = _formulaires_compte(request)
+	form_droits = formulaires.pop('form_droits', None)
+	if form_droits is not None:
+		contexte['forms_droits'] = [form_droits if f.classe.pk == form_droits.classe.pk else f
+			for f in contexte['forms_droits']]
+		contexte['form_droits'] = form_droits
+	contexte.update(formulaires)
+	contexte['regles_mdp'] = regles_mot_de_passe()
+	return rendre(request, 'accueil/profil.html', contexte, fragment=fragment)
+
+
+def _apres_enregistrement(request, fragment, **formulaires):
+	"""Après un enregistrement réussi : fragment de la section (htmx) ou retour à la page."""
+	if est_htmx(request):
+		return _rendre_compte(request, fragment, **formulaires)
+	return redirect('profil')
+
+
 @login_required(login_url='accueil')
 def profil(request):
-	"""Renvoie la vue du profil où on peut modifier son email et/ou son mot de passe"""
-	user=request.user
-	if not user.is_authenticated:
-		return HttpResponseForbidden("Vous devez être connecté pour accéder à cette page")
-	profprincipal = bool(user.colleur and Classe.objects.filter(profprincipal=user.colleur))
-	if profprincipal:
-		classes = Classe.objects.filter(profprincipal=user.colleur)
-		initial = {'email':user.email}
-		for classe in classes:
-			initial["{}_groupe".format(classe.pk)] = Colleur.objects.filter(colleurprof__classe=classe,colleurprof__modifgroupe=True)
-			initial["{}_colloscope".format(classe.pk)] = Colleur.objects.filter(colleurprof__classe=classe,colleurprof__modifcolloscope=True)
-		form = UserProfprincipalForm(user.colleur,classes,request.POST or None,instance = user, initial = initial)
-		if form.is_valid():
-			form.save()
-			return redirect('accueil')
-	elif Prof.objects.filter(colleur=user.colleur).exists():
-		form = UserProfForm(user.colleur,request.POST or None,instance = user,initial = {'email':user.email})
-		if form.is_valid():
-			form.save()
-			return redirect('accueil')
-	else:
-		form=UserForm(request.POST or None,instance = user)
-		if form.is_valid():
-			form.save()
-			return redirect('accueil')
-	return render(request,"accueil/profil.html",{'form':form})
+	"""Page « Mon compte » : sections indépendantes (mot de passe, adresse électronique, rangs des
+	élèves, droits des collègues), enregistrées chacune par sa propre vue ci-dessous."""
+	return _rendre_compte(request)
+
+
+@login_required(login_url='accueil')
+@post_seulement('profil')
+def profil_motdepasse(request):
+	"""Changement de mot de passe (mot de passe actuel exigé). La session en cours reste ouverte ;
+	les autres (autres navigateurs, application mobile) sont fermées par Django."""
+	form = MotDePasseForm(request.user, request.POST)
+	if form.is_valid():
+		user = form.save()
+		update_session_auth_hash(request, user)
+		messagees.success(request, "Mot de passe modifié. Vos autres connexions (autres appareils, "
+			"application mobile) devront se reconnecter avec le nouveau mot de passe.")
+		return _apres_enregistrement(request, 'accueil/partials/profil_motdepasse.html')
+	return _rendre_compte(request, 'accueil/partials/profil_motdepasse.html', form_mdp=form)
+
+
+@login_required(login_url='accueil')
+@post_seulement('profil')
+def profil_adresse(request):
+	"""Adresse électronique du compte."""
+	form = AdresseForm(request.POST, instance=request.user)
+	if form.is_valid():
+		form.save()
+		messagees.success(request, "Adresse électronique enregistrée." if form.cleaned_data['email']
+			else "Adresse électronique effacée.")
+		return _apres_enregistrement(request, 'accueil/partials/profil_adresse.html')
+	return _rendre_compte(request, 'accueil/partials/profil_adresse.html', form_adresse=form)
+
+
+@login_required(login_url='accueil')
+@post_seulement('profil')
+def profil_rangs(request):
+	"""Rangs masqués aux élèves (professeurs seulement)."""
+	colleur = request.user.colleur
+	if not colleur or not Prof.objects.filter(colleur=colleur).exists():
+		raise Http404
+	form = RangsForm(colleur, request.POST)
+	if form.is_valid():
+		form.save()
+		messagees.success(request, "Affichage des rangs enregistré.")
+		return _apres_enregistrement(request, 'accueil/partials/profil_rangs.html')
+	return _rendre_compte(request, 'accueil/partials/profil_rangs.html', form_rangs=form)
+
+
+@login_required(login_url='accueil')
+@post_seulement('profil')
+def profil_droits(request, id_classe):
+	"""Droits accordés aux collègues d'une classe par son professeur principal."""
+	colleur = request.user.colleur
+	if not colleur:  # sinon, profprincipal=None désignerait les classes sans professeur principal
+		raise Http404
+	classe = get_object_or_404(Classe, pk=id_classe, profprincipal=colleur)
+	form = DroitsClasseForm(classe, Config.objects.get_config(), request.POST)
+	if form.is_valid():
+		form.save()
+		messagees.success(request, "Droits des collègues de {} enregistrés.".format(classe.nom))
+		return _apres_enregistrement(request, 'accueil/partials/profil_droits.html',
+			form_droits=DroitsClasseForm(classe, Config.objects.get_config()))
+	return _rendre_compte(request, 'accueil/partials/profil_droits.html', form_droits=form)
+
+
+@login_required(login_url='accueil')
+@post_seulement('accueil')
+def theme(request):
+	"""Bascule du thème dans le menu du compte (base.html). Avec htmx, le navigateur a déjà appliqué
+	le thème : réponse vide. Sans JavaScript : retour à la page d'où vient la demande."""
+	form = ThemeForm(request.POST, instance=request.user)
+	if form.is_valid():
+		form.save()
+	if est_htmx(request):
+		return HttpResponse(status=204)
+	suite = request.POST.get('next', '')
+	if not url_has_allowed_host_and_scheme(suite, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+		suite = 'accueil'
+	return redirect(suite)
+
 
 # ---------- Messagerie (lot 2) : règles dans accueil/messagerie.py ----------
 
