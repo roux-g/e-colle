@@ -18,6 +18,7 @@ re_path(r'^action/note/groupe/(\d+)$', views.noteGroupe,name="notegroupe_colleur
 re_path(r'^action/note/semaine/(\d+)/(\d+)$', views.noteSemaine,name="notesemaine_colleur"),
 re_path(r'^action/note/dupliquer/(\d+)/(\d+)$', views.noteDupliquer,name="notedupliquer_colleur"),
 re_path(r'^action/note/decalage/(\d+)$', views.noteDecalage,name="notedecalage_colleur"),
+re_path(r'^action/note/preferences/(\d+)$', views.notePreferences,name="notepreferences_colleur"),
 re_path(r'^action/prevue/noter/(\d+)$', views.prevueNoter,name="prevuenoter_colleur"),
 re_path(r'^action/prevue/groupe/(\d+)$', views.prevueGroupe,name="prevuegroupe_colleur"),
 re_path(r'^action/prevue/supprimer/(\d+)$', views.prevueSuppr,name="prevuesuppr_colleur"),

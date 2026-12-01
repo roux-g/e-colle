@@ -65,6 +65,8 @@ garder cette langue.
     `test_messagerie_interface` : règles des destinataires, boîte, lecture, réponses (lot 2) ;
     `test_profil` : page « Mon compte » et bascule du thème (lot 3) ; `test_notes_eleve` : page des
     notes de l'élève (bilan + détail, filtres) et rubriques masquées du menu de l'élève ;
+    `test_preferences_notes` : menu « Paramètres » du tableau des notes (colonnes Commentaire et
+    Ramassée, confirmation, note par défaut) et calcul « colle ramassée » ;
     `test_resultats` : pages « Résultats » du colleur et du secrétariat, exports CSV / Excel
     (noms piégés) ; `test_exports` : format des autres exports CSV, aller-retour export / import
     du colloscope.
@@ -258,7 +260,7 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
 - La migration historique `0022` a été modifiée (`ckeditor.fields.RichTextField` →
   `models.TextField`, même schéma en base) pour pouvoir désinstaller django-ckeditor.
 - Les migrations ajoutées ici (`0034_user_theme`, `0035_message_corps_20000`,
-  `0036_colleprevue_decalagegroupes`) n'existent pas dans le dépôt d'origine. Si celui-ci ajoute
+  `0036_colleprevue_decalagegroupes`, `0037_colleur_preferences`) n'existent pas dans le dépôt d'origine. Si celui-ci ajoute
   un jour ses propres `0034_…`, il faudra une migration de fusion.
 - `accueil/management/commands/nouvelle_annee.py` vide les tables en **SQL brut** : toute nouvelle
   table liée à `Semaine`, `Note`, `Colle`… doit y être ajoutée (trois variantes : PostgreSQL,
@@ -269,6 +271,10 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
   réserver le bouton d'envoi au cas sans JavaScript (`data-ec-sans-js`).
 - `app_mobile/` renvoie tel quel le résultat de `Note.objects.bilanEleve` (en JSON) : pour un besoin
   du site, ajouter un paramètre facultatif (comme `avec_pk`) plutôt que changer ce résultat.
+- « Colle ramassée » n'est stocké nulle part : `colleur.notes.ramassages_des_notes` le déduit des
+  `Ramassage` / `Decompte` et de `Note.date_enreg`. Les préférences du colleur valables pour toutes
+  ses classes sont des champs de `Colleur` (menu « Paramètres » du tableau des notes) ; celles
+  propres à une classe et une matière, une table à part (`DecalageGroupes`).
 - `CollePrevue` (lot 1d) n'est pas une note : ne jamais la compter dans le ramassage, les
   moyennes ou l'API mobile.
 - Les fichiers sont en LF (`.gitattributes`), sauf les configurations Apache Windows

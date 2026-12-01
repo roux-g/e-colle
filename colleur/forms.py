@@ -20,6 +20,24 @@ from zipfile import ZipFile
 from unidecode import unidecode
 from django.core.files.base import ContentFile
 
+class PreferencesNotesForm(forms.ModelForm):
+    """Préférences du colleur, communes à toutes ses classes et matières : menu « Paramètres » du
+    tableau des notes (enregistrées à chaque changement, par htmx)."""
+    class Meta:
+        model = Colleur
+        fields = ['afficher_commentaires', 'afficher_ramassage', 'confirmer_suppression', 'note_par_defaut']
+        labels = {'afficher_ramassage': "Afficher si les colles ont été ramassées",
+                  'confirmer_suppression': "Demander confirmation avant de supprimer une ligne"}
+        help_texts = {'afficher_ramassage': "Colonne « Ramassée » : colle comptée par le secrétariat pour le paiement des heures.",
+                      'note_par_defaut': "Page « Nouvelle colle » : note proposée par les flèches ▲▼ quand le champ est vide."}
+        widgets = {'note_par_defaut': forms.NumberInput(attrs={'min': 0, 'max': 20, 'step': 1, 'style': 'width:5rem'})}
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault('auto_id', 'preference-%s')
+        super().__init__(*args, **kwargs)
+        self.fields['note_par_defaut'].required = True
+
+
 class CustomMultipleChoiceField(forms.ModelMultipleChoiceField):
     def label_from_instance(*args,**kwargs):
         return ""

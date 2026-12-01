@@ -427,4 +427,5 @@ class Declaration:
             "semestre2": self.semestre2,
             "groupes": {str(k): v for k, v in self.groupes.items()},
             "colloscope": colloscope_du_colleur(self.colleur, self.classe, self.matiere),
+            "note_par_defaut": self.colleur.note_par_defaut,  # préférence du colleur (flèches ▲▼)
         })

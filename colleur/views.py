@@ -1,7 +1,7 @@
 #-*- coding: utf-8 -*-
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login
-from colleur.forms import ColleurConnexionForm, ProgrammeForm, SemaineForm, EleveForm, MatiereECTSForm, SelectEleveForm, NoteEleveForm, NoteGlobaleEleveForm, NoteEleveFormSet, NoteGlobaleEleveFormSet, ECTSForm, DevoirForm, CopieForm, CopiesForm, TDForm, CoursForm, DocumentForm, PlancheForm, MultiPlancheForm, SelectPlancheForm, PlancheProfForm
+from colleur.forms import PreferencesNotesForm, ColleurConnexionForm, ProgrammeForm, SemaineForm, EleveForm, MatiereECTSForm, SelectEleveForm, NoteEleveForm, NoteGlobaleEleveForm, NoteEleveFormSet, NoteGlobaleEleveFormSet, ECTSForm, DevoirForm, CopieForm, CopiesForm, TDForm, CoursForm, DocumentForm, PlancheForm, MultiPlancheForm, SelectPlancheForm, PlancheProfForm
 from accueil.models import Config, Colleur, Matiere, Prof, Classe, Note, Eleve, Semaine, Programme, Groupe, Creneau, Colle, MatiereECTS, NoteECTS, NoteGlobaleECTS, Devoir, DevoirCorrige, DevoirRendu, Ramassage, Decompte, TD, Cours, Document, Planche
 from mixte.mixte import mixtegroupe, mixtegroupesuppr, mixtegroupemodif, mixtecolloscope, mixtecolloscopemodif, mixtecreneaudupli, mixtecreneausuppr, mixteajaxcompat, mixteajaxcolloscope, mixteajaxcolloscopeeleve, mixteajaxmajcolleur, mixteajaxcolloscopeeffacer, mixteajaxcolloscopemulti, mixteajaxcolloscopemulticonfirm, mixteRamassagePdfParColleur, mixteCSV, mixtegroupeSwap, mixtegroupeCreer, mixtegroupecsv, mixteColloscopeImport
 from django.contrib import messages
@@ -113,17 +113,19 @@ def _classe_et_matiere(request, id_classe):
 
 # ---------- tableau des notes (lot 1b : colleur/notes.py) ----------
 
-def _contexte_notes(request, classe, matiere):
+def _contexte_notes(request, classe, matiere, preferences=None):
     colleur = request.user.colleur
-    lignes, avec_groupes, avec_programmes = tableau_notes(colleur, classe, matiere)
+    lignes, avec_groupes, avec_programmes = tableau_notes(colleur, classe, matiere,
+                                                          avec_ramassage=colleur.afficher_ramassage)
     return {'classe': classe, 'matiere': matiere, 'lignes': lignes, 'avec_groupes': avec_groupes,
             'avec_programmes': avec_programmes, 'semaine_cible': semaine_cible(colleur, classe, matiere),
-            'decalage': decalage_groupes(colleur, classe, matiere)}
+            'decalage': decalage_groupes(colleur, classe, matiere), 'colleur': colleur,
+            'preferences': preferences or PreferencesNotesForm(instance=colleur)}
 
 
-def _tableau(request, classe, matiere, status=None):
+def _tableau(request, classe, matiere, status=None, preferences=None):
     """Page des notes, ou seulement le tableau pour une requête htmx."""
-    return rendre(request, 'colleur/note.html', _contexte_notes(request, classe, matiere),
+    return rendre(request, 'colleur/note.html', _contexte_notes(request, classe, matiere, preferences),
                   fragment='colleur/partials/notes_tableau.html', status=status)
 
 
@@ -270,6 +272,27 @@ def noteDecalage(request, id_classe):
         if est_htmx(request):
             return _refus_htmx(request, erreur)
         messages.error(request, " ".join(erreur.messages))
+    if est_htmx(request):
+        return _tableau(request, classe, matiere)
+    return redirect('note_colleur', classe.pk)
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+@require_POST
+def notePreferences(request, id_classe):
+    """Enregistre les préférences du colleur (colonnes affichées, confirmation des suppressions,
+    note par défaut), communes à toutes ses classes ; renvoie le tableau de la classe affichée."""
+    classe, matiere = _classe_et_matiere(request, id_classe)
+    form = PreferencesNotesForm(request.POST, instance=request.user.colleur)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Paramètres enregistrés (pour toutes vos classes).")
+    else:
+        request.user.colleur.refresh_from_db()  # instance modifiée par la validation : on revient à la base
+        erreurs = [e for liste in form.errors.values() for e in liste]
+        if est_htmx(request):
+            return _refus_htmx(request, ValidationError(["Paramètres non enregistrés : " + e for e in erreurs]))
+        messages.error(request, "Paramètres non enregistrés : " + " ".join(erreurs))
     if est_htmx(request):
         return _tableau(request, classe, matiere)
     return redirect('note_colleur', classe.pk)

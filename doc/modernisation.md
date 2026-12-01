@@ -472,10 +472,38 @@ modèle ; nouvelle dépendance `openpyxl` (exports Excel).
   anciennes adresses, exports avec des noms piégés : accents, ligatures, autres alphabets,
   guillemets, virgule, point-virgule, retours à la ligne, débuts de formules).
 
+## 20. Paramètres du tableau des notes (hors lots, commit « Tableau des notes : paramètres du colleur… »)
+
+Le menu « Paramètres » du tableau des notes (colleur), qui ne réglait que le décalage des groupes
+pour dupliquer une semaine (propre à une classe et une matière, table `DecalageGroupes`), gagne
+des **préférences communes à toutes les classes et matières du colleur**, stockées sur le modèle
+`Colleur` (migration `0037_colleur_preferences`, ajout de quatre colonnes avec valeur par défaut) :
+
+- **Afficher les commentaires** (oui par défaut) : masque la colonne Commentaire.
+- **Afficher si les colles ont été ramassées** (non par défaut) : colonne « Ramassée », juste
+  avant les boutons d'action, avec une case cochée en lecture seule (infobulle : ramassage qui
+  l'a comptée). Rien n'est enregistré note par note : `colleur.notes.ramassages_des_notes` le
+  déduit des ramassages du secrétariat. Un ramassage compte, au moment où il est fait, toutes les
+  notes dont la date de colle est au plus tard son « mois de fin » ; une note est donc ramassée si
+  un ramassage couvrant sa date a été fait après sa saisie (`Note.date_enreg`, au jour près).
+  Note saisie le jour même du ramassage : tranché par le décompte du ramassage (nombre de notes
+  du mois comptées ; les premières saisies sont celles-là). Limite : une note supprimée ou
+  déplacée après un ramassage peut fausser ce dernier cas.
+- **Demander confirmation avant de supprimer une ligne** (oui par défaut) : sans elle, la
+  poubelle supprime la note (ou la colle prévue) immédiatement.
+- **Note par défaut** (10 par défaut, de 0 à 20) : note proposée par ▲▼ (boutons ou flèches du
+  clavier) quand le champ est vide, page « Nouvelle colle » (`declaration.js`, donnée
+  `note_par_defaut` de `Declaration.donnees_page`).
+
+Chaque changement est enregistré aussitôt (htmx, `colleur.views.notePreferences`,
+`PreferencesNotesForm`) et le tableau se met à jour, menu ouvert. Tests :
+`tests/test_preferences_notes.py`.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |
 |---|---|---|
+| `0037_colleur_preferences` | `Colleur` : `afficher_commentaires`, `afficher_ramassage`, `confirmer_suppression`, `note_par_defaut` (préférences du tableau des notes) | aucune (ajout de colonnes avec valeur par défaut) |
 | `0036_colleprevue_decalagegroupes` | tables `accueil_colleprevue` (+ `accueil_colleprevue_eleves`) et `accueil_decalagegroupes` | aucune (création de tables, rien d'existant modifié) |
 | `0034_user_theme` | `User.css` : choix `auto/clair/sombre` | les anciennes valeurs (noms de feuilles de style) deviennent `auto` |
 | `0035_message_corps_20000` | longueur maximale de `Message.corps` portée de 2 000 à 20 000 caractères (HTML + citations) | aucune (`TextField`, pas de limite en base) |

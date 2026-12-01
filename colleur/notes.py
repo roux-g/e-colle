@@ -11,7 +11,7 @@ from itertools import groupby
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from accueil.models import CollePrevue, Eleve, Groupe, Note, Programme, Semaine
+from accueil.models import CollePrevue, Decompte, Eleve, Groupe, Note, Programme, Ramassage, Semaine
 
 from .prevues import eleves_prevue
 from .declaration import (FICTIF, NB_ELEVES, NN, eleves_classe, groupes_par_semestre, lire_note, nom_eleve,
@@ -29,14 +29,53 @@ def groupe_de(note, num_semestre):
     return note.eleve.groupe2 if num_semestre == 2 else note.eleve.groupe
 
 
-def tableau(colleur, classe, matiere):
+def ramassages_des_notes(notes, colleur, classe, matiere):
+    """Pour chaque note, le premier ramassage (paiement des heures, fait par le secrétariat) qui
+    l'a comptée, ou None : {pk de la note: Ramassage ou None}.
+
+    Rien n'est enregistré note par note : un ramassage compte, au moment où il est fait, toutes les
+    notes dont la date de colle est au plus tard son « mois de fin » (moisFin, inclus), et garde le
+    total par colleur, classe, matière et mois (Decompte). Une note a donc été ramassée si un
+    ramassage couvrant sa date a été fait (Ramassage.date, mise à jour à chaque refonte) après sa
+    saisie (Note.date_enreg). Les deux n'étant comparables qu'au jour près, le cas d'une note saisie
+    le jour même du ramassage se tranche par le décompte de ce ramassage : il dit combien de notes
+    du mois il a comptées ; les premières saisies (identifiants croissants) sont celles-là.
+    Approximation : une note supprimée, ou dont la date a été changée après le ramassage, peut
+    fausser ce dernier cas."""
+    ramassages = [(r, r.date.date()) for r in Ramassage.objects.order_by("moisFin")]
+    resultat = {note.pk: None for note in notes}
+    if not ramassages or not notes:
+        return resultat
+    decomptes = {(d.ramassage_id, d.mois): d.temps for d in
+                 Decompte.objects.filter(colleur=colleur, classe=classe, matiere=matiere)}
+    duree = matiere.temps or 1
+    for ramassage, jour in ramassages:
+        restantes = [n for n in notes if resultat[n.pk] is None and n.date_colle <= ramassage.moisFin]
+        douteuses = {}  # mois -> notes saisies le jour du ramassage
+        for note in restantes:
+            if note.date_enreg < jour:
+                resultat[note.pk] = ramassage
+            elif note.date_enreg == jour:
+                douteuses.setdefault(note.date_colle.year * 12 + note.date_colle.month - 1, []).append(note)
+        for mois, liste in douteuses.items():
+            comptees = decomptes.get((ramassage.pk, mois), 0) // duree
+            sures = sum(1 for n in notes if n.date_colle.year * 12 + n.date_colle.month - 1 == mois
+                        and n.date_colle <= ramassage.moisFin and n.date_enreg < jour)
+            for note in sorted(liste, key=lambda n: n.pk)[:max(0, comptees - sures)]:
+                resultat[note.pk] = ramassage
+    return resultat
+
+
+def tableau(colleur, classe, matiere, avec_ramassage=False):
     """Lignes du tableau des notes : semaines de la plus récente à la plus ancienne, colles dans
     l'ordre chronologique de la semaine, puis élèves par groupe et par nom. Chaque ligne porte la
     note (ou, pour une colle prévue du lot 1d, la colle prévue et l'élève) et, sur la première ligne
     d'une semaine, d'une colle ou d'un groupe, la cellule fusionnée correspondante (avec son nombre
-    de lignes). Renvoie (lignes, avec_groupes, avec_programmes)."""
+    de lignes). Avec avec_ramassage, chaque ligne de note porte aussi le ramassage qui l'a comptée
+    (ou None). Renvoie (lignes, avec_groupes, avec_programmes)."""
     notes = list(Note.objects.filter(colleur=colleur, classe=classe, matiere=matiere)
                  .select_related("semaine", "eleve__user", "eleve__groupe", "eleve__groupe2"))
+    ramassees = ramassages_des_notes(notes, colleur, classe, matiere) if avec_ramassage else {}
     semestre2 = numero_semestre2(classe)
     programmes = {}
     for programme in Programme.objects.filter(classe=classe, matiere=matiere).prefetch_related("semaine"):
@@ -75,7 +114,8 @@ def tableau(colleur, classe, matiere):
                 for i, element in enumerate(elements_groupe):
                     note = element["note"]
                     ligne = {"note": note, "prevue": element["prevue"], "eleve": element["eleve"],
-                             "texte": texte_note(note.note) if note else "", "paire": numero % 2 == 1}
+                             "texte": texte_note(note.note) if note else "", "paire": numero % 2 == 1,
+                             "ramassage": ramassees.get(note.pk) if note else None}
                     if premiere_semaine:
                         ligne["semaine"] = {"semaine": semaine, "lignes": len(elements_semaine),
                                             "programme": programmes.get(semaine.pk)}

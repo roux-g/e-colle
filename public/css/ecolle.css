@@ -357,7 +357,11 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-tableau-notes tr.ec-virtuelle .ec-note-champ { border-style: dashed; }
 .ec-nom-prevu { padding-inline: .4rem; }
 .ec-bouton-valider:hover { color: var(--bs-success); }
-.ec-parametres { width: min(22rem, 90vw); }
+.ec-parametres { width: min(24rem, 90vw); }
+.ec-parametres .ec-preferences .mb-3 { margin-bottom: .6rem !important; }
+/* colonne « Ramassée » (préférence du colleur) : case en lecture seule, lisible (pas estompée) */
+.ec-cellule-ramassee { text-align: center; width: 1%; }
+.ec-cellule-ramassee .form-check-input:disabled { opacity: 1; pointer-events: none; }
 
 /* 3.k Agenda du colleur (colleur/agenda.html) : reprend le cadre du tableau des notes (3.j) */
 .ec-agenda tr.ec-passee > td:first-child { color: var(--ec-texte-doux); }

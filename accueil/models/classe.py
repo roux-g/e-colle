@@ -1,5 +1,6 @@
 from django.db import models, connection,  transaction
 from django.db.models import Q
+from django.core.validators import MaxValueValidator, MinValueValidator
 from .groupe import Groupe
 from .eleve import Eleve
 from .config import Config
@@ -98,6 +99,15 @@ class Colleur(models.Model):
     classes = models.ManyToManyField("Classe", verbose_name="Classe(s)")
     grade = models.PositiveSmallIntegerField(choices=LISTE_GRADES, default=3)
     etablissement = models.ForeignKey("Etablissement", verbose_name="Établissement", null=True,blank=True, on_delete=models.PROTECT)
+    # préférences du colleur pour le tableau des notes et la déclaration d'une colle, communes à
+    # toutes ses classes et matières (menu « Paramètres » du tableau des notes ; le décalage des
+    # groupes, propre à chaque classe et matière, est dans DecalageGroupes)
+    afficher_commentaires = models.BooleanField("Afficher les commentaires", default=True)
+    afficher_ramassage = models.BooleanField("Afficher si les colles ont été ramassées", default=False)
+    confirmer_suppression = models.BooleanField("Confirmer avant de supprimer une ligne", default=True)
+    note_par_defaut = models.PositiveSmallIntegerField(
+        "Note par défaut", default=10, validators=[MinValueValidator(0), MaxValueValidator(20)],
+        help_text="Note proposée par les flèches ▲▼ quand le champ est vide (page « Nouvelle colle »).")
     objects = ColleurManager()
 
     class Meta:

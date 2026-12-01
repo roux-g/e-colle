@@ -26,6 +26,10 @@
 	function entier(valeur) {
 		return /^\s*\d+\s*$/.test(valeur || '') ? parseInt(valeur, 10) : null;
 	}
+	function noteParDefaut() {
+		var n = donnees.note_par_defaut;
+		return typeof n === 'number' && n >= 0 && n <= 20 ? n : 10;
+	}
 	function deuxChiffres(n) {
 		return (n < 10 ? '0' : '') + n;
 	}
@@ -58,7 +62,8 @@
 			}
 			entree.value = deuxChiffres(m);
 		} else if (type === 'note') {
-			entree.value = n === null ? 10 : Math.min(20, Math.max(0, n + sens));
+			// champ vide : note par défaut, réglée dans les paramètres du tableau des notes
+			entree.value = n === null ? noteParDefaut() : Math.min(20, Math.max(0, n + sens));
 		}
 		entree.dispatchEvent(new Event('change', { bubbles: true }));
 	}

@@ -2,8 +2,10 @@
 Tableau des notes du colleur (colleur/notes.py, fonction tableau) : inclus dans note.html et renvoyé
 seul par htmx après une modification qui change sa structure (élève, groupe, semaine, suppression,
 duplication). Cellules fusionnées : semaine (et programme), colle (date et heure), groupe.
-Colles prévues (lot 1d) : lignes .ec-virtuelle, dont les champs de note appartiennent au petit
-formulaire « prevue-… » de la colonne des actions (attribut form). Saisie au clavier :
+Colonnes Commentaire et Ramassée, confirmation des suppressions : préférences du colleur (menu
+« Paramètres », PreferencesNotesForm). Colles prévues (lot 1d) : lignes .ec-virtuelle, dont les
+champs de note appartiennent au petit formulaire « prevue-… » de la colonne des actions (attribut
+form). Saisie au clavier :
 public/javascript/notes.js.
 {% endcomment %}<section id="notes-tableau" aria-label="Notes">
 {% if lignes %}
@@ -18,7 +20,8 @@ public/javascript/notes.js.
 			{% if avec_groupes %}<th scope="col" class="text-center">Groupe</th>{% endif %}
 			<th scope="col">Élève</th>
 			<th scope="col" class="text-center">Note</th>
-			<th scope="col">Commentaire</th>
+			{% if colleur.afficher_commentaires %}<th scope="col">Commentaire</th>{% endif %}
+			{% if colleur.afficher_ramassage %}<th scope="col" class="text-center">Ramassée</th>{% endif %}
 			<th scope="col"><span class="visually-hidden">Actions</span></th>
 		</tr>
 	</thead>
@@ -76,7 +79,8 @@ public/javascript/notes.js.
 				{% if ligne.eleve %}<input type="text" form="prevue-{{ prevue.pk }}" name="note-{{ ligne.eleve.pk }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" autocomplete="off" maxlength="5"
 					placeholder="—" aria-label="Note de {{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }} (colle prévue)" data-ec-note data-ec-note-prevue>{% endif %}
 			</td>
-			<td class="ec-cellule-commentaire">{% if ligne.groupe %}<span class="small fst-italic text-body-secondary"><i class="bi bi-calendar-plus me-1"></i>Colle prévue : saisir les notes puis ✓</span>{% endif %}</td>
+			{% if colleur.afficher_commentaires %}<td class="ec-cellule-commentaire">{% if ligne.groupe %}<span class="small fst-italic text-body-secondary"><i class="bi bi-calendar-plus me-1"></i>Colle prévue : saisir les notes puis ✓</span>{% endif %}</td>{% endif %}
+			{% if colleur.afficher_ramassage %}<td class="ec-cellule-ramassee"></td>{% endif %}
 			<td class="ec-cellule-actions">
 				{% if ligne.groupe %}
 				<form id="prevue-{{ prevue.pk }}" method="post" action="{% url 'prevuenoter_colleur' prevue.pk %}"
@@ -86,7 +90,7 @@ public/javascript/notes.js.
 				</form>
 				<a class="btn btn-sm ec-bouton-icone" href="{% url 'colledeclarer_colleur' classe.pk %}?prevue={{ prevue.pk }}" title="Noter sur la page complète (commentaires, horaire…)"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Noter sur la page complète</span></a>
 				<form method="post" action="{% url 'prevuesuppr_colleur' prevue.pk %}" hx-post="{% url 'prevuesuppr_colleur' prevue.pk %}" hx-target="#notes-tableau" hx-swap="outerHTML"
-					data-ec-confirmer="Supprimer cette colle prévue (semaine {{ prevue.semaine.numero }}, {{ prevue.heure|heure }}) ?" data-ec-confirmer-bouton="Supprimer">
+					{% if colleur.confirmer_suppression %}data-ec-confirmer="Supprimer cette colle prévue (semaine {{ prevue.semaine.numero }}, {{ prevue.heure|heure }}) ?" data-ec-confirmer-bouton="Supprimer"{% endif %}>
 					{% csrf_token %}
 					<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-danger" title="Supprimer la colle prévue"><i class="bi bi-trash me-0"></i><span class="visually-hidden">Supprimer la colle prévue</span></button>
 				</form>
@@ -98,15 +102,22 @@ public/javascript/notes.js.
 					title="Attribuer cette note à un autre élève">{% if note.eleve %}{{ note.eleve.user.first_name|title }} {{ note.eleve.user.last_name|upper }}{% else %}<span class="text-body-secondary">Élève fictif</span>{% endif %}<i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button>
 			</td>
 			{% include 'colleur/partials/notes_cellule_note.html' with texte=ligne.texte %}
+			{% if colleur.afficher_commentaires %}
 			<td class="ec-cellule-commentaire">
 				{% if note.commentaire %}{% if note.commentaire|length > 70 %}
 				<details class="ec-details"><summary><span class="ec-extrait">{{ note.commentaire|truncatechars:70 }}</span><span class="ec-reduire">Réduire</span></summary><div>{{ note.commentaire|linebreaksbr }}</div></details>
 				{% else %}{{ note.commentaire|linebreaksbr }}{% endif %}{% endif %}
 			</td>
+			{% endif %}
+			{% if colleur.afficher_ramassage %}
+			<td class="ec-cellule-ramassee" title="{% if ligne.ramassage %}Ramassée par le secrétariat (ramassage jusqu'au {{ ligne.ramassage.moisFin|date:'j F Y' }}, fait le {{ ligne.ramassage.date|date:'j F Y' }}){% else %}Pas encore ramassée par le secrétariat{% endif %}">
+				<input type="checkbox" class="form-check-input" disabled{% if ligne.ramassage %} checked{% endif %} aria-label="{% if ligne.ramassage %}Ramassée{% else %}Non ramassée{% endif %}">
+			</td>
+			{% endif %}
 			<td class="ec-cellule-actions">
 				<a class="btn btn-sm ec-bouton-icone" href="{% url 'collemodifier_colleur' note.pk %}" title="Modifier la colle (horaire, élèves, commentaires)"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Modifier la colle</span></a>
 				<form method="post" action="{% url 'notesuppr_colleur' note.pk %}" hx-post="{% url 'notesuppr_colleur' note.pk %}" hx-target="#notes-tableau" hx-swap="outerHTML"
-					data-ec-confirmer="Supprimer la note de {% if note.eleve %}{{ note.eleve.user.first_name|title }} {{ note.eleve.user.last_name|upper }}{% else %}l'élève fictif{% endif %} ({{ ligne.texte }}) du {{ note.date_colle|date:'l j F' }} ?" data-ec-confirmer-bouton="Supprimer">
+					{% if colleur.confirmer_suppression %}data-ec-confirmer="Supprimer la note de {% if note.eleve %}{{ note.eleve.user.first_name|title }} {{ note.eleve.user.last_name|upper }}{% else %}l'élève fictif{% endif %} ({{ ligne.texte }}) du {{ note.date_colle|date:'l j F' }} ?" data-ec-confirmer-bouton="Supprimer"{% endif %}>
 					{% csrf_token %}
 					<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-danger" title="Supprimer la note"><i class="bi bi-trash me-0"></i><span class="visually-hidden">Supprimer la note</span></button>
 				</form>

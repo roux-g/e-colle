@@ -192,8 +192,9 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
 - Nouvelles dépendances : `nh3`, `openpyxl` (exports Excel) : installées par `pip install -r requirements.txt`. Dépendance supprimée : `django-ckeditor` (peut rester installée,
   elle n'est plus utilisée).
 - Migrations ajoutées : `0034_user_theme`, `0035_message_corps_20000`,
-  `0036_colleprevue_decalagegroupes` (création de tables pour les colles prévues des colleurs) :
-  aucune perte de données, appliquées par `python3 manage.py migrate`.
+  `0036_colleprevue_decalagegroupes` (création de tables pour les colles prévues des colleurs),
+  `0037_colleur_preferences` (préférences des colleurs pour le tableau des notes : ajout de
+  colonnes avec valeur par défaut) : aucune perte de données, appliquées par `python3 manage.py migrate`.
 - Fichiers statiques : tout est dans `public/` (servi directement par Apache), pas de
   `collectstatic`. Le dossier `public/ckeditor/` a disparu.
 - **Sécurité** (rapport complet : [securite.md](securite.md)) :
