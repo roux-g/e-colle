@@ -24,12 +24,7 @@ JavaScript, les éléments [data-ec-sans-js] seulement sans.
 				<div class="ec-horaire-champ">
 					<div class="ec-horaire-ligne">
 						<label for="{{ form.semaine.id_for_label }}">Semaine :</label>
-						<div class="ec-compteur" data-ec-compteur="semaine">
-							<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Semaine précédente" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
-							{{ form.semaine|widget_bootstrap }}
-							<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="Semaine suivante" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
-						</div>
-						<span class="ec-semaine-dates" id="semaine-dates" aria-live="polite">{{ declaration.dates_semaine }}</span>
+						{% include "partials/semaine.html" with champ=form.semaine donnees="declaration-donnees" %}
 					</div>
 					{% for erreur in form.semaine.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
 				</div>

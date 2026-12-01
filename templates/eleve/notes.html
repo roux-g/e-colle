@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% load customfilter %}
+{% comment %}
+Page des notes de l'élève (eleve.views.note), qui remplace les anciennes pages « Bilan » et
+« Notes » : options d'affichage dans la marge (période, matière), bilan par matière puis détail des
+notes. Fragments htmx : partials/notes_page.html (marge + résultats, pour les liens) et
+partials/notes_resultats.html (résultats seuls, pour le formulaire de la marge).
+{% endcomment %}
+{% block title %}Mes notes · e-colle{% endblock %}
+{% block body %}
+<div class="ec-titre">
+	<div>
+		<h1>Mes notes</h1>
+		<p class="ec-sous-titre">Moyennes, rangs et détail des notes de colle{% if user.eleve.classe %} · {{ user.eleve.classe.nom }}{% endif %}</p>
+	</div>
+</div>
+
+{{ semaines|json_script:"semaines-donnees" }}
+<div id="notes-page" class="row g-4 align-items-start">
+	{% include 'eleve/partials/notes_page.html' %}
+</div>
+{% endblock %}
+
+{% block javascript %}
+{% get_mathjax as latex %}
+{% if latex %}
+{% include "mathjax.html" %}
+<script>
+	// formules des programmes et commentaires dans les résultats rechargés par htmx
+	htmx.onLoad(function (element) {
+		if (element !== document.body && window.renderMathInElement) {
+			renderMathInElement(element, {delimiters: [{left: '$$', right: '$$', display: true}, {left: '\\[', right: '\\]', display: true}, {left: '$', right: '$', display: false}]});
+		}
+	});
+</script>
+{% endif %}
+{% endblock %}

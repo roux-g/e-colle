@@ -5,7 +5,8 @@
    4. Notifications flottantes (toasts) : ecolle.notifier(texte, niveau)
    5. htmx : notifications des réponses, erreurs du serveur
    6. Confirmation des actions dangereuses : attribut data-ec-confirmer
-   7. Listes filtrables : <select data-ec-liste> */
+   7. Listes filtrables : <select data-ec-liste>
+   8. Sélecteur de semaine : .ec-semaine (partials/semaine.html) */
 (function () {
 	'use strict';
 
@@ -436,4 +437,113 @@
 	} else {
 		initListes(document);
 	}
+
+	/* ---------- 8. Sélecteur de semaine ----------
+	   <span class="ec-semaine" data-ec-semaines="id du bloc JSON"> (gabarit partials/semaine.html,
+	   données accueil/semaines.py) : numéro de semaine entouré de flèches ▲▼ (la flèche du bas, comme
+	   la touche ↓, avance dans le temps, en sautant les vacances), dates de la semaine affichées à côté,
+	   bouton calendrier facultatif. Chaque changement déclenche l'événement « change » du champ. */
+	function donneesSemaines(bloc) {
+		var source = document.getElementById(bloc.dataset.ecSemaines);
+		return source ? JSON.parse(source.textContent) : { semaines: [] };
+	}
+	function champSemaine(bloc) {
+		return bloc.querySelector('[data-ec-compteur] input');
+	}
+	function numeroSaisi(bloc) {
+		var valeur = champSemaine(bloc).value;
+		return /^\s*\d+\s*$/.test(valeur) ? parseInt(valeur, 10) : null;
+	}
+	function majDatesSemaine(bloc) {
+		var semaines = donneesSemaines(bloc).semaines;
+		var n = numeroSaisi(bloc);
+		var semaine = semaines.find(function (s) { return s.numero === n; });
+		var saisi = champSemaine(bloc).value.trim() !== '';
+		var dates = bloc.querySelector('.ec-semaine-dates');
+		dates.textContent = semaine ? semaine.dates : (saisi ? 'semaine inconnue' : '');
+		dates.classList.toggle('text-danger', !semaine && saisi);
+	}
+	function changerSemaine(bloc, numero) {
+		var champ = champSemaine(bloc);
+		champ.value = numero;
+		majDatesSemaine(bloc);
+		champ.dispatchEvent(new Event('change', { bubbles: true }));
+	}
+	function avancerSemaine(bloc, sens) {
+		var donnees = donneesSemaines(bloc);
+		var numeros = donnees.semaines.map(function (s) { return s.numero; }).sort(function (a, b) { return a - b; });
+		if (!numeros.length) {
+			return;
+		}
+		var n = numeroSaisi(bloc);
+		if (n === null) {
+			n = donnees.semaineCourante || numeros[0];
+		} else {
+			var suivantes = numeros.filter(function (x) { return sens > 0 ? x > n : x < n; });
+			if (!suivantes.length) {
+				return;
+			}
+			n = sens > 0 ? suivantes[0] : suivantes[suivantes.length - 1];
+		}
+		changerSemaine(bloc, n);
+	}
+	window.ecolle.changerSemaine = function (champ, numero) {
+		changerSemaine(champ.closest('.ec-semaine'), numero);
+	};
+
+	document.addEventListener('click', function (e) {
+		var bouton = e.target.closest('.ec-semaine .ec-compteur-bouton');
+		if (bouton) {
+			avancerSemaine(bouton.closest('.ec-semaine'), Number(bouton.dataset.pas));
+			return;
+		}
+		var calendrier = e.target.closest('.ec-semaine [data-ec-semaine-calendrier]');
+		if (calendrier) {
+			var bloc = calendrier.closest('.ec-semaine');
+			var champDate = calendrier.parentNode.querySelector('.ec-calendrier-champ');
+			var n = numeroSaisi(bloc);
+			var semaine = donneesSemaines(bloc).semaines.find(function (s) { return s.numero === n; });
+			champDate.value = semaine ? semaine.lundi : '';
+			try {
+				champDate.showPicker();
+			} catch (erreur) {
+				champDate.focus();
+				champDate.click();
+			}
+		}
+	});
+	document.addEventListener('keydown', function (e) {
+		var bloc = e.target.closest && e.target.closest('.ec-semaine');
+		if (bloc && e.target.matches('[data-ec-compteur] input') && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+			e.preventDefault();
+			avancerSemaine(bloc, e.key === 'ArrowDown' ? 1 : -1);
+		}
+	});
+	document.addEventListener('input', function (e) {
+		var bloc = e.target.closest && e.target.closest('.ec-semaine');
+		if (bloc && e.target.matches('[data-ec-compteur] input')) {
+			majDatesSemaine(bloc);
+		}
+	});
+	document.addEventListener('focusin', function (e) {
+		if (e.target.matches && e.target.matches('.ec-semaine [data-ec-compteur] input')) {
+			e.target.select();
+		}
+	});
+	document.addEventListener('change', function (e) {
+		if (!e.target.matches || !e.target.matches('.ec-semaine .ec-calendrier-champ') || !e.target.value) {
+			return;
+		}
+		var bloc = e.target.closest('.ec-semaine');
+		var d = new Date(e.target.value + 'T12:00:00');
+		var semaine = donneesSemaines(bloc).semaines.find(function (s) {
+			var ecart = (d - new Date(s.lundi + 'T12:00:00')) / 86400000;
+			return ecart >= 0 && ecart < 7;
+		});
+		if (semaine) {
+			changerSemaine(bloc, semaine.numero);
+		} else {
+			notifier('Aucune semaine de colle ne contient le ' + d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + '.', 'alerte');
+		}
+	});
 })();

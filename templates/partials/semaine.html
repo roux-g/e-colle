@@ -1,0 +1,21 @@
+{% load customfilter %}{% comment %}
+Sélecteur de semaine (composant commun, ecolle.js section 8 ; données : accueil/semaines.py).
+Paramètres de l'inclusion :
+- champ : le champ du formulaire (numéro de semaine, widget accueil.semaines.ChampSemaine) ;
+- donnees : id du bloc JSON des semaines ({{ donnees_semaines|json_script:"…" }}) ;
+- calendrier : afficher le bouton calendrier (choisir une date règle la semaine) ;
+- etiquette : texte accessible des flèches (« semaine », « première semaine »…).
+{% endcomment %}<span class="ec-semaine" data-ec-semaines="{{ donnees }}">
+	<span class="ec-compteur" data-ec-compteur="semaine">
+		<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="{{ etiquette|default:'semaine'|capfirst }} : semaine précédente" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
+		{{ champ|widget_bootstrap }}
+		<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="{{ etiquette|default:'semaine'|capfirst }} : semaine suivante" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
+	</span>
+	<span class="ec-semaine-dates" aria-live="polite">{{ champ.value|dates_semaine }}</span>
+	{% if calendrier %}
+	<span class="ec-calendrier" data-ec-js>
+		<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-semaine-calendrier title="Choisir une date dans un calendrier"><i class="bi bi-calendar3 me-0"></i><span class="visually-hidden">{{ etiquette|default:'semaine'|capfirst }} : choisir une date dans un calendrier</span></button>
+		<input type="date" class="ec-calendrier-champ" tabindex="-1" aria-hidden="true">
+	</span>
+	{% endif %}
+</span>

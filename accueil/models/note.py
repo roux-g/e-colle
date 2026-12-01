@@ -78,8 +78,11 @@ class NoteManager(models.Manager):
     def nbSemaines(self,matiere,classe,semin,semax):
         return Semaine.objects.filter(semainenote__classe=classe,semainenote__matiere=matiere,lundi__range=(semin.lundi,semax.lundi)).distinct().count()
 
-    def noteEleve(self,eleve,matiere=None):
-        requete = "SELECT m.nom nom_matiere, m.couleur couleur, n.date_colle date_colle, u.first_name prenom, u.last_name nom, p.titre titre, p.detail programme, n.note note, n.commentaire commentaire\
+    def noteEleve(self,eleve,matiere=None,semin=None,semax=None):
+        """Notes de l'élève, de la plus récente à la plus ancienne, éventuellement limitées à une
+        matière et aux semaines de semin à semax (incluses). Les colonnes matiere_id, rattrapee et
+        fichier servent à la page des notes de l'élève ; l'application mobile ne lit que les autres."""
+        requete = "SELECT m.id matiere_id, m.nom nom_matiere, m.couleur couleur, n.date_colle date_colle, n.rattrapee rattrapee, u.first_name prenom, u.last_name nom, p.titre titre, p.detail programme, p.fichier fichier, n.note note, n.commentaire commentaire\
                    FROM accueil_note n\
                    INNER JOIN accueil_matiere m\
                    ON n.matiere_id=m.id\
@@ -94,15 +97,27 @@ class NoteManager(models.Manager):
                    ON ps.programme_id = sub.id) p\
                    ON p.semaine_id = s.id AND p.matiere_id = m.id AND p.classe_id = n.classe_id\
                    WHERE n.eleve_id = %s "
+        parametres = [eleve.pk]
         if matiere:
             requete+="AND m.id = %s "
-        requete+="ORDER BY date_colle DESC"
+            parametres.append(matiere.pk)
+        if semin:
+            requete+="AND s.lundi >= %s "
+            parametres.append(semin.lundi)
+        if semax:
+            requete+="AND s.lundi <= %s "
+            parametres.append(semax.lundi)
+        requete+="ORDER BY date_colle DESC, n.heure DESC"
         with connection.cursor() as cursor:
-            cursor.execute(requete,[eleve.pk] + ([matiere.pk] if matiere else []))
+            cursor.execute(requete,parametres)
             notes = dictfetchall(cursor)
         return notes
 
-    def bilanEleve(self,eleve,semin,semax,strict=False):
+    def bilanEleve(self,eleve,semin,semax,strict=False,avec_pk=False):
+        """Moyennes, rangs, min, max et nombre de notes de l'élève par matière, entre les semaines
+        semin et semax (False : sans limite ; strict : semax exclue). avec_pk ajoute l'identifiant
+        de la matière (page des notes de l'élève) ; sans lui, résultat inchangé pour l'application
+        mobile, qui renvoie ces dictionnaires tels quels."""
         matieres = self.filter(eleve=eleve).exclude(note__gt=20)
         if semin:
             matieres=matieres.filter(semaine__lundi__gte=semin.lundi)
@@ -143,8 +158,12 @@ class NoteManager(models.Manager):
                 else:
                     rang=0
             rangs.append(rang)
-        return [{"note__max": x["note__max"], "matiere__couleur": x["matiere__couleur"], "note__stddev": x["note__stddev"], "note__min": x["note__min"], 
+        bilan = [{"note__max": x["note__max"], "matiere__couleur": x["matiere__couleur"], "note__stddev": x["note__stddev"], "note__min": x["note__min"],
         "matiere__nom": matieresObj[x["matiere__pk"]], "note__count": x["note__count"], "note__avg": x["note__avg"], "noteclasse__avg":y["note__avg"],"rang":z} for x,y,z in zip(moyenne,moyenne_classe,rangs)]
+        if avec_pk:
+            for ligne, x in zip(bilan, moyenne):
+                ligne["matiere__pk"] = x["matiere__pk"]
+        return bilan
 
 class Note(models.Model):
     LISTE_JOUR=enumerate(["lundi","mardi","mercredi","jeudi","vendredi","samedi"])

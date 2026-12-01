@@ -63,7 +63,8 @@ garder cette langue.
     tableau des notes modifiable sur place (lot 1b) ; `test_agenda` : agenda et saisie rapide
     (lot 1c) ; `test_prevues` : semaines modèles et colles prévues (lot 1d) ;
     `test_messagerie_interface` : règles des destinataires, boîte, lecture, réponses (lot 2) ;
-    `test_profil` : page « Mon compte » et bascule du thème (lot 3).
+    `test_profil` : page « Mon compte » et bascule du thème (lot 3) ; `test_notes_eleve` : page des
+    notes de l'élève (bilan + détail, filtres) et rubriques masquées du menu de l'élève.
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -171,6 +172,15 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
   programme, `ecolle.listeMaj(select)`) ; compteur ▲▼ = `.ec-compteur` ; blocs `.ec-bloc` et
   barre `.ec-barre-actions` fixée en bas. Élément réservé à JavaScript : `data-ec-js` ; réservé
   à son absence : `data-ec-sans-js` (classe `ec-js` posée sur `<html>` par `base.html`).
+- **Choix d'une semaine** : `{% include "partials/semaine.html" with champ=form.x donnees="id"
+  calendrier=True %}` (compteur ▲▼, dates, calendrier ; `ecolle.js` section 8), avec un champ
+  `forms.IntegerField(widget=ChampSemaine())` et le bloc JSON `{{ donnees|json_script:"id" }}`,
+  `donnees = donnees_semaines()` (`accueil/semaines.py`). Changer la semaine par programme :
+  `ecolle.changerSemaine(champ, numero)` (déclenche `change`). Exemples : « Nouvelle colle »
+  (colleur), page des notes de l'élève (période « Du / Au »).
+- **Filtres d'une page de consultation** (exemple : `eleve/notes.html`) : formulaire en GET avec
+  `hx-get`, `hx-trigger="change"` et `hx-push-url="true"` ; la vue renvoie les résultats seuls,
+  ou aussi la marge des filtres quand la requête vise une zone plus large (en-tête `HX-Target`).
 - **Modification dans un tableau** (lot 1b, exemple : `templates/colleur/partials/notes_*.html`) :
   petit formulaire par cellule avec `hx-trigger="change"` ; éditeur chargé dans la cellule par
   `hx-get` sur un bouton `.ec-editable`. Filtre d'événement htmx : l'expression doit valoir
@@ -238,6 +248,8 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
 - `accueil/management/commands/nouvelle_annee.py` vide les tables en **SQL brut** : toute nouvelle
   table liée à `Semaine`, `Note`, `Colle`… doit y être ajoutée (trois variantes : PostgreSQL,
   MySQL, SQLite), avant les tables qu'elle référence.
+- `app_mobile/` renvoie tel quel le résultat de `Note.objects.bilanEleve` (en JSON) : pour un besoin
+  du site, ajouter un paramètre facultatif (comme `avec_pk`) plutôt que changer ce résultat.
 - `CollePrevue` (lot 1d) n'est pas une note : ne jamais la compter dans le ramassage, les
   moyennes ou l'API mobile.
 - Les fichiers sont en LF (`.gitattributes`), sauf les configurations Apache Windows

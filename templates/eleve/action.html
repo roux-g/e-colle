@@ -11,15 +11,22 @@
 
 {% include 'partials/informations.html' %}
 
+{% with onglets=user.eleve.onglets %}
 <div class="ec-grille ec-grille-tuiles">
+	{% if onglets.agenda %}
 	<a class="ec-tuile" href="{% url 'agenda_eleve' %}"><i class="bi bi-calendar-week"></i><span><strong>Agenda</strong><small>Mes prochaines colles</small></span></a>
-	<a class="ec-tuile" href="{% url 'note_eleve' %}"><i class="bi bi-123"></i><span><strong>Notes</strong><small>Toutes mes notes de colle</small></span></a>
-	<a class="ec-tuile" href="{% url 'bilan_eleve' %}"><i class="bi bi-graph-up"></i><span><strong>Bilan</strong><small>Moyennes et rangs</small></span></a>
+	{% endif %}
+	<a class="ec-tuile" href="{% url 'note_eleve' %}"><i class="bi bi-123"></i><span><strong>Notes</strong><small>Moyennes, rangs et détail</small></span></a>
+	{% if onglets.programmes %}
 	<a class="ec-tuile" href="{% url 'programme_eleve' %}"><i class="bi bi-list-check"></i><span><strong>Programmes</strong><small>Programmes de colle</small></span></a>
+	{% endif %}
+	{% if onglets.colloscope %}
 	<a class="ec-tuile" href="{% url 'colloscope_eleve' %}"><i class="bi bi-calendar3"></i><span><strong>Colloscope</strong><small>Planning de la classe</small></span></a>
+	{% endif %}
 	<a class="ec-tuile" href="{% url 'eleve_devoirs' %}"><i class="bi bi-folder2-open"></i><span><strong>Documents</strong><small>Devoirs, TD, cours</small></span></a>
-	{% if request.user.eleve.classe.hasPlanches %}
+	{% if onglets.planches %}
 	<a class="ec-tuile" href="{% url 'eleve_planches' %}"><i class="bi bi-easel"></i><span><strong>Planches</strong><small>Inscriptions aux planches</small></span></a>
 	{% endif %}
 </div>
+{% endwith %}
 {% endblock %}

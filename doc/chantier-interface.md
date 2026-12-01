@@ -22,6 +22,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | 1 | Saisie et suivi des notes (colleur) | fait | 1a « Lot 1a : page de déclaration d'une colle » ; 1b « Lot 1b : tableau des notes modifiable sur place » ; 1c « Lot 1c : agenda avec saisie rapide des notes » ; 1d « Lot 1d : semaines modèles (colles prévues) », migration `0036` |
 | 2 | Messagerie | fait | « Lot 2 : messagerie » ; règles dans `accueil/messagerie.py`, sélecteur de destinataires `public/javascript/messagerie.js` |
 | 3 | Profil et compte | fait | « Lot 3 : page Mon compte et bascule du thème » ; thème déplacé dans le menu du compte |
+| — | Notes de l'élève (hors lots) | fait | « Notes de l'élève : bilan et détail sur une seule page » ; sélecteur de semaine commun (`partials/semaine.html`), menu de l'élève sans rubriques vides |
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
 | 5 | Gestion par l'administrateur | à faire | |
@@ -297,7 +298,7 @@ AJAX en GET).
 
 - Lister les pages encore héritées : `grep -rl 'class="accueil"\|class="tableausimple"' templates`.
 - Les réécrire (pages de résultats, programmes, documents et devoirs, planches, ECTS, secrétariat,
-  pages élève).
+  pages élève : la page des notes est faite, voir [modernisation.md](modernisation.md) section 18).
 - Quand il n'en reste plus : supprimer la section 5 de `ecolle.css` (contenu hérité), l'enveloppe
   des tableaux dans `ecolle.js`, les anciens scripts de `public/javascript/` devenus inutiles, et
   mettre à jour `CLAUDE.md` (sections « Interface » et « Pièges connus »).

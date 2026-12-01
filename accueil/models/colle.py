@@ -240,7 +240,6 @@ class ColleManager(models.Manager):
             with connection.cursor() as cursor:
                 cursor.execute(requete,(semestre2,semestre2,eleve.classe.pk,eleve.pk,date.today()+timedelta(days=-28)))
                 colles = dictfetchall(cursor)
-            return colles
         else:
             requete = "SELECT s.lundi lundi, s.numero, {} jour, cr.heure heure, cr.salle salle, m.nom nom_matiere, m.couleur couleur, u.first_name prenom, u.last_name nom, p.titre titre, p.detail detail, p.fichier fichier\
                        FROM accueil_colle co\
@@ -270,22 +269,23 @@ class ColleManager(models.Manager):
             with connection.cursor() as cursor:
                 cursor.execute(requete,(eleve.classe.pk,eleve.pk,date.today()+timedelta(days=-28)))
                 colles = dictfetchall(cursor)
-            requete2 = "SELECT s.lundi lundi, s.numero, {} jour, pl.heure heure, pl.salle salle, m.nom nom_matiere, m.couleur couleur, u.first_name prenom, u.last_name nom, pl.commentaire titre \
-                       FROM accueil_planche pl\
-                       INNER JOIN accueil_matiere m\
-                       ON pl.matiere_id = m.id\
-                       INNER JOIN accueil_semaine s\
-                       ON pl.semaine_id=s.id\
-                       INNER JOIN accueil_colleur c\
-                       ON pl.colleur_id=c.id\
-                       INNER JOIN accueil_user u\
-                       ON u.colleur_id=c.id\
-                       WHERE pl.eleve_id=%s\
-                       ORDER BY s.lundi,pl.jour,pl.heure".format(date_plus_jour('s.lundi','pl.jour'))
-            with connection.cursor() as cursor:
-                cursor.execute(requete2,(eleve.pk,))
-                colles2 = dictfetchall(cursor)
-            return sorted(colles + colles2, key = lambda x:(x['numero'], x['jour'],x['heure']))
+        # planches réservées par l'élève (classes avec ou sans semestres)
+        requete2 = "SELECT s.lundi lundi, s.numero, {} jour, pl.heure heure, pl.salle salle, m.nom nom_matiere, m.couleur couleur, u.first_name prenom, u.last_name nom, pl.commentaire titre \
+                   FROM accueil_planche pl\
+                   INNER JOIN accueil_matiere m\
+                   ON pl.matiere_id = m.id\
+                   INNER JOIN accueil_semaine s\
+                   ON pl.semaine_id=s.id\
+                   INNER JOIN accueil_colleur c\
+                   ON pl.colleur_id=c.id\
+                   INNER JOIN accueil_user u\
+                   ON u.colleur_id=c.id\
+                   WHERE pl.eleve_id=%s\
+                   ORDER BY s.lundi,pl.jour,pl.heure".format(date_plus_jour('s.lundi','pl.jour'))
+        with connection.cursor() as cursor:
+            cursor.execute(requete2,(eleve.pk,))
+            colles2 = dictfetchall(cursor)
+        return sorted(colles + colles2, key = lambda x:(x['numero'], x['jour'],x['heure']))
 
     def agendaEleveApp(self,eleve):
         if eleve.classe.semestres:

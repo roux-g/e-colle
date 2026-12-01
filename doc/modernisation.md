@@ -355,6 +355,46 @@ Aucun changement de modèle ni de l'API mobile : mêmes champs `User.email`, `Us
   lanceur, ou aperçu d'une session Claude, sans fenêtre visible), il ne se ferme plus aussitôt :
   il propose de l'utiliser, de l'arrêter ou de le remplacer par un serveur dans sa propre fenêtre.
 
+## 18. Notes de l'élève (hors lots, commit « Notes de l'élève : bilan et détail sur une seule page »)
+
+Aucun changement de modèle ; l'API mobile renvoie exactement la même chose (`bilanEleve` et
+`noteEleve` gardent leur résultat quand on les appelle comme avant).
+
+- **Une seule page « Notes »** (`eleve.views.note`, `templates/eleve/notes.html`) à la place de
+  « Bilan » et « Notes ». L'adresse de l'ancien bilan (`bilan_eleve`) redirige vers elle ;
+  `bilan.html` et l'ancien `note.html` sont supprimés.
+  - **Marge** : options d'affichage, formulaire **en GET** (`FiltreNotesForm`, `eleve/forms.py`) :
+    période « Du / Au » par numéros de semaine (vide = toute l'année ; période saisie à l'envers
+    remise dans l'ordre ; semaine inexistante signalée et ignorée) et liste « Matière » (Toutes +
+    les matières où l'élève a des notes). Chaque changement recharge les résultats par htmx
+    (`hx-trigger="change"`) et met à jour l'adresse (`hx-push-url`) : un favori garde le filtre.
+    Sans JavaScript, un bouton « Afficher ».
+  - **Bilan** : les colonnes d'origine sans l'écart-type. Toutes les valeurs (moyenne, moyenne de
+    classe, rang, min, max, nombre de notes) sont calculées sur la période choisie. Un clic sur
+    une matière filtre toute la page sur cette matière (lien qui recharge aussi la marge :
+    requête htmx visant `#notes-page`, la vue renvoie alors `partials/notes_page.html`).
+    Rang masqué par le professeur : « – ».
+  - **Détail des notes** : date (badge « rattrapée »), matière (masquée quand une seule matière est
+    affichée), colleur, programme (titre, lien vers le fichier, « Détails » dépliable ; colonne
+    masquée si aucune note affichée n'a de programme), note (badges n.n et Abs), commentaire
+    affiché en entier (colonne masquée si aucune note affichée n'en a). Corrigé au passage : dates
+    vides sous SQLite.
+  - Bandeau de rappel au-dessus du bilan : période affichée, matière, liens « Toute l'année » et
+    « Toutes les matières ».
+  - LaTeX (option `mathjax`) : rendu aussi après un rechargement htmx.
+- **Sélecteur de semaine commun** : le compteur ▲▼ de la page « Nouvelle colle » (lot 1a) devient
+  un composant : gabarit `templates/partials/semaine.html`, JavaScript `ecolle.js` section 8
+  (flèches, touches ↑ ↓, dates affichées, calendrier facultatif, sauts des vacances), données
+  `accueil/semaines.py` (`donnees_semaines`, `semaine_courante`, `dates_semaine`, widget
+  `ChampSemaine`), filtre `dates_semaine`. `declaration.js` ne garde que ce qui est propre à la
+  déclaration (« Semaine en cours », calendrier qui règle aussi le jour, semestres, groupe prévu).
+- **Menu de l'élève** : rubriques masquées quand elles sont vides (`Eleve.onglets`) : Programmes
+  (aucun programme dans la classe), Colloscope (aucune colle au colloscope), Agenda (ni colloscope
+  ni planche réservée par l'élève : l'agenda montre aussi les planches). Mêmes règles pour les
+  tuiles de l'accueil. Les pages restent accessibles par leur adresse.
+- Correction : l'agenda d'un élève d'une classe « à semestres » n'affichait pas ses planches.
+- Tests : `tests/test_notes_eleve.py`.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

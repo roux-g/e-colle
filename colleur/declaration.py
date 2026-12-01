@@ -16,6 +16,7 @@ from django.db import transaction
 from django.forms.formsets import formset_factory
 
 from accueil.models import Colle, CollePrevue, Config, Eleve, Groupe, Note, Semaine
+from accueil.semaines import ChampSemaine, donnees_semaines, semaine_courante
 
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"]
 NN, ABS = 21, 22  # valeurs de Note.note pour « non noté » et « absent »
@@ -52,13 +53,6 @@ def nom_eleve(eleve):
 
 
 # ---------- semaines et semestres ----------
-
-def semaine_courante():
-    """Semaine de colle en cours : la dernière commencée (pendant les vacances, celle qui les
-    précède) ; avant la première semaine, la première."""
-    aujourdhui = date.today()
-    return (Semaine.objects.filter(lundi__lte=aujourdhui).order_by("-lundi").first()
-            or Semaine.objects.order_by("lundi").first())
 
 
 def numero_semestre2(classe):
@@ -155,7 +149,7 @@ class ChampTexte(forms.TextInput):
 
 class DeclarationColleForm(forms.Form):
     """En-tête d'une colle : horaire et groupe. Le groupe ne sert qu'à remplir les élèves."""
-    semaine = forms.IntegerField(label="Semaine", widget=ChampTexte({"maxlength": 2, "size": 3}),
+    semaine = forms.IntegerField(label="Semaine", widget=ChampSemaine(),
                                  error_messages={"required": "Indiquez la semaine.",
                                                  "invalid": "Numéro de semaine invalide."})
     jour = forms.TypedChoiceField(label="Jour", choices=list(enumerate(JOURS)), coerce=int)
@@ -429,22 +423,8 @@ class Declaration:
     # --- données de la page (JavaScript) ---
 
     def donnees_page(self):
-        semaines = list(Semaine.objects.order_by("lundi"))
-        courante = semaine_courante()
-        return {
-            "semaines": [{"numero": s.numero, "lundi": s.lundi.isoformat(),
-                          "dates": "{} – {}".format(s.lundi.strftime("%d/%m"), (s.lundi + timedelta(days=5)).strftime("%d/%m"))}
-                         for s in semaines],
-            "semaineCourante": courante.numero if courante else None,
+        return dict(donnees_semaines(), **{
             "semestre2": self.semestre2,
             "groupes": {str(k): v for k, v in self.groupes.items()},
             "colloscope": colloscope_du_colleur(self.colleur, self.classe, self.matiere),
-        }
-
-    def dates_semaine(self):
-        """Dates de la semaine affichée (texte), pour le premier affichage sans JavaScript."""
-        valeur = self.form["semaine"].value()
-        semaine = Semaine.objects.filter(numero=valeur).first() if str(valeur or "").isdigit() else None
-        if semaine is None:
-            return ""
-        return "{} – {}".format(semaine.lundi.strftime("%d/%m"), (semaine.lundi + timedelta(days=5)).strftime("%d/%m"))
+        })

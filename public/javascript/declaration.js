@@ -1,7 +1,8 @@
 /* Déclaration d'une colle (templates/colleur/declaration.html) : comportements de saisie seulement ;
    les contrôles et l'enregistrement sont faits par la vue (colleur/declaration.py).
-   1. Compteurs ▲▼ et flèches du clavier (semaine, jour, heure, minutes par quarts d'heure, note)
-   2. Semaine : dates affichées, « Semaine en cours », calendrier, changement de semestre
+   1. Compteurs ▲▼ et flèches du clavier (jour, heure, minutes par quarts d'heure, note) ; celui de
+      la semaine est le sélecteur commun (ecolle.js, section 8 : flèches et dates affichées)
+   2. Semaine : « Semaine en cours », calendrier (semaine et jour), changement de semestre
    3. Groupe -> élèves ; changer un élève vide le groupe ; groupe prévu au colloscope
    4. Notes : touches « n » (non noté) et « a » (absent), boutons n.n / Abs
    5. Colle rattrapée, Ctrl+Entrée, initialisation */
@@ -39,18 +40,7 @@
 		var type = compteur.dataset.ecCompteur;
 		var entree = compteur.querySelector('input, select');
 		var n = entier(entree.value);
-		if (type === 'semaine') {
-			var numeros = donnees.semaines.map(function (s) { return s.numero; }).sort(function (a, b) { return a - b; });
-			if (n === null) {
-				n = donnees.semaineCourante || numeros[0];
-			} else {
-				var suivantes = numeros.filter(function (x) { return sens > 0 ? x > n : x < n; });
-				if (suivantes.length) {
-					n = sens > 0 ? suivantes[0] : suivantes[suivantes.length - 1];
-				}
-			}
-			entree.value = n;
-		} else if (type === 'jour') {
+		if (type === 'jour') {
 			entree.selectedIndex = (entree.selectedIndex + sens + entree.options.length) % entree.options.length;
 		} else if (type === 'heures') {
 			entree.value = Math.min(23, Math.max(0, (n === null ? 14 : n + sens)));
@@ -75,7 +65,7 @@
 
 	document.addEventListener('click', function (e) {
 		var bouton = e.target.closest('#declaration .ec-compteur-bouton');
-		if (bouton) {
+		if (bouton && !bouton.closest('.ec-semaine')) {
 			avancer(bouton.closest('[data-ec-compteur]'), Number(bouton.dataset.pas));
 		}
 	});
@@ -86,6 +76,9 @@
 		}
 		var compteur = entree.closest('[data-ec-compteur]');
 		if (compteur && entree.tagName === 'INPUT' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+			if (compteur.closest('.ec-semaine')) {
+				return;  // sélecteur de semaine commun (ecolle.js)
+			}
 			// comme les boutons : pour l'horaire, la flèche du bas fait avancer le temps ;
 			// pour une note, la flèche du haut augmente la note
 			e.preventDefault();
@@ -107,9 +100,6 @@
 
 	function majSemaine() {
 		var semaine = semaineDe(entier(champ('semaine').value));
-		var dates = document.getElementById('semaine-dates');
-		dates.textContent = semaine ? semaine.dates : (champ('semaine').value ? 'semaine inconnue' : '');
-		dates.classList.toggle('text-danger', !semaine && !!champ('semaine').value);
 		var nouveau = semestre(semaine);
 		if (semestreAffiche !== null && nouveau !== semestreAffiche) {
 			changerSemestre(nouveau);
@@ -138,8 +128,7 @@
 	document.addEventListener('click', function (e) {
 		if (e.target.closest('#declaration [data-ec-semaine-courante]')) {
 			if (donnees.semaineCourante) {
-				champ('semaine').value = donnees.semaineCourante;
-				horaireChange();
+				ecolle.changerSemaine(champ('semaine'), donnees.semaineCourante);  // « change » -> horaireChange
 			}
 		}
 		var calendrier = e.target.closest('#declaration [data-ec-calendrier]');
@@ -182,9 +171,8 @@
 			ecolle.notifier("Aucune semaine de colle ne contient le " + texte + '.', 'alerte');
 			return;
 		}
-		champ('semaine').value = semaine.numero;
 		champ('jour').value = String(jour);
-		horaireChange();
+		ecolle.changerSemaine(champ('semaine'), semaine.numero);  // « change » -> horaireChange
 	}
 
 	/* ---------- 3. Groupe et élèves ---------- */

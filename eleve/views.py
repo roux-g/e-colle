@@ -1,13 +1,16 @@
 #-*- coding: utf-8 -*-
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login
-from eleve.forms import EleveConnexionForm, MatiereForm, CopieForm, PlancheForm
+from eleve.forms import EleveConnexionForm, MatiereForm, CopieForm, PlancheForm, FiltreNotesForm, nom_matiere
+from accueil.htmx import rendre
+from accueil.semaines import donnees_semaines
+from urllib.parse import urlencode
 from colleur.forms import SemaineForm
-from accueil.models import Note, Programme, Colle, Semaine, Groupe, Devoir, DevoirRendu, TD, Cours, Document, Config, Planche
+from accueil.models import Matiere, Note, Programme, Colle, Semaine, Groupe, Devoir, DevoirRendu, TD, Cours, Document, Config, Planche
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
 from django.db.models import Max
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from django.utils.dateparse import parse_date, parse_time
 from pdf.pdf import Pdf
 from ecolle.settings import MEDIA_URL, IMAGEMAGICK, MEDIA_ROOT
@@ -42,26 +45,67 @@ def action(request):
 
 @user_passes_test(is_eleve, login_url='accueil')
 def bilan(request):
-	"""Renvoie la vue de la page de bilan"""
-	eleve = request.user.eleve
-	form=SemaineForm(request.POST or None)
-	if form.is_valid():
-		semin=form.cleaned_data['semin']
-		semax=form.cleaned_data['semax']
-	else:
-		semin=semax=False
-	return render(request,'eleve/bilan.html',{'form':form,'moyennes':Note.objects.bilanEleve(eleve,semin,semax)})
+	"""Ancienne page « Bilan », fusionnée dans la page des notes"""
+	return redirect('note_eleve')
+
+def resume_periode(semin, semax, premiere, derniere):
+	"""(texte, dates) rappelant la période affichée : (« Semaines 3 à 14 », « du 16/09 au 14/12 »)."""
+	if semin == premiere and semax == derniere or not (semin or semax):
+		return ("Toute l'année", "")
+	if semin and semax:
+		texte = "Semaine {}".format(semin.numero) if semin == semax else "Semaines {} à {}".format(semin.numero, semax.numero)
+		return (texte, "du {} au {}".format(semin.lundi.strftime("%d/%m"), (semax.lundi + timedelta(days=5)).strftime("%d/%m")))
+	if semin:
+		return ("À partir de la semaine {}".format(semin.numero), "depuis le {}".format(semin.lundi.strftime("%d/%m")))
+	return ("Jusqu'à la semaine {}".format(semax.numero), "jusqu'au {}".format((semax.lundi + timedelta(days=5)).strftime("%d/%m")))
 
 @user_passes_test(is_eleve, login_url='accueil')
 def note(request):
-	"""Renvoie la vue de la page de consultation des notes"""
-	form=MatiereForm(request.user.eleve.classe,request.POST or None)
-	if form.is_valid():
-		matiere=form.cleaned_data['matiere']
-	else:
-		matiere=None
+	"""Page des notes de l'élève : bilan par matière (moyennes, rangs) puis détail des notes, pour la
+	période et la matière choisies dans la marge (formulaire en GET). Requêtes htmx : le formulaire
+	de la marge ne recharge que les résultats ; les liens (matière du bilan, « Toute l'année »,
+	« Toutes les matières »), qui visent #notes-page, rechargent aussi la marge."""
 	eleve = request.user.eleve
-	return render(request,'eleve/note.html',{'form':form,'matiere':matiere,'notes':Note.objects.noteEleve(eleve,matiere)})
+	# période par défaut (champ absent ou vide) : toute l'année, de la première à la dernière semaine
+	filtres = request.GET.copy()
+	premiere, derniere = Semaine.objects.order_by('lundi').first(), Semaine.objects.order_by('lundi').last()
+	if premiere:
+		if not filtres.get('du', '').strip():
+			filtres['du'] = premiere.numero
+		if not filtres.get('au', '').strip():
+			filtres['au'] = derniere.numero
+	form = FiltreNotesForm(eleve, filtres)
+	form.is_valid()  # un filtre invalide est ignoré (message dans les résultats), les autres s'appliquent
+	donnees = form.cleaned_data
+	semin, semax, matiere = donnees.get('semin') or None, donnees.get('semax') or None, donnees.get('matiere')
+	# paramètres de l'adresse, pour les liens qui changent seulement la matière ou la période
+	periode = {cle: donnees[cle] for cle in ('du', 'au') if donnees.get(cle) is not None and not form.has_error(cle)}
+	moyennes = Note.objects.bilanEleve(eleve, semin or False, semax or False, avec_pk=True)
+	if matiere:
+		moyennes = [ligne for ligne in moyennes if ligne['matiere__pk'] == matiere.pk]
+	noms = {m.pk: nom_matiere(m) for m in Matiere.objects.filter(pk__in=[ligne['matiere__pk'] for ligne in moyennes])}
+	for ligne in moyennes:
+		ligne['matiere__nom'] = noms[ligne['matiere__pk']]
+		ligne['lien'] = '?' + urlencode(dict(periode, matiere=ligne['matiere__pk']))
+	notes = Note.objects.noteEleve(eleve, matiere, semin, semax)
+	for n in notes:
+		if isinstance(n['date_colle'], str):  # SQL brut : SQLite renvoie les dates en texte
+			n['date_colle'] = parse_date(n['date_colle'])
+	contexte = {
+		'form': form, 'matiere': matiere, 'matiere_nom': nom_matiere(matiere) if matiere else '',
+		'moyennes': moyennes, 'notes': notes,
+		'semin': semin, 'semax': semax,
+		'toute_annee': semin == premiere and semax == derniere,
+		'resume_periode': resume_periode(semin, semax, premiere, derniere),
+		'avec_programmes': any(n['titre'] for n in notes),
+		'avec_commentaires': any((n['commentaire'] or '').strip() for n in notes),
+		'lien_toutes_matieres': '?' + urlencode(periode),
+		'lien_toute_annee': '?' + urlencode({'matiere': matiere.pk} if matiere else {}),
+		'semaines': donnees_semaines(),
+		'media_url': MEDIA_URL,
+	}
+	fragment = 'eleve/partials/notes_page.html' if request.headers.get('HX-Target') == 'notes-page' else 'eleve/partials/notes_resultats.html'
+	return rendre(request, 'eleve/notes.html', contexte, fragment=fragment)
 
 @user_passes_test(is_eleve, login_url='accueil')
 def programme(request):

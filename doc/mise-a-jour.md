@@ -250,6 +250,12 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   après le changement. Le thème se choisit directement dans le menu du compte. Correction : les
   droits accordés à un deuxième professeur d'une même matière étaient remplacés par ceux du
   premier, et ceux des comptes désactivés étaient effacés à chaque enregistrement.
+- Élèves (rien à faire sur le serveur, données inchangées) : les pages « Bilan » et « Notes »
+  sont fusionnées en une page **« Notes »** : choix de la période (semaines) et de la matière dans
+  la marge, bilan calculé sur la période choisie (sans l'écart-type), puis détail des notes ; un
+  clic sur une matière du bilan filtre la page. L'ancienne adresse du bilan redirige vers elle.
+  Les rubriques Programmes, Colloscope et Agenda n'apparaissent plus quand elles sont vides.
+  Correction : l'agenda d'un élève d'une classe « à semestres » oubliait ses planches.
 - Correction (bases SQLite seulement) : dates vides ou fausses dans les agendas (colleur, élève,
   application mobile).
 - **Correction du ramassage** (paiement des heures, bug de la version d'origine) : enregistrer un

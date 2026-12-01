@@ -179,3 +179,12 @@ def widget_bootstrap(champ, taille=""):
 def options_bootstrap(champ):
     from accueil.formulaires import options_bootstrap as _options_bootstrap
     return _options_bootstrap(champ)
+@register.filter
+def dates_semaine(numero):
+    """Dates (« 02/09 – 07/09 ») de la semaine de colle de ce numéro, '' si elle n'existe pas :
+    premier affichage du sélecteur de semaine (partials/semaine.html)."""
+    from accueil.models import Semaine
+    from accueil.semaines import dates_semaine as _dates_semaine
+    if not str(numero or "").strip().isdigit():
+        return ""
+    return _dates_semaine(Semaine.objects.filter(numero=int(str(numero).strip())).first())

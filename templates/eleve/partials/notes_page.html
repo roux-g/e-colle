@@ -1,0 +1,33 @@
+{% load customfilter %}{% comment %}
+Contenu de #notes-page (eleve/notes.html) : marge des options d'affichage et zone des résultats.
+Renvoyé seul par htmx après un clic sur un lien qui vise #notes-page (matière du bilan, « Toute
+l'année », « Toutes les matières ») : la marge reflète alors le nouveau filtre. Le formulaire, lui,
+ne recharge que les résultats (le champ en cours de saisie garde le focus). Le calendrier caché du
+sélecteur de semaine est exclu du déclencheur : il change ensuite le champ de semaine.
+{% endcomment %}<aside class="col-lg-4 col-xl-3 ec-notes-cote" aria-label="Options d'affichage">
+	<form method="get" action="{% url 'note_eleve' %}" class="card"
+		hx-get="{% url 'note_eleve' %}" hx-target="#notes-resultats" hx-push-url="true" hx-sync="this:replace"
+		hx-trigger="change[!target.matches('.ec-calendrier-champ')], submit">
+		<div class="card-body">
+			<fieldset class="mb-3">
+				<legend class="ec-bloc-titre"><i class="bi bi-calendar-range"></i>Période</legend>
+				<div class="ec-periode">
+					<label for="{{ form.du.id_for_label }}">Du</label>
+					{% include "partials/semaine.html" with champ=form.du donnees="semaines-donnees" calendrier=True etiquette="première semaine" %}
+					<label for="{{ form.au.id_for_label }}">Au</label>
+					{% include "partials/semaine.html" with champ=form.au donnees="semaines-donnees" calendrier=True etiquette="dernière semaine" %}
+				</div>
+			</fieldset>
+			<div>
+				<label class="ec-bloc-titre" for="{{ form.matiere.id_for_label }}"><i class="bi bi-funnel"></i>Matière :</label>
+				{{ form.matiere|widget_bootstrap }}
+			</div>
+			<button type="submit" class="btn btn-primary btn-sm mt-3" data-ec-sans-js>Afficher</button>
+		</div>
+	</form>
+</aside>
+<div class="col-lg-8 col-xl-9">
+	<div id="notes-resultats" aria-live="polite">
+		{% include 'eleve/partials/notes_resultats.html' %}
+	</div>
+</div>
