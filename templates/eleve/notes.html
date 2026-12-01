@@ -9,10 +9,7 @@ partials/notes_resultats.html (résultats seuls, pour le formulaire de la marge)
 {% block title %}Mes notes · e-colle{% endblock %}
 {% block body %}
 <div class="ec-titre">
-	<div>
-		<h1>Mes notes</h1>
-		<p class="ec-sous-titre">Moyennes, rangs et détail des notes de colle{% if user.eleve.classe %} · {{ user.eleve.classe.nom }}{% endif %}</p>
-	</div>
+	<h1>Mes notes</h1>
 </div>
 
 {{ semaines|json_script:"semaines-donnees" }}
@@ -22,6 +19,7 @@ partials/notes_resultats.html (résultats seuls, pour le formulaire de la marge)
 {% endblock %}
 
 {% block javascript %}
+<script src="{% static_v 'javascript/notes_eleve.js' %}"></script>
 {% get_mathjax as latex %}
 {% if latex %}
 {% include "mathjax.html" %}

@@ -10,7 +10,7 @@ from accueil.models import Matiere, Note, Programme, Colle, Semaine, Groupe, Dev
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
 from django.db.models import Max
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from django.utils.dateparse import parse_date, parse_time
 from pdf.pdf import Pdf
 from ecolle.settings import MEDIA_URL, IMAGEMAGICK, MEDIA_ROOT
@@ -48,27 +48,20 @@ def bilan(request):
 	"""Ancienne page « Bilan », fusionnée dans la page des notes"""
 	return redirect('note_eleve')
 
-def resume_periode(semin, semax, premiere, derniere):
-	"""(texte, dates) rappelant la période affichée : (« Semaines 3 à 14 », « du 16/09 au 14/12 »)."""
-	if semin == premiere and semax == derniere or not (semin or semax):
-		return ("Toute l'année", "")
-	if semin and semax:
-		texte = "Semaine {}".format(semin.numero) if semin == semax else "Semaines {} à {}".format(semin.numero, semax.numero)
-		return (texte, "du {} au {}".format(semin.lundi.strftime("%d/%m"), (semax.lundi + timedelta(days=5)).strftime("%d/%m")))
-	if semin:
-		return ("À partir de la semaine {}".format(semin.numero), "depuis le {}".format(semin.lundi.strftime("%d/%m")))
-	return ("Jusqu'à la semaine {}".format(semax.numero), "jusqu'au {}".format((semax.lundi + timedelta(days=5)).strftime("%d/%m")))
-
 @user_passes_test(is_eleve, login_url='accueil')
 def note(request):
 	"""Page des notes de l'élève : bilan par matière (moyennes, rangs) puis détail des notes, pour la
 	période et la matière choisies dans la marge (formulaire en GET). Requêtes htmx : le formulaire
-	de la marge ne recharge que les résultats ; les liens (matière du bilan, « Toute l'année »,
-	« Toutes les matières »), qui visent #notes-page, rechargent aussi la marge."""
+	de la marge ne recharge que les résultats ; un clic sur une matière du bilan (lien qui vise
+	#notes-page) recharge aussi la marge."""
 	eleve = request.user.eleve
-	# période par défaut (champ absent ou vide) : toute l'année, de la première à la dernière semaine
+	# période par défaut (champ absent ou vide) : toute l'année, de la première à la dernière semaine ;
+	# annee=1 : bouton « Toute l'année » de la marge, sans JavaScript
 	filtres = request.GET.copy()
 	premiere, derniere = Semaine.objects.order_by('lundi').first(), Semaine.objects.order_by('lundi').last()
+	if filtres.pop('annee', None):
+		filtres.pop('du', None)
+		filtres.pop('au', None)
 	if premiere:
 		if not filtres.get('du', '').strip():
 			filtres['du'] = premiere.numero
@@ -78,7 +71,7 @@ def note(request):
 	form.is_valid()  # un filtre invalide est ignoré (message dans les résultats), les autres s'appliquent
 	donnees = form.cleaned_data
 	semin, semax, matiere = donnees.get('semin') or None, donnees.get('semax') or None, donnees.get('matiere')
-	# paramètres de l'adresse, pour les liens qui changent seulement la matière ou la période
+	# période de l'adresse, gardée par les liens des matières du bilan
 	periode = {cle: donnees[cle] for cle in ('du', 'au') if donnees.get(cle) is not None and not form.has_error(cle)}
 	moyennes = Note.objects.bilanEleve(eleve, semin or False, semax or False, avec_pk=True)
 	if matiere:
@@ -92,15 +85,11 @@ def note(request):
 		if isinstance(n['date_colle'], str):  # SQL brut : SQLite renvoie les dates en texte
 			n['date_colle'] = parse_date(n['date_colle'])
 	contexte = {
-		'form': form, 'matiere': matiere, 'matiere_nom': nom_matiere(matiere) if matiere else '',
-		'moyennes': moyennes, 'notes': notes,
+		'form': form, 'matiere': matiere, 'moyennes': moyennes, 'notes': notes,
 		'semin': semin, 'semax': semax,
 		'toute_annee': semin == premiere and semax == derniere,
-		'resume_periode': resume_periode(semin, semax, premiere, derniere),
 		'avec_programmes': any(n['titre'] for n in notes),
 		'avec_commentaires': any((n['commentaire'] or '').strip() for n in notes),
-		'lien_toutes_matieres': '?' + urlencode(periode),
-		'lien_toute_annee': '?' + urlencode({'matiere': matiere.pk} if matiere else {}),
 		'semaines': donnees_semaines(),
 		'media_url': MEDIA_URL,
 	}

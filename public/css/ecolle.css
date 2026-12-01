@@ -477,14 +477,12 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-periode { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .25rem .75rem; }
 .ec-periode > label { margin: 0; font-weight: 500; }
 .ec-periode .ec-semaine-dates { min-width: 0; font-size: .85rem; }
-.ec-notes-filtre {
-	display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.25rem; margin-bottom: 1rem;
-	padding: .5rem .9rem; background: var(--ec-surface-2); border: 1px solid var(--ec-bordure); border-radius: .5rem; font-size: .9rem;
-}
-.ec-notes-filtre .bi { margin-right: .35rem; }
-.ec-notes-filtre-matiere { font-weight: 600; }
-.ec-notes-filtre-matiere .ec-puce { margin-right: .4rem; }
-.ec-notes-filtre a { text-decoration: none; }
+/* résultats : aussi larges que leur plus grand tableau (pas toute la colonne), centrés ; les deux
+   tableaux prennent cette largeur, pour rester alignés */
+.ec-notes-resultats { width: fit-content; min-width: min(100%, 34rem); max-width: 100%; margin-inline: auto; }
+.ec-notes-resultats .ec-tableau-notes > :not(caption) > * > * { padding: .45rem .9rem; }
+.ec-bouton-bascule.active { background: var(--ec-accent); border-color: var(--ec-accent); color: #fff; }
+[data-bs-theme="dark"] .ec-bouton-bascule.active { color: #10131a; }
 .ec-notes-section { font-size: 1.1rem; font-weight: 600; margin-bottom: .6rem; display: flex; align-items: center; gap: .5rem; }
 .ec-notes-section .badge { font-size: .7rem; font-weight: 600; }
 .ec-tableau-bilan td, .ec-tableau-bilan th { white-space: nowrap; }

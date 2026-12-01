@@ -1,6 +1,6 @@
 {% load customfilter %}{% comment %}
-Résultats de la page des notes de l'élève (contenu de #notes-resultats) : rappel du filtre, bilan
-par matière, détail des notes. Renvoyé seul par htmx quand le formulaire de la marge change.
+Résultats de la page des notes de l'élève (contenu de #notes-resultats) : bilan par matière,
+détail des notes. Renvoyé seul par htmx quand le formulaire de la marge change.
 Colonnes masquées : matière (une seule matière affichée), programme et commentaire (aucun dans les
 notes affichées) ; l'écart-type n'est plus affiché.
 {% endcomment %}{% get_mathjax as latex %}
@@ -9,17 +9,6 @@ notes affichées) ; l'écart-type n'est plus affiché.
 	<i class="bi bi-exclamation-triangle"></i>{% for champ in form %}{% for erreur in champ.errors %}{{ erreur }} {% endfor %}{% endfor %}Ce choix est ignoré.
 </div>
 {% endif %}
-
-<div class="ec-notes-filtre">
-	<span><i class="bi bi-calendar-range"></i>{{ resume_periode.0 }}{% if resume_periode.1 %} <span class="text-body-secondary">({{ resume_periode.1 }})</span>{% endif %}</span>
-	{% if not toute_annee %}
-	<a href="{% url 'note_eleve' %}{{ lien_toute_annee }}" hx-get="{% url 'note_eleve' %}{{ lien_toute_annee }}" hx-target="#notes-page" hx-push-url="true"><i class="bi bi-arrows-expand-vertical"></i>Toute l'année</a>
-	{% endif %}
-	{% if matiere %}
-	<span class="ec-notes-filtre-matiere"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span>{{ matiere_nom }}</span>
-	<a href="{% url 'note_eleve' %}{{ lien_toutes_matieres }}" hx-get="{% url 'note_eleve' %}{{ lien_toutes_matieres }}" hx-target="#notes-page" hx-push-url="true"><i class="bi bi-x-circle"></i>Toutes les matières</a>
-	{% endif %}
-</div>
 
 <section class="mb-4" aria-labelledby="titre-bilan">
 	<h2 class="ec-notes-section" id="titre-bilan">Bilan</h2>

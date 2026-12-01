@@ -1,9 +1,10 @@
 {% load customfilter %}{% comment %}
 Contenu de #notes-page (eleve/notes.html) : marge des options d'affichage et zone des résultats.
-Renvoyé seul par htmx après un clic sur un lien qui vise #notes-page (matière du bilan, « Toute
-l'année », « Toutes les matières ») : la marge reflète alors le nouveau filtre. Le formulaire, lui,
-ne recharge que les résultats (le champ en cours de saisie garde le focus). Le calendrier caché du
-sélecteur de semaine est exclu du déclencheur : il change ensuite le champ de semaine.
+Renvoyé seul par htmx après un clic sur une matière du bilan (lien qui vise #notes-page) : la marge
+reflète alors le nouveau filtre. Le formulaire, lui, ne recharge que les résultats (le champ en
+cours de saisie garde le focus). Le calendrier caché du sélecteur de semaine est exclu du
+déclencheur : il change ensuite le champ de semaine. Bouton « Toute l'année » : notes_eleve.js
+(sans JavaScript, un autre bouton envoie le formulaire avec annee=1, que la vue traite).
 {% endcomment %}<aside class="col-lg-4 col-xl-3 ec-notes-cote" aria-label="Options d'affichage">
 	<form method="get" action="{% url 'note_eleve' %}" class="card"
 		hx-get="{% url 'note_eleve' %}" hx-target="#notes-resultats" hx-push-url="true" hx-sync="this:replace"
@@ -11,6 +12,10 @@ sélecteur de semaine est exclu du déclencheur : il change ensuite le champ de 
 		<div class="card-body">
 			<fieldset class="mb-3">
 				<legend class="ec-bloc-titre"><i class="bi bi-calendar-range"></i>Période</legend>
+				<button type="button" class="btn btn-sm btn-outline-secondary ec-bouton-bascule mb-2{% if toute_annee %} active{% endif %}"
+					aria-pressed="{% if toute_annee %}true{% else %}false{% endif %}" data-ec-toute-annee data-ec-js>Toute l'année</button>
+				{% comment %}sans JavaScript : un bouton d'envoi (avec JavaScript, htmx joindrait annee=1 aux requêtes suivantes){% endcomment %}
+				<button type="submit" name="annee" value="1" class="btn btn-sm btn-outline-secondary ec-bouton-bascule mb-2{% if toute_annee %} active{% endif %}" data-ec-sans-js>Toute l'année</button>
 				<div class="ec-periode">
 					<label for="{{ form.du.id_for_label }}">Du</label>
 					{% include "partials/semaine.html" with champ=form.du donnees="semaines-donnees" calendrier=True etiquette="première semaine" %}
@@ -27,7 +32,7 @@ sélecteur de semaine est exclu du déclencheur : il change ensuite le champ de 
 	</form>
 </aside>
 <div class="col-lg-8 col-xl-9">
-	<div id="notes-resultats" aria-live="polite">
+	<div id="notes-resultats" class="ec-notes-resultats" aria-live="polite">
 		{% include 'eleve/partials/notes_resultats.html' %}
 	</div>
 </div>

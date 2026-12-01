@@ -368,7 +368,10 @@ Aucun changement de modèle ; l'API mobile renvoie exactement la même chose (`b
     remise dans l'ordre ; semaine inexistante signalée et ignorée) et liste « Matière » (Toutes +
     les matières où l'élève a des notes). Chaque changement recharge les résultats par htmx
     (`hx-trigger="change"`) et met à jour l'adresse (`hx-push-url`) : un favori garde le filtre.
-    Sans JavaScript, un bouton « Afficher ».
+    Sans JavaScript, un bouton « Afficher ». Bouton à bascule **« Toute l'année »** sous le titre
+    « Période » : enfoncé tant que la période couvre toute l'année, relâché dès qu'on change la
+    semaine de début ou de fin (`public/javascript/notes_eleve.js` ; sans JavaScript, un bouton
+    d'envoi `annee=1`).
   - **Bilan** : les colonnes d'origine sans l'écart-type. Toutes les valeurs (moyenne, moyenne de
     classe, rang, min, max, nombre de notes) sont calculées sur la période choisie. Un clic sur
     une matière filtre toute la page sur cette matière (lien qui recharge aussi la marge :
@@ -379,8 +382,9 @@ Aucun changement de modèle ; l'API mobile renvoie exactement la même chose (`b
     masquée si aucune note affichée n'a de programme), note (badges n.n et Abs), commentaire
     affiché en entier (colonne masquée si aucune note affichée n'en a). Corrigé au passage : dates
     vides sous SQLite.
-  - Bandeau de rappel au-dessus du bilan : période affichée, matière, liens « Toute l'année » et
-    « Toutes les matières ».
+  - Les deux tableaux ne prennent plus toute la largeur : la zone des résultats
+    (`.ec-notes-resultats`) a la largeur de son plus grand tableau, centrée dans la colonne, et les
+    deux tableaux s'alignent sur cette largeur.
   - LaTeX (option `mathjax`) : rendu aussi après un rechargement htmx.
 - **Sélecteur de semaine commun** : le compteur ▲▼ de la page « Nouvelle colle » (lot 1a) devient
   un composant : gabarit `templates/partials/semaine.html`, JavaScript `ecolle.js` section 8

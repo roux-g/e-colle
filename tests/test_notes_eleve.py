@@ -41,7 +41,7 @@ class NotesEleveTests(TestAvecDonnees):
         reponse = self.client.get(NOTES)
         self.assertPageEntiere(reponse, "Mes notes", "Bilan", "Détail des notes", "Moyenne de classe",
                                'id="semaines-donnees"', 'class="ec-semaine"', 'name="du"', 'name="au"',
-                               'name="matiere"', "Toutes", "Toute l&#x27;année", "Mathématiques",
+                               'name="matiere"', "Toutes", "Toute l'année", "Mathématiques",
                                ">Anglais (LV1)</option>")
         contenu = reponse.content.decode()
         self.assertNotIn("tableausimple", contenu)
@@ -51,8 +51,10 @@ class NotesEleveTests(TestAvecDonnees):
         self.assertNotIn(">Programme</th>", contenu)
         self.assertNotIn(">Commentaire</th>", contenu)
         self.assertIn(">Matière</th>", contenu)
-        # période par défaut : toute l'année (pas de bouton pour y revenir)
-        self.assertNotIn("bi-arrows-expand-vertical", contenu)
+        # période par défaut : toute l'année (bouton enfoncé), plus de bandeau ni de sous-titre
+        self.assertIn('aria-pressed="true" data-ec-toute-annee', contenu)
+        self.assertNotIn("ec-notes-filtre", contenu)
+        self.assertNotIn("ec-sous-titre", contenu)
         self.assertEqual(contenu.count("ec-cellule-note"), self.notes().count())
 
     def test_lien_matiere_du_bilan(self):
@@ -69,7 +71,6 @@ class NotesEleveTests(TestAvecDonnees):
         self.assertNotIn("Physique", bilan)
         self.assertNotIn(">Matière</th>", contenu.split('id="titre-detail"')[1])  # une seule matière
         self.assertEqual(contenu.count("ec-cellule-note"), self.notes(matiere=self.maths).count())
-        self.assertIn("Toutes les matières", contenu)
         self.assertIn('<option value="{}" selected>'.format(self.maths.pk), contenu)
 
     def test_filtre_periode(self):
@@ -79,11 +80,16 @@ class NotesEleveTests(TestAvecDonnees):
         reponse = self.client.get(NOTES, {"du": 3, "au": 3})
         contenu = reponse.content.decode()
         self.assertEqual(contenu.count("ec-cellule-note"), attendues.count())
-        self.assertIn("Semaine 3", contenu)
-        self.assertIn("bi-arrows-expand-vertical", contenu)  # bouton pour revenir à toute l'année
+        self.assertIn('aria-pressed="false" data-ec-toute-annee', contenu)  # bouton « Toute l'année » relâché
         # le bilan aussi est limité à la période
         moyennes = reponse.context["moyennes"]
         self.assertEqual(sum(ligne["note__count"] for ligne in moyennes), attendues.exclude(note__gt=20).count())
+
+    def test_toute_annee_sans_javascript(self):
+        # bouton d'envoi « Toute l'année » (annee=1) : la période saisie est remplacée par toute l'année
+        reponse = self.client.get(NOTES, {"du": 3, "au": 5, "annee": 1, "matiere": self.maths.pk})
+        self.assertTrue(reponse.context["toute_annee"])
+        self.assertEqual(len(reponse.context["notes"]), self.notes(matiere=self.maths).count())
 
     def test_periode_a_l_envers(self):
         reponse = self.client.get(NOTES, {"du": 5, "au": 2})
@@ -135,7 +141,8 @@ class NotesEleveTests(TestAvecDonnees):
 
     def test_htmx_formulaire(self):
         reponse = self.get_htmx(NOTES, {"du": 2, "au": 6, "matiere": self.maths.pk}, HTTP_HX_TARGET="notes-resultats")
-        self.assertFragment(reponse, "Détail des notes", "Semaines 2 à 6")
+        self.assertFragment(reponse, "Détail des notes")
+        self.assertEqual(len(reponse.context["notes"]), self.notes(matiere=self.maths, semaine__numero__range=(2, 6)).count())
         self.assertNotIn('name="du"', reponse.content.decode())  # la marge n'est pas renvoyée
 
     def test_htmx_lien(self):

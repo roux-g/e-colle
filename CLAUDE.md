@@ -248,6 +248,10 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
 - `accueil/management/commands/nouvelle_annee.py` vide les tables en **SQL brut** : toute nouvelle
   table liée à `Semaine`, `Note`, `Colle`… doit y être ajoutée (trois variantes : PostgreSQL,
   MySQL, SQLite), avant les tables qu'elle référence.
+- Formulaire htmx : htmx joint à **toutes** les requêtes suivantes du formulaire la valeur du
+  dernier bouton d'envoi cliqué (`name`/`value`). Pour un bouton qui ne doit agir qu'une fois
+  (« Toute l'année » de `eleve/notes.html`), utiliser un `type="button"` géré en JavaScript et
+  réserver le bouton d'envoi au cas sans JavaScript (`data-ec-sans-js`).
 - `app_mobile/` renvoie tel quel le résultat de `Note.objects.bilanEleve` (en JSON) : pour un besoin
   du site, ajouter un paramètre facultatif (comme `avec_pk`) plutôt que changer ce résultat.
 - `CollePrevue` (lot 1d) n'est pas une note : ne jamais la compter dans le ramassage, les
