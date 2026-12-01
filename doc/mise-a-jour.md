@@ -189,7 +189,7 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
 ### 3.0.0 (en cours) — première version modernisée
 
 - **Python 3.10 minimum** (Django 5.2).
-- Nouvelle dépendance : `nh3`. Dépendance supprimée : `django-ckeditor` (peut rester installée,
+- Nouvelles dépendances : `nh3`, `openpyxl` (exports Excel) : installées par `pip install -r requirements.txt`. Dépendance supprimée : `django-ckeditor` (peut rester installée,
   elle n'est plus utilisée).
 - Migrations ajoutées : `0034_user_theme`, `0035_message_corps_20000`,
   `0036_colleprevue_decalagegroupes` (création de tables pour les colles prévues des colleurs) :
@@ -258,6 +258,15 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   Correction : l'agenda d'un élève d'une classe « à semestres » oubliait ses planches.
   Colleurs : tableaux des notes et de l'agenda resserrés et centrés ; colonne Programme de
   l'agenda masquée quand aucun programme n'est saisi.
+- Pages **« Résultats »** du colleur et du secrétariat réécrites (rien à faire sur le serveur en
+  dehors de l'installation d'`openpyxl`, données inchangées) : classe et matière (secrétariat),
+  période et ordre des élèves (alphabétique ou par moyenne) dans la marge, tableau centré avec
+  colonnes fixes, infobulle (colleur, commentaire) sur chaque note. **Nouvel export Excel**
+  (.xlsx, vrais nombres). **Export CSV corrigé** : il s'ouvre maintenant correctement dans Excel
+  en français (accents, une colonne par donnée, moyennes reconnues comme des nombres) ; il utilise
+  désormais le point-virgule et la virgule décimale. Les anciennes adresses redirigent. Le CSV
+  n'est plus téléchargeable par un colleur qui n'est pas professeur de la classe (le lien ne lui
+  était déjà pas proposé).
 - Correction (bases SQLite seulement) : dates vides ou fausses dans les agendas (colleur, élève,
   application mobile).
 - **Correction du ramassage** (paiement des heures, bug de la version d'origine) : enregistrer un

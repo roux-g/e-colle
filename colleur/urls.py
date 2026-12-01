@@ -25,6 +25,7 @@ re_path(r'^action/trombinoscope/(\d+)$', views.trombinoscope,name="trombinoscope
 re_path(r'^action/resultat/(\d+)$', views.resultat,name="resultat_colleur"),
 re_path(r'^action/resultat/(\d+)/(\d+)/(\d+)$', views.resultat2,name="resultat2_colleur"),
 re_path(r'^action/resultat/csv/(\d+)/(\d+)/(\d+)$', views.resultatcsv,name="resultatcsv_colleur"),
+re_path(r'^action/resultat/(\d+)/export/(csv|xlsx)$', views.resultatExport,name="resultatexport_colleur"),
 re_path(r'^action/programme/(\d+)$', views.programme,name="programme_colleur"),
 re_path(r'^action/programme/modifier/(\d+)$', views.programmeModif,name="programmemodif_colleur"),
 re_path(r'^action/programme/supprimer/(\d+)$', views.programmeSuppr,name="programmesuppr_colleur"),

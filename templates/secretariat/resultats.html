@@ -1,65 +1,27 @@
-{% extends 'secretariat/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
 {% load customfilter %}
+{% comment %}
+Résultats d'une classe dans une matière, pour le secrétariat (secretariat.views.resultats) : marge
+(classe, matière, période, ordre, exports) et tableau des notes par semaine. Gabarits communs avec
+le colleur : templates/partials/resultats/.
+{% endcomment %}
+{% block title %}Résultats · e-colle{% endblock %}
 {% block body %}
-<table class="accueil"><tr><td>Classe / Matière / Semaines</td></tr></table>
-<form method="post">
-{% csrf_token %}
-<table class="tableausimple">
-	{% if form.non_field_errors %}
-	<tr><td colspan="4">{{form.non_field_errors}}</td></tr>
-	{% endif %}
-	<tr>
-		<th>Classe</th>
-		<td>{{form.classe.errors}}{{form.classe}}</td>
-		<th>Matière</th>
-		<td>{{form.matiere.errors}}{{form.matiere}}</td>
-	</tr>
-	<tr>
-		<td>Semaine</td>
-		<td>{{form.semin.errors}}{{form.semin}}</td>
-		<td>à</td>
-		<td>{{form.semax.errors}}{{form.semax}}</td>
-	</tr>
-	<tr>
-		<td colspan="4"><input type="submit", value = "Envoyer"/></td>
-	</tr>
-</table>
-</form>
-
-{% if classe %}
-<table class="accueil"><tr><td>Résultats de la classe {{classe}} en {{matiere.nom|title}}</td></tr></table>
-<table class="tableausimple"><tr><td><a href="{% url 'resultatcsv_secret' classe.pk matiere.pk semin.pk semax.pk %}"><img src="{% static 'images/csv.png' %}"></img></a></td></tr></table>
-<table class="tableausimple">
-	<tr class="entete">
-		<td>Élève</td>
-		<td>Rang</td>
-		<td>Moyenne</td>
-	{% for semaine in semaines %}
-		<td>S{{semaine.numero}}</td>
-	{% endfor %}
-	</tr>
-	{% for note in notes%}
-	<tr {% cycle "" "class=plusclair"%}>
-		<td>{{note.eleve}}</td>
-		{% if note.rang %}
-		<td>{{note.rang}}{{note.rang|pluralize:"<sup>er</sup>,<sup>&egrave;me</sup>"|safe}}</td>
-		{% else %}
-		<td></td>
-		{% endif %}
-		<td>{% if note.moyenne %}{{note.moyenne|floatformat:1}}{% endif %}</td>
-		{% for note in note.semaine %}
-		<td>{% for value in note %}{% if not forloop.first %};{% endif %}{% if value.note == 22 %}Abs{% elif value.note == 21 %}n.n.{% else %}{{value.note}}{% endif %}{% endfor %}
-		</td>
-		{% endfor %}
-	</tr>
-	{% endfor %}
-</table>
-{% endif %}
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_secret' %}">Accueil</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Résultats</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Résultats</h1>
+		<p class="ec-sous-titre">Notes de colle par classe et par matière<span data-ec-js> · survolez une note pour voir le colleur et son commentaire</span></p>
+	</div>
+</div>
+{% include 'partials/resultats/corps.html' %}
 {% endblock %}
 {% block javascript %}
-{% get_mathjax as latex %}
-{% if latex %}
-{% include "mathjax.html" %}
-{% endif %}
+<script src="{% static_v 'javascript/periode.js' %}"></script>
+<script src="{% static_v 'javascript/resultats.js' %}"></script>
 {% endblock %}

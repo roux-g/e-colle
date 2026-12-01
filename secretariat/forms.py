@@ -5,6 +5,7 @@ from django.db.models import Max, Min
 from accueil.models import Matiere, Classe, Semaine, Ramassage, Colleur
 from datetime import date, timedelta, datetime
 from django.core.exceptions import ValidationError
+from accueil.resultats import FiltreResultatsForm
 
 def mois():
     """Renvoie les mois min et max (+1 mois) des semaines de colle. Renvoie le mois courant en double si aucune semaine n'est définie"""
@@ -63,20 +64,21 @@ class ColleurSelectForm(forms.Form):
     classe=forms.ModelChoiceField(label="Classe",queryset=Classe.objects.order_by('nom'),required=False,empty_label="Toutes")
     colleur=forms.ModelChoiceField(label="Colleur",queryset=Colleur.objects.order_by("user__last_name","user__first_name"),empty_label=None)
 
-class MatiereClasseSemaineSelectForm(forms.Form):
-    matiere=forms.ModelChoiceField(label="Matière",queryset=Matiere.objects.order_by('nom'),required=True,empty_label=None)
-    classe=forms.ModelChoiceField(label="Classe",queryset=Classe.objects.order_by('nom'),required=True,empty_label=None)
-    try:
-        query=Semaine.objects.order_by('lundi')
-        semin=forms.ModelChoiceField(queryset=query, empty_label=None,initial=query[0],required=True)
-        semax=forms.ModelChoiceField(queryset=query, empty_label=None,initial=query[query.count()-1],required=True)
-    except Exception:
-        semin=forms.ModelChoiceField(queryset=Semaine.objects.none(), empty_label=None,required=True)
-        semax=forms.ModelChoiceField(queryset=Semaine.objects.none(), empty_label=None,required=True)
+class FiltreResultatsSecretariatForm(FiltreResultatsForm):
+    """Filtres de la page des résultats du secrétariat : classe et matière (parmi `matieres`,
+    celles de la classe), en plus de la période et de l'ordre (accueil.resultats)."""
 
-    def clean(self):
-        if self.cleaned_data['matiere'] not in self.cleaned_data['classe'].matieres.all():
-            raise ValidationError("la classe %(classe)s n'a pas pour matière %(matiere)s",params={'classe':self.cleaned_data['classe'],'matiere':self.cleaned_data['matiere']})
+    def __init__(self, matieres, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['classe'] = forms.ModelChoiceField(label="Classe", queryset=Classe.objects.order_by('nom'), empty_label=None)
+        self.fields['matiere'] = forms.ModelChoiceField(label="Matière", queryset=matieres, empty_label=None)
+        self.fields['matiere'].label_from_instance = nom_matiere_duree
+        self.order_fields(['classe', 'matiere'])
+
+
+def nom_matiere_duree(matiere):
+    """« Anglais (LV1, 20 min) » : deux matières de même nom diffèrent par la langue ou la durée."""
+    return "{} ({})".format(matiere.nom.title(), ", ".join((["LV{}".format(matiere.lv)] if matiere.lv else []) + ["{} min".format(matiere.temps)]))
 
 class SelectClasseSemaineForm(forms.Form):
     classes = forms.ModelMultipleChoiceField(queryset=Classe.objects.all(),label="classes",widget=forms.CheckboxSelectMultiple,required=True)

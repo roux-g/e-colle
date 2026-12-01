@@ -17,7 +17,7 @@ from .test_connexion import filtre_ip
 # JavaScript), fichiers statiques
 EXCLUSIONS = re.compile(r"""(?ix)
     suppr | efface | vide/ | swap | ramasse/
-  | pdf | csv | publipostage | attestation | ects/fiche | qrcodepng
+  | pdf | csv | xlsx | publipostage | attestation | ects/fiche | qrcodepng
   | sauve | sauvegarde | restaure | nouvelle_annee | configconfirm
   | /ajax/ | logout | /false$
   | ^/static/ | ^/media/

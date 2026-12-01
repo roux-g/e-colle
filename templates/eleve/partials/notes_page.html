@@ -3,7 +3,7 @@ Contenu de #notes-page (eleve/notes.html) : marge des options d'affichage et zon
 Renvoyé seul par htmx après un clic sur une matière du bilan (lien qui vise #notes-page) : la marge
 reflète alors le nouveau filtre. Le formulaire, lui, ne recharge que les résultats (le champ en
 cours de saisie garde le focus). Le calendrier caché du sélecteur de semaine est exclu du
-déclencheur : il change ensuite le champ de semaine. Bouton « Toute l'année » : notes_eleve.js
+déclencheur : il change ensuite le champ de semaine. Bouton « Toute l'année » : periode.js
 (sans JavaScript, un autre bouton envoie le formulaire avec annee=1, que la vue traite).
 {% endcomment %}<aside class="col-lg-4 col-xl-3 ec-notes-cote" aria-label="Options d'affichage">
 	<form method="get" action="{% url 'note_eleve' %}" class="card"

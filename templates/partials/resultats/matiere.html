@@ -1,0 +1,7 @@
+{% load customfilter %}{% comment %}
+Choix de la matière (secrétariat) : seulement les matières de la classe choisie. Revient « hors
+bande » avec les résultats (partials/resultats/resultats.html), pour suivre le choix de la classe.
+{% endcomment %}<div id="resultats-matiere" class="mb-3"{% if oob %} hx-swap-oob="true"{% endif %}>
+	<label class="ec-bloc-titre" for="{{ form.matiere.id_for_label }}"><i class="bi bi-book"></i>Matière</label>
+	{{ form.matiere|widget_bootstrap }}
+</div>

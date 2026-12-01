@@ -16,6 +16,8 @@ from urllib.parse import urlencode
 from django.core.exceptions import ValidationError
 from django.views.decorators.http import require_POST
 from accueil.htmx import rendre, rediriger, est_htmx
+from accueil.resultats import FiltreResultatsForm, TRI_ALPHABETIQUE, resultats_classe, statistiques_colleurs, exporter
+from accueil.semaines import donnees_semaines, periode_par_defaut
 from colleur.declaration import Declaration, nom_eleve, semestre, texte_note
 from colleur.agenda import (creneaux as agenda_creneaux, creneau_par_cle as agenda_creneau, noter as agenda_noter,
                             actualiser as agenda_actualiser)
@@ -464,66 +466,80 @@ def trombinoscope(request,id_classe):
         raise Http404
     return trombinoscopePdf(classe.pk)
 
-@user_passes_test(is_colleur, login_url='accueil')
-def resultat(request,id_classe):
-    """Renvoie la vue de la page des résultats de la classe dont l'id est id_classe"""
-    semaines=Semaine.objects.all()
-    try:
-        semin=semaines[0]
-    except Exception:
-        raise Http404
-    try:
-        semax=semaines[semaines.count()-1]
-    except Exception:
-        raise Http404
-    return redirect('resultat2_colleur',id_classe,semin.pk,semax.pk)
+# ---------- résultats de la classe (accueil/resultats.py) ----------
+
+def _resultats_classe_matiere(request, id_classe):
+    """Classe (parmi celles du colleur) et matière courante du colleur, sinon erreur 404."""
+    colleur = request.user.colleur
+    classe = get_object_or_404(colleur.classes.all(), pk=id_classe)
+    matiere = get_object_or_404(Matiere, pk=request.session.get('matiere'), colleur=colleur)
+    return classe, matiere
+
+
+def _filtres_resultats(request):
+    """Formulaire des filtres (période, tri) lu dans l'adresse ; un filtre invalide est ignoré."""
+    filtres, premiere, derniere = periode_par_defaut(request.GET)
+    if not filtres.get('tri'):
+        filtres['tri'] = TRI_ALPHABETIQUE
+    form = FiltreResultatsForm(filtres)
+    form.is_valid()
+    donnees = form.cleaned_data
+    return form, donnees.get('semin') or None, donnees.get('semax') or None, donnees.get('tri') or TRI_ALPHABETIQUE, premiere, derniere
+
 
 @user_passes_test(is_colleur, login_url='accueil')
-def resultat2(request,id_classe,id_semin,id_semax):
-    """Renvoie la vue de la page des résultats de la classe dont l'id est id_classe, entre les semaine dont l'id est id_semin et id_semax"""
-    classe=get_object_or_404(Classe,pk=id_classe)
-    semin=get_object_or_404(Semaine,pk=id_semin)
-    semax=get_object_or_404(Semaine,pk=id_semax)
-    if classe not in request.user.colleur.classes.all():
-        raise Http404
-    form=SemaineForm(request.POST or None,initial={'semin':semin,'semax':semax})
-    if form.is_valid():
-        return redirect('resultat2_colleur',id_classe,form.cleaned_data['semin'].pk,form.cleaned_data['semax'].pk)
-    matiere = get_object_or_404(Matiere,pk=request.session['matiere'])
-    generateur = Note.objects.classe2resultat(matiere,classe,semin,semax)
-    nbSemaines = Note.objects.nbSemaines(matiere,classe,semin,semax)
-    semaines = next(generateur)
-    isprof = is_prof(request.user,matiere,classe)
-    stat_colleurs = Note.objects.filter(classe=classe,matiere=matiere,semaine__lundi__range=(semin.lundi,semax.lundi)).exclude(note__gt=20).values('colleur').distinct().order_by('colleur__user__last_name','colleur__user__first_name').annotate(moy=Avg('note'),minimum=Min('note'),maximum=Max('note'),ecarttype=StdDev('note')) if isprof else False
-    heures_colleurs = Note.objects.filter(classe=classe,matiere=matiere,semaine__lundi__range=(semin.lundi,semax.lundi)).values('colleur','colleur__user__first_name','colleur__user__last_name').order_by('colleur__user__last_name','colleur__user__first_name').annotate(nb=Count('pk')).annotate(heures = matiere.temps*F('nb')) if isprof else False
-    stat_global = Note.objects.filter(classe=classe,matiere=matiere,semaine__lundi__range=(semin.lundi,semax.lundi)).exclude(note__gt=20).aggregate(moy=Avg('note'),minimum=Min('note'),maximum=Max('note'),ecarttype=StdDev('note')) if isprof else False
-    heures_global = Note.objects.filter(classe=classe,matiere=matiere,semaine__lundi__range=(semin.lundi,semax.lundi)).aggregate(nb=Count('pk'))['nb']*matiere.temps if isprof else False
-    if stat_colleurs is not False:
-        stat_colleurs = {x['colleur']:("{:.1f}".format(x['moy']),x['minimum'],x['maximum'],"{:.1f}".format(x['ecarttype'])) for x in stat_colleurs}
-        stat_colleurs = [(x['colleur__user__first_name'],x['colleur__user__last_name']) + ( ("-","-","-","-") if x['colleur'] not in stat_colleurs else stat_colleurs[x['colleur']] ) + (x['heures'],) for x in heures_colleurs]
-    return render(request,"colleur/resultat.html",{'largeur': 450+41*nbSemaines,'form':form,'classe':classe,'semaines':semaines,'matiere':matiere,'notes':generateur,'isprof':isprof,'semin':semin,'semax':semax,'stats':stat_colleurs if isprof else False, 'stat_global':stat_global, 'heures_global': heures_global })
+def resultat(request, id_classe):
+    """Résultats de la classe dans la matière courante : notes de chaque élève par semaine,
+    moyennes et rangs, sur la période choisie dans la marge (formulaire en GET, htmx : seuls les
+    résultats sont rechargés, avec le bloc des exports « hors bande »). Professeurs de la classe :
+    statistiques des colleurs et exports CSV / Excel."""
+    classe, matiere = _resultats_classe_matiere(request, id_classe)
+    form, semin, semax, tri, premiere, derniere = _filtres_resultats(request)
+    isprof = is_prof(request.user, matiere, classe)
+    contexte = {
+        'classe': classe, 'matiere': matiere, 'form': form, 'semin': semin, 'semax': semax, 'tri': tri,
+        'resultats': resultats_classe(matiere, classe, semin, semax, tri),
+        'toute_annee': semin == premiere and semax == derniere,
+        'semaines': donnees_semaines(),
+        'parametres': urlencode({'du': semin.numero if semin else '', 'au': semax.numero if semax else '', 'tri': tri}),
+        'url_page': reverse('resultat_colleur', args=[classe.pk]),
+        'url_csv': reverse('resultatexport_colleur', args=[classe.pk, 'csv']) if isprof else None,
+        'url_xlsx': reverse('resultatexport_colleur', args=[classe.pk, 'xlsx']) if isprof else None,
+        'partiel': est_htmx(request) and not request.headers.get('HX-History-Restore-Request'),
+        'stats': None,
+    }
+    if isprof:
+        contexte['stat_global'], contexte['stats'] = statistiques_colleurs(matiere, classe, semin, semax)
+    return rendre(request, 'colleur/resultat.html', contexte, fragment='partials/resultats/resultats.html')
+
 
 @user_passes_test(is_colleur, login_url='accueil')
-def resultatcsv(request,id_classe,id_semin,id_semax):
-    """Renvoie le fichier csv des résultats de la classe dont l'id est id_classe, entre les semaine dont l'id est id_semin et id_semax"""
-    classe=get_object_or_404(Classe,pk=id_classe)
-    if classe not in request.user.colleur.classes.all():
+def resultatExport(request, id_classe, format_):
+    """Fichier CSV ou Excel des résultats affichés (même période, même ordre), pour les
+    professeurs de la classe dans la matière."""
+    classe, matiere = _resultats_classe_matiere(request, id_classe)
+    if not is_prof(request.user, matiere, classe):
         raise Http404
-    semin=get_object_or_404(Semaine,pk=id_semin)
-    semax=get_object_or_404(Semaine,pk=id_semax)
-    matiere = get_object_or_404(Matiere,pk=request.session['matiere'])
-    generateur = Note.objects.classe2resultat(matiere,classe,semin,semax)
-    semaines = next(generateur)
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="resultats_{}_{}_s{}-s{}.csv"'.format(classe.nom,matiere.nom,semin.numero,semax.numero)
-    writer = csv.writer(response)
-    writer.writerow(['Nom','Prénom','rang','moyenne']+['S{}'.format(semaine.numero) for semaine in semaines])
-    notation = {i:str(i) for i in range(21)}
-    notation[21]="n.n."
-    notation[22]="abs"
-    for note in generateur:
-        writer.writerow([note['eleve'].user.last_name,note['eleve'].user.first_name,note['rang'],note['moyenne']]+["|".join([notation[note['note']] for note in value]) for value in note['semaine']])
-    return response
+    form, semin, semax, tri, _, _ = _filtres_resultats(request)
+    return exporter(format_, classe, matiere, semin, semax, tri)
+
+
+def _semaines_ancienne_adresse(id_semin, id_semax):
+    semin = get_object_or_404(Semaine, pk=id_semin)
+    semax = get_object_or_404(Semaine, pk=id_semax)
+    return urlencode({'du': semin.numero, 'au': semax.numero})
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+def resultat2(request, id_classe, id_semin, id_semax):
+    """Ancienne adresse (semaines par identifiants) : redirige vers la page des résultats."""
+    return redirect(reverse('resultat_colleur', args=[id_classe]) + '?' + _semaines_ancienne_adresse(id_semin, id_semax))
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+def resultatcsv(request, id_classe, id_semin, id_semax):
+    """Ancienne adresse de l'export CSV : redirige vers le nouvel export."""
+    return redirect(reverse('resultatexport_colleur', args=[id_classe, 'csv']) + '?' + _semaines_ancienne_adresse(id_semin, id_semax))
 
 @user_passes_test(is_colleur, login_url='accueil')
 def programme(request,id_classe):

@@ -23,6 +23,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | 2 | Messagerie | fait | « Lot 2 : messagerie » ; règles dans `accueil/messagerie.py`, sélecteur de destinataires `public/javascript/messagerie.js` |
 | 3 | Profil et compte | fait | « Lot 3 : page Mon compte et bascule du thème » ; thème déplacé dans le menu du compte |
 | — | Notes de l'élève (hors lots) | fait | « Notes de l'élève : bilan et détail sur une seule page » ; sélecteur de semaine commun (`partials/semaine.html`), menu de l'élève sans rubriques vides |
+| — | Résultats d'une classe (colleur et secrétariat, hors lots) | fait | « Résultats : nouvelle page, exports CSV corrigé et Excel » ; calcul et exports communs (`accueil/resultats.py`, `accueil/exports.py`), gabarits `partials/resultats/` |
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
 | 5 | Gestion par l'administrateur | à faire | |
@@ -297,8 +298,9 @@ AJAX en GET).
 ## Lot 6 — Balayage et nettoyage
 
 - Lister les pages encore héritées : `grep -rl 'class="accueil"\|class="tableausimple"' templates`.
-- Les réécrire (pages de résultats, programmes, documents et devoirs, planches, ECTS, secrétariat,
-  pages élève : la page des notes est faite, voir [modernisation.md](modernisation.md) section 18).
+- Les réécrire (programmes, documents et devoirs, planches, ECTS, secrétariat,
+  pages élève : la page des notes est faite, voir [modernisation.md](modernisation.md) section 18 ;
+  les pages de résultats aussi, section 19).
 - Quand il n'en reste plus : supprimer la section 5 de `ecolle.css` (contenu hérité), l'enveloppe
   des tableaux dans `ecolle.js`, les anciens scripts de `public/javascript/` devenus inutiles, et
   mettre à jour `CLAUDE.md` (sections « Interface » et « Pièges connus »).

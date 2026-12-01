@@ -1,83 +1,27 @@
-{% extends 'colleur/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
 {% load customfilter %}
+{% comment %}
+Résultats d'une classe dans la matière courante du colleur (colleur.views.resultat) : marge
+(période, ordre, exports pour les professeurs de la classe) et tableau des notes par semaine.
+Gabarits communs avec le secrétariat : templates/partials/resultats/.
+{% endcomment %}
+{% block title %}Résultats · {{ classe.nom }} · e-colle{% endblock %}
 {% block body %}
-<table class="accueil"><tr><td>Résultats de la classe {{classe}} en {{matiere}}</td></tr></table>
-<form method="POST">
-{% csrf_token %}
-<table class="tableausimple">
-<tr>
-	<td>Semaine</td>
-	<td>{{form.semin.erros}}{{form.semin}}</td>
-	<td>à</td>
-	<td>{{form.semax.erros}}{{form.semax}}</td>
-	<td><input type="submit"/></td>
-	{%  if isprof %}<td><a href="{% url 'resultatcsv_colleur' classe.pk semin.pk semax.pk %}"><img src="{% static 'images/csv.png' %}" alt="icone csv"/></a></td>{% endif %}
-</tr>
-</table>
-</form>
-<table class="tableausimple" {% if large %} style="margin-right: 200px;" {% endif %}>
-	<tr class="entete">
-		<td>Élève</td>
-		<td>Rang</td>
-		<td>Moyenne</td>
-	{% for semaine in semaines %}
-		<td>S{{semaine.numero}}</td>
-	{% endfor %}
-	</tr>
-	{% for note in notes %}
-	<tr {% cycle "" "class=plusclair"%}>
-		<td>{{note.eleve}}</td>
-		{% if note.rang %}
-		<td>{{note.rang}}{{note.rang|pluralize:"<sup>er</sup>,<sup>&egrave;me</sup>"|safe}}</td>
-		{% else %}
-		<td></td>
-		{% endif %}
-		<td>{% if note.moyenne %}{{note.moyenne|floatformat:1}}{% endif %}</td>
-		{% for note in note.semaine %}
-		<td>{% for value in note %}{% if not forloop.first %};{% endif %}{% if value.note == 22 %}Abs{% elif value.note == 21 %}n.n.{% else %}{{value.note}}{% endif %}{% endfor %}
-		{% if note %}<div class="popup">{% for value in note %}{{value.colleur__user__first_name|title}} {{value.colleur__user__last_name|upper}}:{% if value.commentaire %}<br/> {% if latex %}{{ value.commentaire}}{% else %}{{ value.commentaire|linebreaksbr}}{% endif %} <br/>{% endif %}{% endfor  %}</div>{% endif %}
-		</td>
-		{% endfor %}
-	</tr>
-	{% endfor %}
-</table>
-{% if isprof %}
-<table class="accueil"><tr><td>Moyenne des colleurs:</td></tr></table>
-<table class="tableausimple">
-<tr class="entete">
-	<td>Colleur</td>
-	<td>Moyenne</td>
-	<td>Min</td>
-	<td>Max</td>
-	<td>&sigma;</td>
-	<td>Heures</td>
-</tr>
-<tr class="plusclair">
-	<td>Global</td>
-	<td>{{stat_global.moy|floatformat:1}}</td>
-	<td>{{stat_global.minimum}}</td>
-	<td>{{stat_global.maximum}}</td>
-	<td>{{stat_global.ecarttype|floatformat:1}}</td>
-	<td>{{heures_global|heurecolle}}</td>
-</tr>
-{% for value in stats %}
-<tr {% cycle '' 'class="plusclair"'%} >
-	<td>{{value.0|title}} {{value.1|upper}}</td>
-	<td>{{value.2}}</td>
-	<td>{{value.3}}</td>
-	<td>{{value.4}}</td>
-	<td>{{value.5}}</td>
-	<td>{{value.6|heurecolle}}</td>
-</tr>
-{% endfor %}
-</table>
-{% endif %}
-<div style="width:{{largeur}}px;height:10px"></div>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_colleur' %}">Accueil</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Résultats de {{ classe.nom }}</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Résultats de {{ classe.nom }}</h1>
+		<p class="ec-sous-titre"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span> {{ matiere.nomcomplet|default:matiere.nom|title }}<span data-ec-js> · survolez une note pour voir le colleur et son commentaire</span></p>
+	</div>
+</div>
+{% include 'partials/resultats/corps.html' %}
 {% endblock %}
 {% block javascript %}
-{% get_mathjax as latex %}
-{% if latex %}
-{% include "mathjax.html" %}
-{% endif %}
+<script src="{% static_v 'javascript/periode.js' %}"></script>
+<script src="{% static_v 'javascript/resultats.js' %}"></script>
 {% endblock %}

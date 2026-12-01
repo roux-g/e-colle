@@ -4,7 +4,12 @@ from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import user_passes_test
 from administrateur.forms import AdminConnexionForm, InformationForm
 from colleur.forms import ECTSForm, MatiereECTSForm
-from secretariat.forms import MoisForm, RamassageForm, MatiereClasseSemaineSelectForm, ColleurSelectForm
+from secretariat.forms import MoisForm, RamassageForm, ColleurSelectForm, FiltreResultatsSecretariatForm
+from accueil.htmx import rendre, est_htmx
+from accueil.resultats import TRI_ALPHABETIQUE, resultats_classe, exporter
+from accueil.semaines import donnees_semaines, periode_par_defaut
+from django.urls import reverse
+from urllib.parse import urlencode
 from accueil.models import Config, Note, Semaine, Matiere, Colleur, Ramassage, Classe, Eleve, Groupe, Creneau, mois, MatiereECTS, NoteECTS, Information
 from mixte.mixte import mixtegroupe, mixtegroupesuppr, mixtegroupeSwap, mixtegroupemodif, mixtecolloscope,mixtecolloscopemodif, mixtecreneaudupli, mixtecreneausuppr, mixteajaxcompat, mixteajaxcolloscope, mixteajaxcolloscopeeleve, mixteajaxmajcolleur, mixteajaxcolloscopeeffacer, mixteajaxcolloscopemulti, mixteajaxcolloscopemulticonfirm, mixteRamassagePdfParClasse, mixteRamassagePdfParColleur, mixteCSV, mixtegroupeCreer, mixtegroupecsv, mixteColloscopeImport
 from django.http import Http404, HttpResponse,  HttpResponseForbidden
@@ -49,57 +54,82 @@ def action(request):
     """Renvoie la vue de la page d'accueil du secrétariat"""
     return render(request,"secretariat/action.html",{'classes':Classe.objects.all()})
 
-@user_passes_test(is_secret, login_url='login_secret')
-def resultats(request):
-    """Renvoie la vue de la page de consultation des résultats des classes"""
-    form = MatiereClasseSemaineSelectForm(request.POST or None)
-    if request.method=="POST":
-        if form.is_valid():
-            classe = form.cleaned_data['classe']
-            matiere = form.cleaned_data['matiere']
-            semin = form.cleaned_data['semin']
-            semax = form.cleaned_data['semax']
-            request.session['classe'] = classe.pk
-            request.session['matiere'] = matiere.pk
-            request.session['semin'] = semin.pk
-            request.session['semax'] = semax.pk
-            return redirect('resultats_secret')
-        classe=matiere=semin=semax=semaines=generateur=None
-    else:   
-        try:
-            classe = Classe.objects.get(pk=request.session['classe'])
-            matiere = Matiere.objects.get(pk=request.session['matiere'])
-            semin = Semaine.objects.get(pk=request.session['semin'])
-            semax = Semaine.objects.get(pk=request.session['semax'])
-        except Exception:
-            classe=matiere=semin=semax=semaines=generateur=None
-            form = MatiereClasseSemaineSelectForm(request.POST or None)
-        else:
-            generateur = Note.objects.classe2resultat(matiere,classe,semin,semax)
-            semaines = next(generateur)
-            form = MatiereClasseSemaineSelectForm(initial = {'classe':classe,'matiere':matiere,'semin':semin,'semax':semax})        
-    return render(request,"secretariat/resultats.html",{'form':form,'classe':classe,'matiere':matiere,'semaines':semaines,'notes':generateur, 'semin':semin,'semax':semax,'classes':Classe.objects.all()})
+def _parmi(queryset, pk):
+    """Objet de `queryset` dont l'identifiant est `pk` (texte ou entier), sinon None."""
+    try:
+        return queryset.filter(pk=int(pk)).first()
+    except (TypeError, ValueError):
+        return None
+
+
+def _filtres_resultats(request):
+    """Filtres de la page des résultats (classe, matière, période, tri), lus dans l'adresse ; à
+    défaut, les derniers choix (gardés en session), sinon la première classe, sa première matière
+    et toute l'année. Une matière qui n'est pas enseignée dans la classe choisie est remplacée par
+    la première de la classe. Renvoie (formulaire, classe, matière, semin, semax, tri, toute l'année)."""
+    filtres, premiere, derniere = periode_par_defaut(request.GET)
+    session = request.session
+    if not any(request.GET.get(cle, '').strip() for cle in ('du', 'au', 'annee')):
+        for cle, nom in (('du', 'semin'), ('au', 'semax')):  # période mémorisée
+            semaine = _parmi(Semaine.objects.all(), session.get(nom))
+            if semaine:
+                filtres[cle] = semaine.numero
+    classes = Classe.objects.order_by('nom')
+    classe = _parmi(classes, filtres.get('classe')) or _parmi(classes, session.get('classe')) or classes.first()
+    matieres = classe.matieres.order_by('nom', 'lv', 'temps') if classe else Matiere.objects.none()
+    matiere = _parmi(matieres, filtres.get('matiere')) or _parmi(matieres, session.get('matiere')) or matieres.first()
+    filtres['classe'] = classe.pk if classe else ''
+    filtres['matiere'] = matiere.pk if matiere else ''
+    if not filtres.get('tri'):
+        filtres['tri'] = TRI_ALPHABETIQUE
+    form = FiltreResultatsSecretariatForm(matieres, filtres)
+    form.is_valid()  # un filtre invalide est ignoré (message dans les résultats), les autres s'appliquent
+    donnees = form.cleaned_data
+    semin, semax = donnees.get('semin') or None, donnees.get('semax') or None
+    if classe and matiere:
+        session['classe'], session['matiere'] = classe.pk, matiere.pk
+        session['semin'], session['semax'] = (semin.pk if semin else None), (semax.pk if semax else None)
+    return (form, classe, matiere, semin, semax, donnees.get('tri') or TRI_ALPHABETIQUE,
+            semin == premiere and semax == derniere)
+
 
 @user_passes_test(is_secret, login_url='login_secret')
-def resultatcsv(request,id_classe,id_matiere,id_semin,id_semax):
-    """Renvoie le fichier CSV des résultats de la classe dont l'id est id_classe, dans la matière dont l'id est id_matiere
-    entre les semaines dont l'id est id_semin et id_semax"""
-    classe=get_object_or_404(Classe,pk=id_classe)
-    matiere = get_object_or_404(Matiere,pk=id_matiere)
-    semin = get_object_or_404(Semaine,pk=id_semin)
-    semax = get_object_or_404(Semaine,pk=id_semax)
-    generateur = Note.objects.classe2resultat(matiere,classe,semin,semax)
-    semaines = next(generateur)
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="resultats_{}_{}.csv"'.format(classe.nom,matiere.nom)
-    writer = csv.writer(response)
-    writer.writerow(['Élève','rang','moyenne']+['S{}'.format(semaine.numero) for semaine in semaines])
-    notation = {i:str(i) for i in range(21)}
-    notation[21]="n.n."
-    notation[22]="abs"
-    for note in generateur:
-        writer.writerow([note['eleve'],note['rang'],note['moyenne']]+["|".join([notation[note['note']] for note in value]) for value in note['semaine']])
-    return response
+def resultats(request):
+    """Résultats d'une classe dans une matière (accueil/resultats.py) : marge (classe, matière,
+    période, ordre, exports) et tableau des notes par semaine. Formulaire en GET ; htmx : seuls les
+    résultats sont rechargés, avec la liste des matières de la classe et les exports « hors bande »."""
+    form, classe, matiere, semin, semax, tri, toute_annee = _filtres_resultats(request)
+    parametres = urlencode({'classe': classe.pk if classe else '', 'matiere': matiere.pk if matiere else '',
+                            'du': semin.numero if semin else '', 'au': semax.numero if semax else '', 'tri': tri})
+    contexte = {
+        'classe': classe, 'matiere': matiere, 'form': form, 'semin': semin, 'semax': semax, 'tri': tri,
+        'resultats': resultats_classe(matiere, classe, semin, semax, tri) if matiere else None,
+        'toute_annee': toute_annee, 'semaines': donnees_semaines(), 'parametres': parametres,
+        'url_page': reverse('resultats_secret'),
+        'url_csv': reverse('resultatexport_secret', args=['csv']) if matiere else None,
+        'url_xlsx': reverse('resultatexport_secret', args=['xlsx']) if matiere else None,
+        'partiel': est_htmx(request) and not request.headers.get('HX-History-Restore-Request'),
+        'stats': None,
+    }
+    return rendre(request, 'secretariat/resultats.html', contexte, fragment='partials/resultats/resultats.html')
+
+
+@user_passes_test(is_secret, login_url='login_secret')
+def resultatExport(request, format_):
+    """Fichier CSV ou Excel des résultats affichés (mêmes classe, matière, période et ordre)."""
+    form, classe, matiere, semin, semax, tri, _ = _filtres_resultats(request)
+    if not matiere:
+        raise Http404
+    return exporter(format_, classe, matiere, semin, semax, tri)
+
+
+@user_passes_test(is_secret, login_url='login_secret')
+def resultatcsv(request, id_classe, id_matiere, id_semin, id_semax):
+    """Ancienne adresse de l'export CSV : redirige vers le nouvel export."""
+    semin = get_object_or_404(Semaine, pk=id_semin)
+    semax = get_object_or_404(Semaine, pk=id_semax)
+    return redirect(reverse('resultatexport_secret', args=['csv']) + '?' + urlencode(
+        {'classe': id_classe, 'matiere': id_matiere, 'du': semin.numero, 'au': semax.numero}))
 
 @user_passes_test(is_secret, login_url='login_secret')
 def information(request):

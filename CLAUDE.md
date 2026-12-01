@@ -22,7 +22,7 @@ garder cette langue.
 
 - Interpréteur : `.venv\python.exe` (environnement conda, Python 3.12). Le `python` du système est
   un Miniconda 3.8, trop ancien pour Django 5 : toujours passer par `.venv`.
-- Dépendances : `requirements.txt` (Django 5.2 LTS, nh3, reportlab, pillow, qrcode, unidecode, pexpect).
+- Dépendances : `requirements.txt` (Django 5.2 LTS, nh3, openpyxl, reportlab, pillow, qrcode, unidecode, pexpect).
 - `ecolle/config.py` et `ecolle/debug.py` sont locaux et ignorés par git : base SQLite
   `db.sqlite3`, `DEBUG = True`. Les valeurs par défaut sont dans `ecolle/config_default.py`.
 - **Lanceur** : `lancer-ecolle.bat` (double-clic) → `outils/lanceur.py` : migre la base, crée les
@@ -64,7 +64,9 @@ garder cette langue.
     (lot 1c) ; `test_prevues` : semaines modèles et colles prévues (lot 1d) ;
     `test_messagerie_interface` : règles des destinataires, boîte, lecture, réponses (lot 2) ;
     `test_profil` : page « Mon compte » et bascule du thème (lot 3) ; `test_notes_eleve` : page des
-    notes de l'élève (bilan + détail, filtres) et rubriques masquées du menu de l'élève.
+    notes de l'élève (bilan + détail, filtres) et rubriques masquées du menu de l'élève ;
+    `test_resultats` : pages « Résultats » du colleur et du secrétariat, exports CSV / Excel
+    (noms piégés).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -179,6 +181,15 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
   `donnees = donnees_semaines()` (`accueil/semaines.py`). Changer la semaine par programme :
   `ecolle.changerSemaine(champ, numero)` (déclenche `change`). Exemples : « Nouvelle colle »
   (colleur), page des notes de l'élève (période « Du / Au »).
+- **Période « Du / Au »** d'une page de consultation : formulaire qui hérite de
+  `accueil.semaines.FormulairePeriode` (`semin` / `semax` dans `cleaned_data`), paramètres
+  passés par `periode_par_defaut(request.GET)` (vide = toute l'année, `annee=1`), bouton
+  « Toute l'année » géré par `public/javascript/periode.js`. Exemples : notes de l'élève,
+  résultats d'une classe (`templates/partials/resultats/`).
+- **Exports CSV / Excel** : `accueil/exports.py` (`reponse_csv`, `reponse_xlsx`,
+  `nom_de_fichier`), à utiliser pour tout nouvel export de tableau : CSV lisible par Excel en
+  français (BOM, « ; », virgule décimale), Excel avec de vrais nombres, formules neutralisées. Les
+  anciens exports CSV (colloscope, ramassage, groupes…) ne l'utilisent pas encore.
 - **Filtres d'une page de consultation** (exemple : `eleve/notes.html`) : formulaire en GET avec
   `hx-get`, `hx-trigger="change"` et `hx-push-url="true"` ; la vue renvoie les résultats seuls,
   ou aussi la marge des filtres quand la requête vise une zone plus large (en-tête `HX-Target`).

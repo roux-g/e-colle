@@ -370,7 +370,7 @@ Aucun changement de modèle ; l'API mobile renvoie exactement la même chose (`b
     (`hx-trigger="change"`) et met à jour l'adresse (`hx-push-url`) : un favori garde le filtre.
     Sans JavaScript, un bouton « Afficher ». Bouton à bascule **« Toute l'année »** sous le titre
     « Période » : enfoncé tant que la période couvre toute l'année, relâché dès qu'on change la
-    semaine de début ou de fin (`public/javascript/notes_eleve.js` ; sans JavaScript, un bouton
+    semaine de début ou de fin (`public/javascript/notes_eleve.js`, devenu `periode.js` en section 19 ; sans JavaScript, un bouton
     d'envoi `annee=1`).
   - **Bilan** : les colonnes d'origine sans l'écart-type. Toutes les valeurs (moyenne, moyenne de
     classe, rang, min, max, nombre de notes) sont calculées sur la période choisie. Un clic sur
@@ -402,6 +402,60 @@ Aucun changement de modèle ; l'API mobile renvoie exactement la même chose (`b
   aérées). La colonne Programme de l'agenda est masquée quand aucune colle affichée n'a de
   programme (vue `colleur.views.agenda`, `avec_programmes`).
 - Tests : `tests/test_notes_eleve.py` ; compléments dans `test_agenda.py` et `test_notes_tableau.py`.
+
+## 19. Résultats d'une classe (hors lots, commit « Résultats : nouvelle page, exports CSV corrigé et Excel »)
+
+Pages « Résultats » du colleur (`colleur.views.resultat`) et du secrétariat
+(`secretariat.views.resultats`), qui étaient encore les pages d'origine. Aucun changement de
+modèle ; nouvelle dépendance `openpyxl` (exports Excel).
+
+- **Calcul commun** : `accueil/resultats.py` (`resultats_classe`, `statistiques_colleurs`)
+  remplace `Note.objects.classe2resultat` et `nbSemaines`, supprimés. Trois requêtes au lieu
+  d'une par élève et par semaine (300 pour la classe de démonstration, plus de 1 300 pour une
+  classe de 45 élèves sur 30 semaines). Mêmes règles : élèves actuels de la classe, une colonne
+  par semaine ayant des notes, moyenne des notes chiffrées, rangs avec ex aequo. Différence : une
+  semaine où seul un « élève fictif » a été noté n'a plus de colonne (elle était vide).
+- **Page** (gabarits communs `templates/partials/resultats/`, le gabarit de chaque rôle ne porte
+  que le titre) : marge comme sur la page des notes de l'élève, formulaire **en GET**
+  (`FiltreResultatsForm` ; secrétariat : `FiltreResultatsSecretariatForm`, avec classe et
+  matière) : période « Du / Au » (sélecteur de semaine commun, « Toute l'année »), **ordre des
+  élèves** (alphabétique, sans tenir compte des majuscules ni des accents, ou par moyenne, élèves
+  sans moyenne à la fin), exports. Chaque changement recharge les résultats par htmx et met à jour
+  l'adresse ; les blocs de la marge qui en dépendent (liens d'export, matières de la classe pour
+  le secrétariat) reviennent « hors bande ». Sans JavaScript, bouton « Afficher ».
+  - Tableau centré, ajusté à son contenu, qui défile dans son cadre quand il y a beaucoup de
+    semaines : en-tête fixé en haut, colonnes Élève (NOM Prénom), Rang et Moyenne fixées à gauche
+    (`public/javascript/resultats.js`). Plusieurs notes d'une semaine séparées par « · », n.n. et
+    Abs en couleur ; au survol ou au clavier, infobulle avec le colleur, la note et le
+    commentaire (coin marqué quand il y a un commentaire).
+  - Professeurs de la classe : statistiques des colleurs (moyenne, min, max, écart-type, heures,
+    ligne « Ensemble ») sur la période choisie, et exports. Secrétariat : exports, pas de
+    statistiques (comme avant). Le secrétariat retrouve sa dernière classe, matière et période
+    (session), comme avant.
+  - Anciennes adresses : `resultat2_colleur` (semaines par identifiants) et les deux anciens CSV
+    (`resultatcsv_colleur`, `resultatcsv_secret`) redirigent vers les nouvelles.
+- **Exports** (`accueil/exports.py`, réutilisable pour d'autres tableaux) :
+  - **Excel** (`openpyxl`) : vrais nombres (moyenne au format `0.00`, note seule d'une semaine en
+    nombre, plusieurs notes ou Abs en texte), en-tête en gras avec filtres, volets figés sur les
+    colonnes Nom, Prénom, Rang, Moyenne, largeurs ajustées ;
+  - **CSV** corrigé : il n'avait pas de BOM (Excel le lisait en Windows-1252 : accents et
+    caractères non latins illisibles), utilisait la virgule comme séparateur (tout dans la
+    colonne A d'un Excel en français) et le point décimal avec 16 chiffres (moyennes lues comme
+    du texte, voire comme des dates : 14.8 → 14 août). Désormais : UTF-8 avec BOM, « ; », virgule
+    décimale, moyennes à deux décimales, noms mis en forme (NOM, Prénom) et sans retours à la
+    ligne parasites ;
+  - dans les deux : colonnes Nom, Prénom, Rang, Moyenne, S1…, période et ordre affichés, texte
+    commençant par `=`, `+`, `-`, `@` jamais interprété comme une formule, nom de fichier sans
+    caractères interdits (`resultats_MPSI_mathematiques_S1-S30.xlsx`) ;
+  - réservés aux professeurs de la classe **dans la vue** (le CSV n'était protégé que par le lien
+    caché).
+- **Communs aux pages de consultation** : `accueil.semaines.FormulairePeriode` (champs « du » /
+  « au ») et `periode_par_defaut` (période vide = toute l'année, `annee=1`), utilisés aussi par la
+  page des notes de l'élève ; `notes_eleve.js` devient `public/javascript/periode.js` (bouton
+  « Toute l'année » de tout formulaire de période).
+- Tests : `tests/test_resultats.py` (calcul, tri, nombre de requêtes, filtres, htmx, droits,
+  anciennes adresses, exports avec des noms piégés : accents, ligatures, autres alphabets,
+  guillemets, virgule, point-virgule, retours à la ligne, débuts de formules).
 
 ## Migrations ajoutées
 

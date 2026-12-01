@@ -1,7 +1,7 @@
 #-*- coding: utf-8 -*-
 from django import forms
 from accueil.models import Matiere, DevoirRendu, Planche, Semaine
-from accueil.semaines import ChampSemaine
+from accueil.semaines import FormulairePeriode
 
 class EleveConnexionForm(forms.Form):
 	username = forms.CharField(label="Identifiant")
@@ -41,14 +41,9 @@ class PlancheForm(forms.ModelForm):
 		self.instance.eleve = self.eleve
 		super().save()
 
-class FiltreNotesForm(forms.Form):
-	"""Filtres de la page des notes de l'élève (en GET) : période, par numéros de semaine, et
-	matière. Champ vide = sans limite / toutes les matières. Après validation, cleaned_data contient
-	aussi les semaines « semin » et « semax » (False si sans limite), dans l'ordre chronologique."""
-	du = forms.IntegerField(label="Du", required=False, widget=ChampSemaine({"aria-label": "Première semaine"}),
-		error_messages={"invalid": "Numéro de semaine invalide."})
-	au = forms.IntegerField(label="Au", required=False, widget=ChampSemaine({"aria-label": "Dernière semaine"}),
-		error_messages={"invalid": "Numéro de semaine invalide."})
+class FiltreNotesForm(FormulairePeriode):
+	"""Filtres de la page des notes de l'élève (en GET) : période (accueil.semaines.FormulairePeriode)
+	et matière. Champ vide = sans limite / toutes les matières."""
 
 	def __init__(self, eleve, *args, **kwargs):
 		super().__init__(*args, **kwargs)
@@ -57,30 +52,6 @@ class FiltreNotesForm(forms.Form):
 		self.fields['matiere'] = forms.ModelChoiceField(label="Matière", queryset=matieres, empty_label="Toutes",
 			required=False, error_messages={"invalid_choice": "Matière inconnue."})
 		self.fields['matiere'].label_from_instance = nom_matiere
-
-	def _semaine(self, nom):
-		numero = self.cleaned_data.get(nom)
-		if numero is None:
-			return False
-		semaine = Semaine.objects.filter(numero=numero).first()
-		if semaine is None:
-			raise forms.ValidationError("La semaine {} n'existe pas.".format(numero))
-		return semaine
-
-	def clean_du(self):
-		self.cleaned_data['semin'] = self._semaine('du')
-		return self.cleaned_data['du']
-
-	def clean_au(self):
-		self.cleaned_data['semax'] = self._semaine('au')
-		return self.cleaned_data['au']
-
-	def clean(self):
-		donnees = super().clean()
-		semin, semax = donnees.get('semin'), donnees.get('semax')
-		if semin and semax and semin.lundi > semax.lundi:  # période saisie à l'envers
-			donnees['semin'], donnees['semax'] = semax, semin
-		return donnees
 
 
 def nom_matiere(matiere):

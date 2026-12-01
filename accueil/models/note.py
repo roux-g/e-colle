@@ -50,33 +50,7 @@ class NoteManager(models.Manager):
             return [[note["id"], note["matiere_id"], note["classe_id"], note["note"],  note["commentaire"], note["semaine"], datetime.combine(note["date_colle"],
                 time(note["heure"] // 60, note["heure"] % 60)).replace(tzinfo=timezone.utc).timestamp(), note["eleve_id"], bool(note["rattrapee"])] for note in notes]
 
-    def classe2resultat(self,matiere,classe,semin,semax):
-        semaines = Semaine.objects.filter(semainenote__classe=classe,semainenote__matiere=matiere,lundi__range=(semin.lundi,semax.lundi)).distinct().order_by('lundi')
-        yield semaines
-        listeEleves = list(Eleve.objects.filter(classe=classe).select_related('user'))
-        elevesdict = {eleve.pk:[eleve.user.first_name.title(),eleve.user.last_name.upper(),"",""] for eleve in listeEleves}
-        moyennes = list(Note.objects.exclude(eleve=None).exclude(note__gt=20).filter(matiere=matiere,eleve__classe=classe).filter(semaine__lundi__range=[semin.lundi,semax.lundi]).values('eleve__id','eleve__user__first_name','eleve__user__last_name').annotate(Avg('note')).order_by('eleve__user__last_name','eleve__user__first_name'))
-        moyennes.sort(key=lambda x:x['note__avg'],reverse=True)
-        for i,x in enumerate(moyennes):
-            x['rang']=i+1
-        for i in range(len(moyennes)-1):
-            if moyennes[i]['note__avg']-moyennes[i+1]['note__avg']<1e-6:
-                moyennes[i+1]['rang']=moyennes[i]['rang']
-        for moyenne in moyennes:
-            elevesdict[moyenne['eleve__id']][2:]=[moyenne['note__avg'],moyenne['rang']]
-        eleves = [elevesdict[eleve.pk] for eleve in listeEleves] 
-        for elevemoy,eleve in zip(eleves,listeEleves):
-            note=dict()
-            note['eleve']=eleve
-            note['moyenne']=elevemoy[2]
-            note['rang']=elevemoy[3]
-            note['semaine']=list()
-            for semaine in semaines:
-                note['semaine'].append(Note.objects.filter(eleve=eleve,matiere=matiere,semaine=semaine).values('note','colleur__user__first_name','colleur__user__last_name','commentaire'))
-            yield note
-
-    def nbSemaines(self,matiere,classe,semin,semax):
-        return Semaine.objects.filter(semainenote__classe=classe,semainenote__matiere=matiere,lundi__range=(semin.lundi,semax.lundi)).distinct().count()
+    # les résultats d'une classe (ancien classe2resultat) sont calculés dans accueil/resultats.py
 
     def noteEleve(self,eleve,matiere=None,semin=None,semax=None):
         """Notes de l'élève, de la plus récente à la plus ancienne, éventuellement limitées à une

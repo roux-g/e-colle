@@ -1,0 +1,47 @@
+{% load customfilter %}{% comment %}
+Marge de la page des résultats (colleur et secrétariat) : choix de la classe et de la matière
+(secrétariat seulement : champs classe et matière du formulaire), période, ordre des élèves, exports.
+Le formulaire (GET) ne recharge que les résultats (#resultats-zone) : le champ en cours de saisie
+garde le focus ; les blocs qui en dépendent (exports, liste des matières) reviennent « hors
+bande » avec les résultats. Le calendrier caché du sélecteur de semaine est exclu du déclencheur :
+il change ensuite le champ de semaine. Bouton « Toute l'année » : periode.js (sans JavaScript, un
+autre bouton envoie le formulaire avec annee=1, que la vue traite).
+{% endcomment %}<aside class="col-lg-4 col-xl-3 ec-notes-cote" aria-label="Options d'affichage">
+	<form method="get" action="{{ url_page }}" class="card"
+		hx-get="{{ url_page }}" hx-target="#resultats-zone" hx-push-url="true" hx-sync="this:replace"
+		hx-trigger="change[!target.matches('.ec-calendrier-champ')], submit">
+		<div class="card-body">
+			{% if form.classe %}
+			<div class="mb-3">
+				<label class="ec-bloc-titre" for="{{ form.classe.id_for_label }}"><i class="bi bi-people"></i>Classe</label>
+				{{ form.classe|widget_bootstrap }}
+			</div>
+			{% include 'partials/resultats/matiere.html' %}
+			{% endif %}
+			<fieldset class="mb-3">
+				<legend class="ec-bloc-titre"><i class="bi bi-calendar-range"></i>Période</legend>
+				<button type="button" class="btn btn-sm btn-outline-secondary ec-bouton-bascule mb-2{% if toute_annee %} active{% endif %}"
+					aria-pressed="{% if toute_annee %}true{% else %}false{% endif %}" data-ec-toute-annee data-ec-js>Toute l'année</button>
+				{% comment %}sans JavaScript : un bouton d'envoi (avec JavaScript, htmx joindrait annee=1 aux requêtes suivantes){% endcomment %}
+				<button type="submit" name="annee" value="1" class="btn btn-sm btn-outline-secondary ec-bouton-bascule mb-2{% if toute_annee %} active{% endif %}" data-ec-sans-js>Toute l'année</button>
+				<div class="ec-periode">
+					<label for="{{ form.du.id_for_label }}">Du</label>
+					{% include "partials/semaine.html" with champ=form.du donnees="semaines-donnees" calendrier=True etiquette="première semaine" %}
+					<label for="{{ form.au.id_for_label }}">Au</label>
+					{% include "partials/semaine.html" with champ=form.au donnees="semaines-donnees" calendrier=True etiquette="dernière semaine" %}
+				</div>
+			</fieldset>
+			<fieldset>
+				<legend class="ec-bloc-titre"><i class="bi bi-sort-down"></i>Ordre des élèves</legend>
+				<div class="btn-group btn-group-sm ec-tri" role="group">
+					{% for choix in form.tri %}
+					<input type="radio" class="btn-check" name="{{ choix.data.name }}" id="{{ choix.id_for_label }}" value="{{ choix.data.value }}" autocomplete="off"{% if choix.data.selected %} checked{% endif %}>
+					<label class="btn btn-outline-secondary" for="{{ choix.id_for_label }}">{% if choix.data.value == 'moyenne' %}<i class="bi bi-trophy"></i>{% else %}<i class="bi bi-sort-alpha-down"></i>{% endif %}{{ choix.choice_label }}</label>
+					{% endfor %}
+				</div>
+			</fieldset>
+			<button type="submit" class="btn btn-primary btn-sm mt-3" data-ec-sans-js>Afficher</button>
+			{% include 'partials/resultats/exports.html' %}
+		</div>
+	</form>
+</aside>

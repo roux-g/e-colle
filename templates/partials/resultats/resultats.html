@@ -1,0 +1,103 @@
+{% load customfilter %}
+{% comment %}
+Résultats d'une classe dans une matière (contenu de #resultats-zone ; accueil/resultats.py) :
+tableau élèves × semaines, puis statistiques des colleurs (professeurs de la classe). Renvoyé seul
+par htmx quand le formulaire de la marge change, avec les blocs de la marge qui en dépendent
+(exports ; matières de la classe pour le secrétariat), « hors bande ».
+Colonnes Élève, Rang et Moyenne fixées à gauche quand le tableau défile (resultats.js) ; une case
+non vide ouvre une infobulle (colleur, note, commentaire), marquée d'un coin s'il y a un commentaire.
+{% endcomment %}{% if form.errors %}
+<div class="alert alert-warning py-2" role="alert">
+	<i class="bi bi-exclamation-triangle"></i>{% for champ in form %}{% for erreur in champ.errors %}{{ erreur }} {% endfor %}{% endfor %}Ce choix est ignoré.
+</div>
+{% endif %}
+{% if not matiere %}
+<p class="text-body-secondary">Choisissez une classe et une matière.</p>
+{% else %}
+<p class="ec-resultats-resume">
+	<span class="ec-puce" style="background:{{ matiere.couleur }}"></span><strong>{{ classe.nom }} · {{ matiere.nomcomplet|default:matiere.nom|title }}</strong>
+	<span class="text-body-secondary">· {% if semin and semax %}semaines {{ semin.numero }} à {{ semax.numero }}{% else %}toute l'année{% endif %} · {{ resultats.lignes|length }} élève{{ resultats.lignes|length|pluralize }} · {{ resultats.nb_notes }} note{{ resultats.nb_notes|pluralize }}</span>
+</p>
+{% if resultats.lignes %}
+<div class="ec-notes-cadre ec-cadre-ajuste ec-resultats-cadre">
+	<table class="table table-sm align-middle mb-0 ec-tableau-notes ec-tableau-resultats">
+		<thead>
+			<tr>
+				<th scope="col" class="ec-fixe">Élève</th>
+				<th scope="col" class="ec-fixe text-center">Rang</th>
+				<th scope="col" class="ec-fixe ec-fixe-dernier text-center">Moyenne</th>
+				{% for semaine in resultats.semaines %}
+				<th scope="col" class="text-center" title="Semaine du {{ semaine.lundi|date:'j F' }}">S{{ semaine.numero }}</th>
+				{% endfor %}
+			</tr>
+		</thead>
+		<tbody>
+			{% for ligne in resultats.lignes %}
+			<tr>
+				<th scope="row" class="ec-fixe ec-cellule-eleve fw-normal"><span class="fw-semibold">{{ ligne.nom }}</span> {{ ligne.prenom }}</th>
+				<td class="ec-fixe text-center text-nowrap">{% if ligne.rang %}{{ ligne.rang }}<sup>{% if ligne.rang == 1 %}er{% else %}e{% endif %}</sup>{% else %}<span class="text-body-secondary">–</span>{% endif %}</td>
+				<td class="ec-fixe ec-fixe-dernier text-center fw-semibold">{% if ligne.moyenne is not None %}{{ ligne.moyenne|floatformat:"1" }}{% else %}<span class="text-body-secondary fw-normal" title="Aucune note chiffrée">–</span>{% endif %}</td>
+				{% for case in ligne.cases %}
+				{% if case %}
+				<td class="ec-case{% if case.commentee %} ec-case-commentee{% endif %}" tabindex="0" data-ec-infobulle="{{ case.infobulle }}">{% for note in case %}{% if not forloop.first %}<span class="ec-case-separateur" aria-hidden="true">·</span>{% endif %}{% if note.note == 21 %}<span class="ec-case-nn" title="Non noté">n.n.</span>{% elif note.note == 22 %}<span class="ec-case-abs" title="Absent">Abs</span>{% else %}{{ note.note }}{% endif %}{% endfor %}</td>
+				{% else %}
+				<td class="ec-case"></td>
+				{% endif %}
+				{% endfor %}
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+</div>
+{% else %}
+<p class="text-body-secondary">Aucun élève dans cette classe.</p>
+{% endif %}
+
+{% if stats is not None %}
+<section class="mt-4" aria-labelledby="titre-stats">
+	<h2 class="ec-notes-section justify-content-center" id="titre-stats">Statistiques des colleurs</h2>
+	{% if stats %}
+	<div class="ec-notes-cadre ec-cadre-ajuste">
+		<table class="table table-sm align-middle mb-0 ec-tableau-notes">
+			<thead>
+				<tr>
+					<th scope="col">Colleur</th>
+					<th scope="col" class="text-center">Moyenne</th>
+					<th scope="col" class="text-center">Min</th>
+					<th scope="col" class="text-center">Max</th>
+					<th scope="col" class="text-center"><abbr title="Écart-type">σ</abbr></th>
+					<th scope="col" class="text-center">Heures</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr class="ec-ligne-total">
+					<th scope="row">Ensemble</th>
+					<td class="text-center">{{ stat_global.moyenne|floatformat:"1"|default:"–" }}</td>
+					<td class="text-center">{{ stat_global.minimum|default_if_none:"–" }}</td>
+					<td class="text-center">{{ stat_global.maximum|default_if_none:"–" }}</td>
+					<td class="text-center">{{ stat_global.ecart_type|floatformat:"1"|default:"–" }}</td>
+					<td class="text-center">{{ stat_global.heures|heurecolle }}</td>
+				</tr>
+				{% for ligne in stats %}
+				<tr>
+					<th scope="row" class="fw-normal text-nowrap">{{ ligne.nom|default:"Colleur inconnu" }}</th>
+					<td class="text-center">{{ ligne.moyenne|floatformat:"1"|default:"–" }}</td>
+					<td class="text-center">{{ ligne.minimum|default_if_none:"–" }}</td>
+					<td class="text-center">{{ ligne.maximum|default_if_none:"–" }}</td>
+					<td class="text-center">{{ ligne.ecart_type|floatformat:"1"|default:"–" }}</td>
+					<td class="text-center">{{ ligne.heures|heurecolle }}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<p class="text-body-secondary text-center">Aucune colle sur cette période.</p>
+	{% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% if partiel %}
+{% include 'partials/resultats/exports.html' with oob=True %}
+{% if form.classe %}{% include 'partials/resultats/matiere.html' with oob=True %}{% endif %}
+{% endif %}

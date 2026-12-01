@@ -3,7 +3,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login
 from eleve.forms import EleveConnexionForm, MatiereForm, CopieForm, PlancheForm, FiltreNotesForm, nom_matiere
 from accueil.htmx import rendre
-from accueil.semaines import donnees_semaines
+from accueil.semaines import donnees_semaines, periode_par_defaut
 from urllib.parse import urlencode
 from colleur.forms import SemaineForm
 from accueil.models import Matiere, Note, Programme, Colle, Semaine, Groupe, Devoir, DevoirRendu, TD, Cours, Document, Config, Planche
@@ -57,16 +57,7 @@ def note(request):
 	eleve = request.user.eleve
 	# période par défaut (champ absent ou vide) : toute l'année, de la première à la dernière semaine ;
 	# annee=1 : bouton « Toute l'année » de la marge, sans JavaScript
-	filtres = request.GET.copy()
-	premiere, derniere = Semaine.objects.order_by('lundi').first(), Semaine.objects.order_by('lundi').last()
-	if filtres.pop('annee', None):
-		filtres.pop('du', None)
-		filtres.pop('au', None)
-	if premiere:
-		if not filtres.get('du', '').strip():
-			filtres['du'] = premiere.numero
-		if not filtres.get('au', '').strip():
-			filtres['au'] = derniere.numero
+	filtres, premiere, derniere = periode_par_defaut(request.GET)
 	form = FiltreNotesForm(eleve, filtres)
 	form.is_valid()  # un filtre invalide est ignoré (message dans les résultats), les autres s'appliquent
 	donnees = form.cleaned_data

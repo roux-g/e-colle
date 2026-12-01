@@ -495,6 +495,39 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-lien-matiere-icone { margin-left: .4rem; font-size: .75rem; opacity: 0; }
 .ec-lien-matiere:hover .ec-lien-matiere-icone, .ec-lien-matiere:focus-visible .ec-lien-matiere-icone { opacity: 1; }
 
+/* 3.o Résultats d'une classe (partials/resultats/ ; resultats.js) : marge de 3.n, cadre de 3.j.
+   Grand tableau (une colonne par semaine) : il défile dans son cadre, en-tête fixé en haut et
+   colonnes Élève, Rang, Moyenne (.ec-fixe) fixées à gauche ; les cellules fixes ont un fond opaque. */
+.ec-resultats-zone { min-width: 0; }
+.ec-resultats-resume { text-align: center; margin-bottom: .75rem; }
+.ec-resultats-resume .ec-puce { margin-right: .4rem; }
+.ec-tri .btn-check:checked + .btn { background: var(--ec-accent); border-color: var(--ec-accent); color: #fff; }
+[data-bs-theme="dark"] .ec-tri .btn-check:checked + .btn { color: #10131a; }
+.ec-exports { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--ec-bordure); }
+.ec-resultats-cadre { overflow: auto; }
+@media (min-width: 992px) { .ec-resultats-cadre { max-height: calc(100vh - 8rem); } }
+.ec-tableau-resultats { border-collapse: separate; border-spacing: 0; }
+.ec-tableau-resultats > :not(caption) > * > * { background-color: var(--ec-surface); }
+.ec-tableau-resultats > tbody > tr:nth-child(even) > * { background-color: var(--ec-surface-2); }
+.ec-tableau-resultats > tbody > tr:hover > * { background-color: var(--ec-entete-fond); }
+.ec-tableau-resultats thead th { position: sticky; top: 0; z-index: 2; background-color: var(--ec-entete-fond); }
+.ec-tableau-resultats .ec-fixe { position: sticky; left: 0; z-index: 1; }
+.ec-tableau-resultats thead .ec-fixe { z-index: 3; }
+.ec-tableau-resultats .ec-fixe-dernier { box-shadow: inset -1px 0 0 var(--ec-bordure); }
+.ec-tableau-resultats .ec-case { text-align: center; white-space: nowrap; min-width: 3rem; position: relative; }
+.ec-tableau-resultats .ec-case[tabindex] { cursor: default; }
+.ec-tableau-resultats .ec-case[tabindex]:focus-visible { outline: 2px solid var(--ec-accent); outline-offset: -2px; }
+/* coin marqué : la case a un commentaire (comme dans un tableur) */
+.ec-case-commentee::after {
+	content: ""; position: absolute; top: 0; right: 0;
+	border-style: solid; border-width: 0 .45rem .45rem 0; border-color: transparent var(--ec-accent) transparent transparent;
+}
+.ec-case-separateur { margin: 0 .3rem; color: var(--ec-texte-doux); }
+.ec-case-nn { color: var(--ec-texte-doux); font-size: .8rem; }
+.ec-case-abs { color: var(--bs-warning-text-emphasis); font-size: .8rem; font-weight: 600; }
+.ec-ligne-total > * { font-weight: 600; }
+.ec-infobulle-notes .tooltip-inner { white-space: pre-line; text-align: left; max-width: 22rem; }
+
 /* ---------- 4. Connexion ---------- */
 
 .ec-page-connexion .ec-main { display: flex; align-items: flex-start; justify-content: center; padding-top: clamp(1.5rem, 8vh, 5rem); }
