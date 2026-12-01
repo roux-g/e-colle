@@ -423,8 +423,9 @@ modèle ; nouvelle dépendance `openpyxl` (exports Excel).
   sans moyenne à la fin), exports. Chaque changement recharge les résultats par htmx et met à jour
   l'adresse ; les blocs de la marge qui en dépendent (liens d'export, matières de la classe pour
   le secrétariat) reviennent « hors bande ». Sans JavaScript, bouton « Afficher ».
-  - Tableau centré, ajusté à son contenu, qui défile dans son cadre quand il y a beaucoup de
-    semaines : en-tête fixé en haut, colonnes Élève (NOM Prénom), Rang et Moyenne fixées à gauche
+  - Tableau centré, ajusté à son contenu, toutes les lignes visibles ; quand il y a beaucoup de
+    semaines, il défile horizontalement dans son cadre, colonnes Élève (NOM Prénom), Rang et
+    Moyenne fixées à gauche
     (`public/javascript/resultats.js`). Plusieurs notes d'une semaine séparées par « · », n.n. et
     Abs en couleur ; au survol ou au clavier, infobulle avec le colleur, la note et le
     commentaire (coin marqué quand il y a un commentaire).
@@ -453,7 +454,21 @@ modèle ; nouvelle dépendance `openpyxl` (exports Excel).
   « au ») et `periode_par_defaut` (période vide = toute l'année, `annee=1`), utilisés aussi par la
   page des notes de l'élève ; `notes_eleve.js` devient `public/javascript/periode.js` (bouton
   « Toute l'année » de tout formulaire de période).
-- Tests : `tests/test_resultats.py` (calcul, tri, nombre de requêtes, filtres, htmx, droits,
+- **Tous les autres exports CSV** passent par `accueil/exports.py` (même format : BOM, « ; »,
+  virgule décimale, formules neutralisées, nom de fichier sûr) : groupes (`mixtegroupecsv`, qui
+  plantait pour un groupe vide d'une classe à semestres), colloscope (`mixteCSV`), notes du
+  secrétariat (`compta`), ramassages par colleur et par classe (heures en nombres, reconnues par
+  le tableur ; un `print` de débogage retiré), fichier de publipostage du zip ECTS
+  (`pdf.publipostage`). Le fichier des identifiants créé par `motdepasse.js` (ajout d'élèves ou de
+  colleurs) suit les mêmes règles et s'appelle `identifiants.csv` (au lieu de `test.csv`).
+- **Import du colloscope** : accepte ses exports actuels (« ; »), les anciens (« , ») et un
+  fichier réenregistré par Excel en français (« ; », Windows-1252), par `lire_csv`. L'import de
+  colleurs par l'administrateur accepte un fichier avec BOM (comme celui des élèves).
+- Page « Résultats » : sans sous-titre explicatif ; le tableau ne défile plus verticalement dans
+  son cadre (toutes les lignes visibles), seulement horizontalement.
+- Tests : `tests/test_exports.py` (format de chaque export, lecture des différents CSV,
+  aller-retour export / import du colloscope) ;
+  `tests/test_resultats.py` (calcul, tri, nombre de requêtes, filtres, htmx, droits,
   anciennes adresses, exports avec des noms piégés : accents, ligatures, autres alphabets,
   guillemets, virgule, point-virgule, retours à la ligne, débuts de formules).
 

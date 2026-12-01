@@ -66,7 +66,8 @@ garder cette langue.
     `test_profil` : page « Mon compte » et bascule du thème (lot 3) ; `test_notes_eleve` : page des
     notes de l'élève (bilan + détail, filtres) et rubriques masquées du menu de l'élève ;
     `test_resultats` : pages « Résultats » du colleur et du secrétariat, exports CSV / Excel
-    (noms piégés).
+    (noms piégés) ; `test_exports` : format des autres exports CSV, aller-retour export / import
+    du colloscope.
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -188,8 +189,10 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
   résultats d'une classe (`templates/partials/resultats/`).
 - **Exports CSV / Excel** : `accueil/exports.py` (`reponse_csv`, `reponse_xlsx`,
   `nom_de_fichier`), à utiliser pour tout nouvel export de tableau : CSV lisible par Excel en
-  français (BOM, « ; », virgule décimale), Excel avec de vrais nombres, formules neutralisées. Les
-  anciens exports CSV (colloscope, ramassage, groupes…) ne l'utilisent pas encore.
+  français (BOM, « ; », virgule décimale), Excel avec de vrais nombres, formules neutralisées. Tous
+  les exports CSV du site l'utilisent (résultats, groupes, colloscope, compta, ramassages, fichier
+  de publipostage ECTS ; `motdepasse.js` suit les mêmes règles en JavaScript). Pour lire un CSV
+  déposé : `lire_csv` (« ; » ou « , », UTF-8 ou Windows-1252), comme l'import du colloscope.
 - **Filtres d'une page de consultation** (exemple : `eleve/notes.html`) : formulaire en GET avec
   `hx-get`, `hx-trigger="change"` et `hx-push-url="true"` ; la vue renvoie les résultats seuls,
   ou aussi la marge des filtres quand la requête vise une zone plus large (en-tête `HX-Target`).

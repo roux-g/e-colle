@@ -13,7 +13,7 @@ Dans les deux cas, un texte qui commence par =, +, -, @ n'est jamais interprét�
 """
 import csv
 import re
-from io import BytesIO
+from io import BytesIO, StringIO
 
 from django.http import HttpResponse
 from django.utils.http import content_disposition_header
@@ -59,20 +59,36 @@ def _cellule_csv(valeur):
     return texte_cellule(" ".join(str(valeur).split()))
 
 
-def reponse_csv(nom, entetes, lignes):
-    """Fichier CSV (UTF-8 avec BOM, « ; », virgule décimale) en pièce jointe. Les nombres à
-    virgule sont arrondis à deux décimales."""
-    tampon = [""]
-
-    class _Ecrivain:
-        def write(self, texte):
-            tampon.append(texte)
-
-    ecrivain = csv.writer(_Ecrivain(), delimiter=";", lineterminator="\r\n")
+def contenu_csv(entetes, lignes):
+    """Contenu d'un fichier CSV (octets) : UTF-8 avec BOM, « ; », virgule décimale. Valeurs :
+    None (case vide), entier, nombre à virgule (arrondi à deux décimales) ou texte (sur une
+    seule ligne, neutralisé s'il ressemble à une formule)."""
+    tampon = StringIO()
+    ecrivain = csv.writer(tampon, delimiter=";", lineterminator="\r\n")
     ecrivain.writerow([_cellule_csv(v) for v in entetes])
     for ligne in lignes:
         ecrivain.writerow([_cellule_csv(v) for v in ligne])
-    return _piece_jointe("".join(tampon).encode("utf-8-sig"), "text/csv; charset=utf-8", nom)
+    return tampon.getvalue().encode("utf-8-sig")
+
+
+def reponse_csv(nom, entetes, lignes):
+    """Fichier CSV (voir contenu_csv) en pièce jointe, sous le nom `nom`."""
+    return _piece_jointe(contenu_csv(entetes, lignes), "text/csv; charset=utf-8", nom)
+
+
+def lire_csv(fichier):
+    """Lignes (listes de textes) d'un fichier CSV déposé, quel que soit le tableur qui l'a
+    enregistré : UTF-8 avec ou sans BOM, sinon Windows-1252 (« CSV » d'Excel en français) ;
+    séparateur « ; » ou « , », deviné d'après la première ligne. Les exports d'e-colle utilisent
+    « ; » depuis la version 3 ; les fichiers plus anciens utilisaient « , »."""
+    octets = fichier.read()
+    try:
+        texte = octets.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        texte = octets.decode("cp1252", errors="replace")
+    premiere = texte.split("\n", 1)[0]
+    separateur = ";" if premiere.count(";") > premiere.count(",") else ","
+    return list(csv.reader(StringIO(texte, newline=""), delimiter=separateur))
 
 
 def _titre_feuille(texte):

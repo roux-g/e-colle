@@ -131,41 +131,30 @@ function createcsv(){
 	var listeclasse = document.querySelectorAll("select[id$=classe]");
 	var listematiere = document.querySelectorAll("select[id$=matiere]");
 	var a = window.document.createElement('a');
-	var innerBlob = "nom,prenom,identifiant";
-	if (matiere){
-		innerBlob+=",matieres,classes";
-	} else {
-		innerBlob+=",classe"
+	// CSV lisible par Excel en français, comme les exports du serveur (accueil/exports.py) :
+	// UTF-8 avec BOM, « ; », champs entre guillemets si besoin, formules neutralisées
+	function cellule(valeur) {
+		var texte = String(valeur).replace(/\s+/g, ' ').trim();
+		if (/^[=+\-@]/.test(texte)) {
+			texte = "'" + texte;
+		}
+		return /[";]/.test(texte) ? '"' + texte.replace(/"/g, '""') + '"' : texte;
 	}
-	innerBlob+=',email,mot de passe\n';
-	if (matiere){
-		for (var i = 0 ; i < listenom.length; i++) {
-			innerBlob += listenom[i].value.toUpperCase()+','+listeprenom[i].value.toLowerCase()+','+listeidentifiant[i].value+',';
-			var classes = ""
-			for (var j = 0; j<listeclasse[i].options.length; j++) {
-				if (listeclasse[i].options[j].selected){
-					classes += listeclasse[i].options[j].innerHTML;
-					classes += "-";
-				}
-			};
-			classes = classes.slice(0,-1);// on retire le dernier "-"
-			var matieres = ""
-			for (var j = 0; j<listematiere[i].options.length; j++) {
-				if (listematiere[i].options[j].selected){
-					matieres += listematiere[i].options[j].innerHTML;
-					matieres += "-";
-				}
-			};
-			matieres = matieres.slice(0,-1);// on retire le dernier "-"
-			innerBlob+= matieres + ',' + classes + ',' + listeemail[i].value + ',' +listemdp[i].value+'\n';
-		};
-	} else {
-		for (var i = 0 ; i < listenom.length; i++) {
-		innerBlob += listenom[i].value.toUpperCase()+','+listeprenom[i].value.toLowerCase()+','+listeidentifiant[i].value+','+listeclasse[i][parseInt(listeclasse[i].selectedIndex)].innerHTML+','+listeemail[i].value+','+listemdp[i].value+'\n';
-		};
+	function ligne(valeurs) {
+		return valeurs.map(cellule).join(';') + '\r\n';
 	}
-	a.href = window.URL.createObjectURL(new Blob([innerBlob], {type: 'text/csv'}));
-	a.download = 'test.csv';
+	function choisis(select) {
+		return Array.prototype.filter.call(select.options, function (o) { return o.selected; })
+			.map(function (o) { return o.textContent; }).join('-');
+	}
+	var innerBlob = ligne(['nom', 'prenom', 'identifiant'].concat(matiere ? ['matieres', 'classes'] : ['classe'], ['email', 'mot de passe']));
+	for (var i = 0 ; i < listenom.length; i++) {
+		var debut = [listenom[i].value.toUpperCase(), listeprenom[i].value.toLowerCase(), listeidentifiant[i].value];
+		var milieu = matiere ? [choisis(listematiere[i]), choisis(listeclasse[i])] : [choisis(listeclasse[i])];
+		innerBlob += ligne(debut.concat(milieu, [listeemail[i].value, listemdp[i].value]));
+	}
+	a.href = window.URL.createObjectURL(new Blob(['﻿' + innerBlob], {type: 'text/csv;charset=utf-8'}));
+	a.download = 'identifiants.csv';
 
 	// Append anchor to body.
 	document.body.appendChild(a);

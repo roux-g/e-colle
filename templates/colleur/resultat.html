@@ -16,7 +16,6 @@ Gabarits communs avec le secrétariat : templates/partials/resultats/.
 <div class="ec-titre">
 	<div>
 		<h1>Résultats de {{ classe.nom }}</h1>
-		<p class="ec-sous-titre"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span> {{ matiere.nomcomplet|default:matiere.nom|title }}<span data-ec-js> · survolez une note pour voir le colleur et son commentaire</span></p>
 	</div>
 </div>
 {% include 'partials/resultats/corps.html' %}

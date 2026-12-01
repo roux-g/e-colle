@@ -848,7 +848,7 @@ class CsvColleurForm(forms.Form):
         # on vérifie qu'il n'y a pas d'incohérence
         if self.cleaned_data['importdirect'] and  (not self.cleaned_data['getidentifiant'] or not self.cleaned_data['getmotdepasse']):
             raise ValidationError("Pour un import direct il faut valider au moins les champs identifiant et mot de passe")
-        with TextIOWrapper(self.cleaned_data['fichier'].file,encoding = 'utf8') as fichiercsv:
+        with TextIOWrapper(self.cleaned_data['fichier'].file,encoding = 'utf-8-sig') as fichiercsv:
             dialect = csv.Sniffer().sniff(fichiercsv.read(4096))
             self.champs = {self.cleaned_data['nom'], self.cleaned_data['prenom']}
             if self.cleaned_data['getemail']:

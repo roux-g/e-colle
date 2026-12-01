@@ -1,5 +1,6 @@
 #-*- coding: utf-8 -*-
 from io import BytesIO
+from accueil.exports import contenu_csv
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.platypus import Table, TableStyle, Image, Frame, Paragraph
@@ -939,7 +940,7 @@ def publipostage(form,classe):
 		I2.drawHeight = 3*cm
 		I2.drawWidth = 3*ratio*cm
 	fichiers = []
-	csv = "nom,prenom,email,credits,attestation\n"
+	lignes_csv = []
 	config = Config.objects.get_config()
 	nomclasse = unidecode(classe.nom).replace(" ","-").replace('*','etoile')
 	for eleve,credit in zip(eleves,credits):
@@ -950,8 +951,8 @@ def publipostage(form,classe):
 			nomfichier2 = unidecode("ATTESTATION_{}_{}_{}.pdf".format(classe.nom.upper(),eleve.user.last_name.upper(),eleve.user.first_name.title())).replace(" ","-").replace('*','etoile')
 			fichiers.append((join("ECTS_{}".format(nomclasse),nomfichier1),pdf1))
 			fichiers.append((join("ECTS_{}".format(nomclasse),nomfichier2),pdf2))
-			csv += "{},{},{},{},{}\n".format(eleve.user.last_name.upper(),eleve.user.first_name.title(),eleve.user.email or "",nomfichier1,nomfichier2)
-	fichiers.append(("publipostage_{}.csv".format(unidecode(classe.nom).replace(" ","-").replace('*','etoile')),bytes(csv,encoding="utf8")))
+			lignes_csv.append([eleve.user.last_name.upper(),eleve.user.first_name.title(),eleve.user.email or "",nomfichier1,nomfichier2])
+	fichiers.append(("publipostage_{}.csv".format(unidecode(classe.nom).replace(" ","-").replace('*','etoile')),contenu_csv(["nom","prenom","email","credits","attestation"], lignes_csv)))  # « ; », BOM : accueil/exports.py
 	fullzip = generate_zip(fichiers)
 	response = HttpResponse(fullzip, content_type='application/force-download')
 	nomfichier = "ECTS_{}.zip".format(nomclasse)

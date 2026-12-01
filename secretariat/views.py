@@ -7,6 +7,7 @@ from colleur.forms import ECTSForm, MatiereECTSForm
 from secretariat.forms import MoisForm, RamassageForm, ColleurSelectForm, FiltreResultatsSecretariatForm
 from accueil.htmx import rendre, est_htmx
 from accueil.resultats import TRI_ALPHABETIQUE, resultats_classe, exporter
+from accueil.exports import reponse_csv
 from accueil.semaines import donnees_semaines, periode_par_defaut
 from django.urls import reverse
 from urllib.parse import urlencode
@@ -368,22 +369,15 @@ def recapitulatif(request):
 
 @user_passes_test(is_secret, login_url='login_secret')
 def compta(request):
+    """Fichier CSV de toutes les notes, par colleur (accueil/exports.py : lisible par Excel en français)."""
     LISTE_NOTES = list(range(21)) + ["n.n","Abs"]
-    notes = Note.objects.select_related("colleur__user","eleve__user", "semaine","classe").order_by('colleur__user__last_name', 'colleur__user__first_name', 'date_colle')
-    nomfichier="compta.csv"
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = "attachment; filename={}".format(nomfichier)
-    writer = csv.writer(response)
-    writer.writerow(["Nom","prénom","Matière","classe","étudiant","semaine","date","heure","note","temps (min)"])
-    for note in notes:
-        # writer.writerow([note["colleur__user__last_name"].upper(), note["colleur__user__first_name"].title(), note["matiere__nom"].title(),
-        #     "élève fictif" if note["eleve"] is None else "{} {}".format(note["eleve__user__last_name"].upper,note["eleve__user__first_name"].title()),
-        #     note["semaine__numero"], note["date_colle"].strftime("%d/%m/%Y"), "{}h{:02d}".format(note["heure"]//60,note["heure"]%60), LISTE_NOTES[note["note"]]])
-        writer.writerow([note.colleur.user.last_name.upper(), note.colleur.user.first_name.title(), note.matiere.nom.title(), note.classe.nom,
-            "élève fictif" if note.eleve is None else "{} {}".format(note.eleve.user.last_name.upper(),note.eleve.user.first_name.title()),
-            note.semaine.numero, note.date_colle.strftime("%d/%m/%Y"), "{}h{:02d}".format(note.heure//60,note.heure%60), LISTE_NOTES[note.note], note.matiere.temps])
-
-    return response
+    notes = Note.objects.select_related("colleur__user","eleve__user", "semaine","classe","matiere").order_by('colleur__user__last_name', 'colleur__user__first_name', 'date_colle')
+    entetes = ["Nom","prénom","Matière","classe","étudiant","semaine","date","heure","note","temps (min)"]
+    lignes = ([note.colleur.user.last_name.upper(), note.colleur.user.first_name.title(), note.matiere.nom.title(), note.classe.nom,
+               "élève fictif" if note.eleve is None else "{} {}".format(note.eleve.user.last_name.upper(),note.eleve.user.first_name.title()),
+               note.semaine.numero, note.date_colle.strftime("%d/%m/%Y"), "{}h{:02d}".format(note.heure//60,note.heure%60), LISTE_NOTES[note.note], note.matiere.temps]
+              for note in notes)
+    return reponse_csv("compta.csv", entetes, lignes)
 
 @user_passes_test(is_secret, login_url='login_secret')
 def ramassage(request):
@@ -409,7 +403,6 @@ def ramassageCSV(request,id_ramassage,parMois = 0, full = 0):
     full = int(full)
     ramassage=get_object_or_404(Ramassage,pk=id_ramassage)
     LISTE_MOIS=["","Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"]
-    response = HttpResponse(content_type='text/csv')
     if Ramassage.objects.filter(moisFin__lt=ramassage.moisFin).exists() and not full: #s'il existe un ramassage antérieur
         debut = Ramassage.objects.filter(moisFin__lt=ramassage.moisFin).aggregate(Max('moisFin'))['moisFin__max']
     else:
@@ -417,19 +410,19 @@ def ramassageCSV(request,id_ramassage,parMois = 0, full = 0):
     fin = ramassage.moisFin
     listeDecompte, effectifs = Ramassage.objects.decompteRamassage(ramassage, csv = True, parClasse = False, parMois =parMois, full = full)
     nomfichier="ramassage{}-{}-{}_{}-{}-{}.csv".format(debut.year,debut.month,debut.day,fin.year,fin.month,fin.day)
-    response['Content-Disposition'] = "attachment; filename={}".format(nomfichier)
-    writer = csv.writer(response)
-    writer.writerow(["Matière","Établissement","Grade","Nom","Prénom"]+ (["mois"] if parMois else []) +["{}è. ann.  {}".format(annee,effectif) for annee,effectif in effectifs])
+    entetes = ["Matière","Établissement","Grade","Nom","Prénom"]+ (["mois"] if parMois else []) +["{}è. ann.  {}".format(annee,effectif) for annee,effectif in effectifs]
     LISTE_GRADES=["inconnu","certifié","bi-admissible","agrégé","chaire sup"]
+    lignes = []
+    # heures : nombres (virgule décimale dans le fichier, reconnus par le tableur)
     if parMois:
         for matiere, etablissement, grade, colleur_nom, colleur_prenom, _, moi, heures in listeDecompte:
-            writer.writerow([matiere.title(), etablissement.title(),
-                                LISTE_GRADES[grade], colleur_nom.upper(), colleur_prenom.title(), LISTE_MOIS[moi%12+1]] + ["{:.2f}".format(heures[i]/60).replace('.',',') for i in range(len(effectifs))])
+            lignes.append([matiere.title(), etablissement.title(),
+                           LISTE_GRADES[grade], colleur_nom.upper(), colleur_prenom.title(), LISTE_MOIS[moi%12+1]] + [heures[i]/60 for i in range(len(effectifs))])
     else:
         for matiere, etablissement, grade, colleur_nom, colleur_prenom, _, heures in listeDecompte:
-            writer.writerow([matiere.title(), etablissement.title(),
-                                LISTE_GRADES[grade], colleur_nom.upper(), colleur_prenom.title()] + ["{:.2f}".format(heures[i]/60).replace('.',',') for i in range(len(effectifs))])
-    return response
+            lignes.append([matiere.title(), etablissement.title(),
+                           LISTE_GRADES[grade], colleur_nom.upper(), colleur_prenom.title()] + [heures[i]/60 for i in range(len(effectifs))])
+    return reponse_csv(nomfichier, entetes, lignes)
 
 @user_passes_test(is_secret, login_url='login_secret')
 def ramassagePdf(request, id_ramassage, parMois = 0, full = 0):
@@ -588,52 +581,49 @@ def ramassageCSVParClasse(request, id_ramassage, totalParmois, full = 0):
     else:
         moisDebut = Semaine.objects.aggregate(Min('lundi'))['lundi__min']
     LISTE_MOIS=["","Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"]
-    response = HttpResponse(content_type='text/csv')
     decomptes = Ramassage.objects.decompteRamassage(ramassage, csv = True, parClasse = True, parMois = bool(parmois), full = full)
-    print(decomptes)
     LISTE_GRADES=["inconnu","certifié","bi-admissible","agrégé","chaire sup"]
     nomfichier="ramassageCSVParclasse{}_{}-{}_{}.csv".format(moisDebut.month,moisDebut.year,ramassage.moisFin.month,ramassage.moisFin.year)
-    response['Content-Disposition'] = "attachment; filename={}".format(nomfichier)
-    writer = csv.writer(response)
     entete = ["Classe","Matière","Établissement","Grade","Nom","Prénom","heures"]
     if parmois:
         entete[-1:-1] = ["mois"]
-    writer.writerow(entete)
+    lignes = []
+    vide = [None]*(6+parmois)
+    # heures : nombres (virgule décimale dans le fichier, reconnus par le tableur)
     if not total:
         for decompte in decomptes:
             heures = int(decompte[-1])
-            writer.writerow([decompte[1], decompte[3], decompte[4].title(),
-                            LISTE_GRADES[decompte[5]], decompte[6].upper(), decompte[7].title()] + ([LISTE_MOIS[decompte[9]%12+1]] if parmois else []) + ["{:.2f}".format(heures/60).replace('.',',')])
+            lignes.append([decompte[1], decompte[3], decompte[4].title(),
+                           LISTE_GRADES[decompte[5]], decompte[6].upper(), decompte[7].title()] + ([LISTE_MOIS[decompte[9]%12+1]] if parmois else []) + [heures/60])
     elif len(decomptes) > 0:
         last_classe, last_classe_nom, last_matiere = decomptes[0][0], decomptes[0][1], decomptes[0][3]
         total_classe, total_matiere = 0, 0
         for decompte in decomptes:
             classe, matiere = decompte[0], decompte[3]
-            heures = decompte[-1]
             if matiere != last_matiere or classe != last_classe: # si on change de matière ou de classe, on met le total matière
-                writer.writerow([""]*(6+parmois))
-                writer.writerow([last_classe_nom, "total {}".format(last_matiere.title())]+[""]*(4+parmois) +["{:.2f}".format(total_matiere/60).replace('.',',')])
-                writer.writerow([""]*(6+parmois))
+                lignes.append(vide)
+                lignes.append([last_classe_nom, "total {}".format(last_matiere.title())]+[None]*(4+parmois) +[total_matiere/60])
+                lignes.append(vide)
                 total_classe += total_matiere
                 total_matiere = 0
             if classe != last_classe: # si on change de classe, on met le total classe
-                writer.writerow(["total {}".format(last_classe_nom)]+[""]*(5+parmois) +["{:.2f}".format(total_classe/60).replace('.',',')])
-                writer.writerow([""]*(6+parmois))
-                writer.writerow([""]*(6+parmois))
+                lignes.append(["total {}".format(last_classe_nom)]+[None]*(5+parmois) +[total_classe/60])
+                lignes.append(vide)
+                lignes.append(vide)
                 total_classe = 0
             heures = int(decompte[-1])
-            writer.writerow([decompte[1], decompte[3], decompte[4].title(),
-                        LISTE_GRADES[decompte[5]], decompte[6].upper(), decompte[7].title()] + ([LISTE_MOIS[decompte[-2]%12+1]] if parmois else []) + ["{:.2f}".format(heures/60).replace('.',',')])
+            lignes.append([decompte[1], decompte[3], decompte[4].title(),
+                           LISTE_GRADES[decompte[5]], decompte[6].upper(), decompte[7].title()] + ([LISTE_MOIS[decompte[-2]%12+1]] if parmois else []) + [heures/60])
             total_matiere += heures
             last_classe, last_classe_nom, last_matiere = decompte[0], decompte[1], decompte[3]
-        writer.writerow([""]*(6+parmois))
-        writer.writerow([last_classe_nom, "total {}".format(last_matiere.title())]+[""]*(4+parmois) +["{:.2f}".format(total_matiere/60).replace('.',',')])
-        writer.writerow([""]*(6+parmois))
+        lignes.append(vide)
+        lignes.append([last_classe_nom, "total {}".format(last_matiere.title())]+[None]*(4+parmois) +[total_matiere/60])
+        lignes.append(vide)
         total_classe += total_matiere
-        writer.writerow(["total {}".format(last_classe_nom)]+[""]*(5+parmois) +["{:.2f}".format(total_classe/60).replace('.',',')])
-        writer.writerow([""]*(6+parmois))
-        writer.writerow([""]*(6+parmois))
-    return response
+        lignes.append(["total {}".format(last_classe_nom)]+[None]*(5+parmois) +[total_classe/60])
+        lignes.append(vide)
+        lignes.append(vide)
+    return reponse_csv(nomfichier, entete, lignes)
 
 
 @user_passes_test(is_secret, login_url='login_secret')

@@ -9,7 +9,7 @@ from colleur.forms import SemaineForm, CreneauForm, ColleForm, GroupeForm, Group
 from pdf.pdf import easyPdf
 from reportlab.platypus import Table, TableStyle
 import json
-import csv
+from accueil.exports import nom_de_fichier, reponse_csv
 
 def mixtegroupe(request,classe,groupes):
     lv1 = dict(Matiere.objects.filter(matieresclasse = classe, lv = 1).values_list('pk', 'nom'))
@@ -62,27 +62,21 @@ def mixtegroupeSwap(request, classe):
     return redirect('groupe_colleur' if request.user.colleur else 'groupe_secret', classe.pk)
 
 def mixtegroupecsv(request, classe):
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="groupes_{}.csv"'.format(classe.nom)
-    writer = csv.writer(response,delimiter=";")
+    """Fichier CSV des groupes de la classe (accueil/exports.py : lisible par Excel en français)."""
+    def nom(eleve):
+        return "{} {}".format(eleve.user.last_name.upper(), eleve.user.first_name.title())
+    lignes = []
     if classe.semestres:
-        writer.writerow(["semestre 1","groupe","eleve 1","eleve 2","eleve 3","semestre 2","groupe","eleve 1","eleve 2","eleve 3"])
+        entetes = ["semestre 1", "groupe", "eleve 1", "eleve 2", "eleve 3", "semestre 2", "groupe", "eleve 1", "eleve 2", "eleve 3"]
         for groupe in Groupe.objects.filter(classe = classe).order_by("nom"):
-            row = ["",groupe.nom]
-            for i,eleve in enumerate(groupe.groupeeleve.order_by("user__last_name", "user__first_name")):
-                row.append("{} {}".format(eleve.user.last_name.upper(), eleve.user.first_name.title()))
-            row += [""]*(2-i) + ["",groupe.nom]
-            for eleve in groupe.groupe2eleve.order_by("user__last_name", "user__first_name"):
-                row.append("{} {}".format(eleve.user.last_name.upper(), eleve.user.first_name.title()))
-            writer.writerow(row)
+            eleves = [nom(e) for e in groupe.groupeeleve.order_by("user__last_name", "user__first_name")]
+            eleves2 = [nom(e) for e in groupe.groupe2eleve.order_by("user__last_name", "user__first_name")]
+            lignes.append([None, groupe.nom] + (eleves + [None]*3)[:max(3, len(eleves))] + [None, groupe.nom] + eleves2)
     else:
-        writer.writerow(["groupe","eleve 1","eleve 2","eleve 3"])
+        entetes = ["groupe", "eleve 1", "eleve 2", "eleve 3"]
         for groupe in Groupe.objects.filter(classe = classe).order_by("nom"):
-            row = [groupe.nom]
-            for eleve in groupe.groupeeleve.order_by("user__last_name", "user__first_name"):
-                row.append("{} {}".format(eleve.user.last_name.upper(), eleve.user.first_name.title()))
-            writer.writerow(row)
-    return response
+            lignes.append([groupe.nom] + [nom(e) for e in groupe.groupeeleve.order_by("user__last_name", "user__first_name")])
+    return reponse_csv(nom_de_fichier("groupes", classe.nom, extension="csv"), entetes, lignes)
 
 
 def mixtecolloscope(request,classe,semin,semax,isprof,transpose): 
@@ -106,17 +100,18 @@ def mixtecolloscope(request,classe,semin,semax,isprof,transpose):
         {'semin':semin,'semax':semax,'semestre2': semestre2, 'form':form,'isprof':isprof,'classe':classe,'jours':jours,'dictgroupes':classe.dictGroupes(), 'dictgroupes2': dictGroupes2 ,'creneaux':creneaux,'listejours':["lundi","mardi","mercredi","jeudi","vendredi","samedi"],'collesemaine':zip(semaines,colles),'dictColleurs':classe.dictColleurs(semin,semax)})
 
 def mixteCSV(request,classe,semin,semax):
+    """Fichier CSV du colloscope (accueil/exports.py : lisible par Excel en français), au format
+    accepté par l'import du colloscope (ColloscopeImportForm). Plusieurs groupes dans une case :
+    « 1;2 » (pas de virgule, qu'Excel lirait comme un nombre décimal)."""
     creneaux, groupescolle, semaines = Colle.objects.classe2colloscope(classe,semin,semax,False,True)
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="colloscope_{}_S{}-S{}.csv"'.format(classe.nom, semin.numero, semax.numero)
     jours=['lu', 'ma', 'me', 'je', 've', 'sa']
-    writer = csv.writer(response,delimiter=",")
-    writer.writerow(['Matière','Nom','Prénom','Créneau','Salle']+['S{}'.format(semaine.numero) for semaine in semaines])
+    entetes = ['Matière','Nom','Prénom','Créneau','Salle']+['S{}'.format(semaine.numero) for semaine in semaines]
+    lignes = []
     for creneau, groupes in zip(creneaux, groupescolle):
         cases = [(groupe['groupe'].replace(',',";") if groupe['groupe'] != "0" else "") if groupe['temps'] == 20  else (classe.dictEleves()[groupe['id_eleve']] if groupe['id_eleve'] is not None else "")  for groupe in groupes]
-        writer.writerow([creneau['matiere_nom'] + ("(lv{})".format(creneau['lv']) if creneau['lv'] else ""), creneau['nom'].upper(), creneau['prenom'].title() ,
+        lignes.append([creneau['matiere_nom'] + ("(lv{})".format(creneau['lv']) if creneau['lv'] else ""), creneau['nom'].upper(), creneau['prenom'].title() ,
             "{} {}h{:02d}".format(jours[creneau['jds']], creneau['heure']//60,(creneau['heure']%60)), creneau['salle']] + cases)
-    return response
+    return reponse_csv(nom_de_fichier("colloscope", classe.nom, "S{}-S{}".format(semin.numero, semax.numero), extension="csv"), entetes, lignes)
 
 
 def mixtecolloscopemodif(request,classe,semin,semax,creneaumodif):

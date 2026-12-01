@@ -12,6 +12,8 @@ from os.path import isfile,join
 from os import remove
 from copy import copy
 from _io import TextIOWrapper
+from contextlib import nullcontext
+from accueil.exports import lire_csv
 import csv
 import re
 from zipfile import ZipFile
@@ -452,8 +454,9 @@ class ColloscopeImportForm(forms.Form):
         else:
             semestre2 = 100
         try:
-            with TextIOWrapper(self.cleaned_data['fichier'].file,encoding = 'utf-8-sig',newline='') as csvfile:
-                colloscopereader = csv.reader(csvfile, delimiter=',')
+            # séparateur « ; » (exports actuels, Excel en français) ou « , » (anciens exports) ;
+            # UTF-8 ou Windows-1252 (accueil.exports.lire_csv)
+            with nullcontext(iter(lire_csv(self.cleaned_data['fichier']))) as colloscopereader:
                 self.entete = next(colloscopereader)
                 try:
                     self.semaines = [Semaine.objects.get(numero = p2.search(x).group()) for x in self.entete[5:]]
@@ -542,7 +545,7 @@ class ColloscopeImportForm(forms.Form):
         except ValidationError as e:
             raise ValidationError(str(e))
         except Exception as e:
-            raise ValidationError("Le fichier doit être un fichier CSV valide, encodé en UTF-8")
+            raise ValidationError("Le fichier doit être un fichier CSV valide (séparateur « ; » ou « , »)")
 
     def save(self):
         # on efface les colles des semaines présentes

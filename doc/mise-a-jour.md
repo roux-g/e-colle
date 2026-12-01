@@ -267,6 +267,12 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   désormais le point-virgule et la virgule décimale. Les anciennes adresses redirigent. Le CSV
   n'est plus téléchargeable par un colleur qui n'est pas professeur de la classe (le lien ne lui
   était déjà pas proposé).
+- **Tous les exports CSV** suivent ce même format, lisible directement par Excel en français
+  (point-virgule, virgule décimale, accents corrects) : groupes, colloscope, notes du secrétariat,
+  ramassages (heures reconnues comme des nombres), fichier de publipostage ECTS, fichier des
+  identifiants des nouveaux comptes (`identifiants.csv`). L'**import du colloscope** accepte aussi
+  bien ce nouveau format que l'ancien (virgule) et un fichier réenregistré par Excel. Un outil
+  externe qui lirait ces fichiers en attendant la virgule comme séparateur serait à adapter.
 - Correction (bases SQLite seulement) : dates vides ou fausses dans les agendas (colleur, élève,
   application mobile).
 - **Correction du ramassage** (paiement des heures, bug de la version d'origine) : enregistrer un
