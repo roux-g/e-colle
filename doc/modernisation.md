@@ -248,6 +248,16 @@ formulaires).
   refuserait de vider `accueil_semaine`). Les décalages sont conservés d'une année sur l'autre.
 - Tests : `tests/test_prevues.py`.
 
+## 15. Correction du ramassage (commit « Ramassage : correction de l'effacement du décompte »)
+
+- `RamassageManager.createOrUpdate` (`accueil/models/ramassage.py`) effaçait l'ancien décompte par
+  `Decompte.objects.filter(pk=ramassage.pk)` au lieu de `filter(ramassage=ramassage)` : la ligne
+  de décompte d'un autre ramassage dont l'identifiant valait celui du ramassage était supprimée,
+  et le recalcul d'un ramassage existant échouait sur la contrainte d'unicité. Corrigé ; tests
+  `RamassageTests` dans `tests/test_corrections.py` (ils échouent avec l'ancien code).
+- Rappel dans ce même fichier : le ramassage ne compte que les notes, jamais les colles prévues
+  (test `test_ramassage_sans_colles_prevues`).
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

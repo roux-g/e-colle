@@ -62,7 +62,10 @@ class RamassageManager(models.Manager):
             cursor.execute(requete,(moisFin,))
             with transaction.atomic():
                 ramassage.save() # on sauvegarde le ramassage pour le créer ou mettre à jour sa date/heure
-                Decompte.objects.filter(pk=ramassage.pk).delete() # on efface le décompte précédent si c'est une maj du ramassage/decompte
+                # on efface le décompte précédent si c'est une maj du ramassage/decompte (le code d'origine
+                # filtrait sur pk=ramassage.pk : il effaçait une ligne d'un autre ramassage, et la mise à
+                # jour d'un ramassage existant échouait sur la contrainte d'unicité)
+                Decompte.objects.filter(ramassage=ramassage).delete()
                 for row in cursor.fetchall(): # on -re-crée le décompte
                     Decompte.objects.create(colleur_id=row[0],matiere_id=row[1],classe_id=row[2],ramassage_id=ramassage.pk, mois=row[3] ,temps=row[4])
 

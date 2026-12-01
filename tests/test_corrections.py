@@ -108,3 +108,36 @@ class CorrectionsTests(TestAvecDonnees):
         self.assertEqual(noms(Colleur.objects.listeColleurs(self.maths, None, "petit")), [])  # physique
         self.assertEqual(noms(Colleur.objects.listeColleurs(physique, None, "petit")), ["l.petit"])
         self.assertEqual(noms(Colleur.objects.listeColleurs(physique, None, "louis")), ["l.petit"])
+
+
+class RamassageTests(TestAvecDonnees):
+    """Ramassage (paiement des heures) : le recalcul d'un ramassage effaçait la ligne de décompte
+    dont l'identifiant valait celui du ramassage (filtre pk= au lieu de ramassage=)."""
+
+    def decomptes(self, ramassage):
+        from accueil.models import Decompte
+        return sorted(Decompte.objects.filter(ramassage=ramassage).values_list("colleur", "classe", "matiere", "mois",
+                                                                               "temps"))
+
+    def test_nouveau_ramassage_ne_touche_pas_aux_precedents(self):
+        from accueil.models import Ramassage
+        Ramassage.objects.createOrUpdate(date(2099, 1, 31))
+        premier = Ramassage.objects.get(moisFin=date(2099, 1, 31))
+        avant = self.decomptes(premier)
+        self.assertTrue(avant)
+        Ramassage.objects.createOrUpdate(date(2099, 2, 28))
+        self.assertEqual(self.decomptes(premier), avant)
+
+    def test_recalcul_d_un_ramassage_existant(self):
+        from accueil.models import Note, Ramassage
+        Ramassage.objects.createOrUpdate(date(2099, 1, 31))
+        ramassage = Ramassage.objects.get(moisFin=date(2099, 1, 31))
+        avant = self.decomptes(ramassage)
+        Ramassage.objects.createOrUpdate(date(2099, 1, 31))  # échouait (contrainte d'unicité)
+        self.assertEqual(self.decomptes(ramassage), avant)
+        # une note supprimée entre-temps : le recalcul en tient compte
+        note = Note.objects.select_related("matiere").first()
+        note.delete()
+        Ramassage.objects.createOrUpdate(date(2099, 1, 31))
+        self.assertEqual(sum(d[4] for d in self.decomptes(ramassage)), sum(d[4] for d in avant) - note.matiere.temps)
+        self.assertEqual(Ramassage.objects.count(), 1)

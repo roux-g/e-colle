@@ -238,6 +238,14 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   sont pas notées ; la commande « nouvelle année » les efface avec les semaines.
 - Correction (bases SQLite seulement) : dates vides ou fausses dans les agendas (colleur, élève,
   application mobile).
+- **Correction du ramassage** (paiement des heures, bug de la version d'origine) : enregistrer un
+  ramassage effaçait, dans le décompte d'un ramassage **précédent**, la ligne (heures d'un
+  colleur pour une classe, une matière et un mois) dont le numéro interne était égal à celui du
+  nouveau ramassage ; et refaire le ramassage d'un mois déjà ramassé échouait (erreur
+  d'unicité). Rien à faire sur le serveur, mais les décomptes des ramassages déjà enregistrés en
+  production ont pu perdre une ligne chacun : en cas de doute sur un ancien décompte, comparer
+  avec les notes (le décompte de chaque colleur reste calculable à partir des notes, qui, elles,
+  n'ont pas été touchées).
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
   installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).
   Les commandes `manage.py` fonctionnent maintenant depuis n'importe quel dossier.

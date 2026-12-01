@@ -268,6 +268,20 @@ AJAX en GET).
   (élève qui a des notes…).
 - **Points d'attention** : l'espace est filtré par adresse IP ; les opérations de maintenance
   (sauvegarde, restauration, nouvelle année) sont irréversibles et doivent le rester visiblement.
+- **À discuter avec le propriétaire : « nouvelle année » par Django.** La commande
+  `accueil/management/commands/nouvelle_annee.py` (page « Nouvelle année » de l'administrateur)
+  vide les tables en SQL brut, en trois variantes (PostgreSQL `TRUNCATE … RESTART IDENTITY`,
+  MySQL avec `FOREIGN_KEY_CHECKS = 0`, SQLite `DELETE`), avec une liste de tables à tenir à jour
+  à la main (oubli constaté au lot 1d : `accueil_colleprevue`, sans laquelle PostgreSQL refusait
+  de vider `accueil_semaine`). Piste : passer par l'ORM (`Modele.objects.all().delete()` dans un
+  `transaction.atomic()`), qui connaît les liens entre tables (ordre de suppression, `CASCADE`),
+  ne garde qu'un seul code pour toutes les bases, ne laisse pas de lignes orphelines (MySQL) et
+  annule tout en cas d'erreur. Contreparties : plus lent (sans importance une fois par an), les
+  identifiants ne repartent plus à 1. À vérifier : les modèles en `PROTECT` (une note protège sa
+  semaine, sa classe… : l'ordre de suppression compte), les tables de liaison
+  (`accueil_programme_semaine`, `accueil_planche_classes`), la table `django_session`, le
+  nettoyage des fichiers de `media/` (garder `photos/`), et un test qui lance la commande sur la
+  base de démonstration en vérifiant ce qui est conservé.
 
 ## Lot 6 — Balayage et nettoyage
 

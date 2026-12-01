@@ -54,7 +54,8 @@ garder cette langue.
   - `test_texte_riche`, `test_messagerie`, `test_ects`, `test_migrations` (`makemigrations --check`) ;
   - `test_securite` : contrôles d'accès corrigés par la revue de sécurité, fichiers déposés,
     durée des sessions, en-têtes, contrôles `check --deploy` ;
-  - `test_corrections` : bugs corrigés (planches, date limite des devoirs, API mobile, recherche) ;
+  - `test_corrections` : bugs corrigés (planches, date limite des devoirs, API mobile, recherche,
+    recalcul du ramassage) ;
   - `test_interface` : fondations de l'interface (rendu des formulaires, `accueil/htmx.py`,
     notifications, jeton CSRF des requêtes htmx) ; `test_feries` : page témoin (jours fériés) ;
   - `test_declaration` : page « Nouvelle colle » du colleur (lot 1a) ; `test_notes_tableau` :
