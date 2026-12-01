@@ -96,11 +96,17 @@ class RangsForm(forms.Form):
                 widget=forms.RadioSelect, initial='masquer' if prof.cacherang else 'afficher')
 
     def save(self):
+        """Enregistre et renvoie la liste des changements, en clair (pour les notifications)."""
+        changements = []
         for prof in self.profs:
-            masque = self.cleaned_data['rang_{}'.format(prof.pk)] == 'masquer'
+            champ = 'rang_{}'.format(prof.pk)
+            masque = self.cleaned_data[champ] == 'masquer'
             if prof.cacherang != masque:
                 Prof.objects.filter(pk=prof.pk).update(cacherang=masque)
                 prof.cacherang = masque
+                changements.append("Rang {} aux élèves : {}.".format("masqué" if masque else "affiché",
+                                                                     self.fields[champ].label))
+        return changements
 
 
 class DroitsClasseForm(forms.Form):
@@ -147,12 +153,21 @@ class DroitsClasseForm(forms.Form):
                 for ligne in self.collegues]
 
     def save(self):
+        """Enregistre et renvoie la liste des changements, en clair (pour les notifications)."""
         champs = {'groupe': 'modifgroupe', 'colloscope': 'modifcolloscope'}
+        objets = {'groupe': "les groupes de colle", 'colloscope': "le colloscope"}
+        changements = []
         for ligne in self.collegues:
             colleur = ligne['colleur']
-            valeurs = {champs[nom]: colleur in self.cleaned_data[nom] for nom in self.droits}
+            valeurs = {nom: colleur in self.cleaned_data[nom] for nom in self.droits}
             if valeurs:
-                Prof.objects.filter(classe=self.classe, colleur=colleur).update(**valeurs)
+                Prof.objects.filter(classe=self.classe, colleur=colleur).update(
+                    **{champs[nom]: valeur for nom, valeur in valeurs.items()})
+            for nom, valeur in valeurs.items():
+                if valeur != ligne[nom]:
+                    changements.append("{} {} modifier {} de {}.".format(
+                        colleur, "peut désormais" if valeur else "ne peut plus", objets[nom], self.classe.nom))
+        return changements
 
 
 # ---------- Messagerie (lot 2 ; règles dans accueil/messagerie.py) ----------

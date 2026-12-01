@@ -40,7 +40,9 @@ class AffichageTests(TestAvecDonnees):
         mpsi = Classe.objects.get(nom="MPSI")
         self.assertPageEntiere(reponse, 'id="compte-rangs"', 'id="compte-droits"',
                                'id="compte-droits-{}"'.format(mpsi.pk), "Sophie BERNARD",
-                               "Modifier les groupes", "Modifier le colloscope")
+                               "Modifier les groupes", "Modifier le colloscope",
+                               'hx-post="{}" hx-trigger="change" hx-swap="none"'.format(
+                                   reverse("profil_droits", args=(mpsi.pk,))))
         contenu = reponse.content.decode()
         # seulement sa classe, et pas lui-même
         self.assertNotIn("Claire DURAND", contenu)
@@ -200,23 +202,29 @@ class RangsTests(TestAvecDonnees):
         self.assertIn('class="btn-check" name="{}" value="afficher" id="id_{}_0" autocomplete="off" checked'.format(
             self.rang(), self.rang()), contenu)
         self.assertIn('value="masquer"', contenu)
+        # enregistrement automatique à chaque changement ; bouton seulement sans JavaScript
+        self.assertIn('hx-post="{}" hx-trigger="change" hx-swap="none"'.format(RANGS), contenu)
+        self.assertIn('<button type="submit" class="btn btn-primary mt-3" data-ec-sans-js>', contenu)
 
     def test_masquer_et_afficher(self):
         self.connecter(COLLEUR)
         reponse = self.post_htmx(RANGS, {self.rang(): "masquer"})
         self.assertFragment(reponse, 'id="compte-rangs"', 'value="masquer" id="id_{}_1" autocomplete="off" checked'.format(self.rang()))
-        self.assertNotification(reponse, "Affichage des rangs enregistré.")
+        self.assertNotification(reponse, "Rang masqué aux élèves : MPSI · Mathématiques.")
         self.prof.refresh_from_db()
         self.assertTrue(self.prof.cacherang)
-        self.post_htmx(RANGS, {self.rang(): "afficher"})
+        reponse = self.post_htmx(RANGS, {self.rang(): "afficher"})
+        self.assertNotification(reponse, "Rang affiché aux élèves : MPSI · Mathématiques.")
         self.prof.refresh_from_db()
         self.assertFalse(self.prof.cacherang)
+        self.assertNotification(self.post_htmx(RANGS, {self.rang(): "afficher"}), "Aucun changement.")
 
     def test_valeur_absente_ou_invalide(self):
         self.connecter(COLLEUR)
         for donnees in ({}, {self.rang(): "peut-etre"}):
             reponse = self.post_htmx(RANGS, donnees)
             self.assertFragment(reponse, 'id="compte-rangs"', "invalid-feedback")
+            self.assertNotification(reponse, "Choix invalide")
             self.prof.refresh_from_db()
             self.assertFalse(self.prof.cacherang)
 
@@ -253,9 +261,11 @@ class DroitsTests(TestAvecDonnees):
         self.connecter(COLLEUR)
         reponse = self.post_htmx(self.url, {"groupe": [self.bernard.pk]})
         self.assertFragment(reponse, 'id="compte-droits-{}"'.format(self.mpsi.pk), "checked")
-        self.assertNotification(reponse, "Droits des collègues de MPSI enregistrés.")
+        self.assertNotification(reponse, "Sophie BERNARD peut désormais modifier les groupes de colle de MPSI.")
         self.assertEqual(self.droits(self.bernard), {(True, False)})
-        self.post_htmx(self.url, {"colloscope": [self.bernard.pk]})
+        reponse = self.post_htmx(self.url, {"colloscope": [self.bernard.pk]})
+        self.assertNotification(reponse, "Sophie BERNARD ne peut plus modifier les groupes de colle de MPSI.<br>"
+                                         "Sophie BERNARD peut désormais modifier le colloscope de MPSI.")
         self.assertEqual(self.droits(self.bernard), {(False, True)})
         # les rangées du professeur principal ne sont pas touchées
         self.assertEqual(self.droits(self.martin), {(True, True)})
@@ -323,6 +333,7 @@ class DroitsTests(TestAvecDonnees):
         durand = Colleur.objects.get(user__username="c.durand")
         reponse = self.post_htmx(self.url, {"groupe": [durand.pk]})
         self.assertFragment(reponse, "Choix invalide")
+        self.assertNotification(reponse, "Choix invalide")
         self.assertEqual(self.droits(durand, self.mpstar), {(True, True)})
 
     def test_sans_htmx(self):

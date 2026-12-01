@@ -1,18 +1,19 @@
 {% comment %}
 Section « Rangs des élèves » de la page Mon compte (accueil.views.profil_rangs, professeurs
-seulement) : incluse dans profil.html et renvoyée seule par htmx. Une bascule Afficher / Masquer
-(deux boutons radio) par enseignement.
+seulement) : incluse dans profil.html. Une bascule Afficher / Masquer (deux boutons radio) par
+enseignement, enregistrée dès qu'elle change (htmx, réponse ignorée sauf la notification) ; sans
+JavaScript, bouton Enregistrer.
 {% endcomment %}<section class="card ec-ancre" id="compte-rangs" aria-labelledby="compte-rangs-titre">
-	<div class="card-header">
+	<div class="card-header ec-entete-auto">
 		<h2 class="h6 mb-0" id="compte-rangs-titre"><i class="bi bi-trophy me-2"></i>Rangs des élèves</h2>
+		<span class="small text-body-secondary" data-ec-js><i class="bi bi-cloud-check me-1"></i>Enregistrement automatique</span>
 	</div>
 	<div class="card-body">
 		<p class="text-body-secondary small">Dans leurs résultats, les élèves voient leur rang dans la classe pour chaque matière. Vous pouvez le masquer pour vos enseignements.</p>
 		<form method="post" action="{% url 'profil_rangs' %}"
-			hx-post="{% url 'profil_rangs' %}" hx-target="#compte-rangs" hx-swap="outerHTML"
-			hx-disabled-elt="find button[type='submit']">
+			hx-post="{% url 'profil_rangs' %}" hx-trigger="change" hx-swap="none" hx-sync="this:queue last">
 			{% csrf_token %}
-			<ul class="list-group mb-3">
+			<ul class="list-group">
 				{% for champ in form_rangs %}
 				<li class="list-group-item ec-ligne-rang">
 					<span id="{{ champ.auto_id }}_titre">{{ champ.label }}</span>
@@ -26,9 +27,7 @@ seulement) : incluse dans profil.html et renvoyée seule par htmx. Une bascule A
 				</li>
 				{% endfor %}
 			</ul>
-			<button type="submit" class="btn btn-primary">
-				<span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-check-lg"></i>Enregistrer
-			</button>
+			<button type="submit" class="btn btn-primary mt-3" data-ec-sans-js><i class="bi bi-check-lg"></i>Enregistrer</button>
 		</form>
 	</div>
 </section>

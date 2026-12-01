@@ -337,6 +337,11 @@ Aucun changement de modèle ni de l'API mobile : mêmes champs `User.email`, `Us
     inactifs ; désormais chaque collègue actif reçoit exactement ce qui est coché (sur toutes ses
     rangées `Prof` de la classe), les comptes inactifs et le professeur principal ne sont pas
     modifiés. La vue vérifie que la classe a bien pour professeur principal le colleur connecté.
+  - Rangs et droits sont **enregistrés automatiquement** à chaque changement (`hx-trigger="change"`,
+    `hx-swap="none"` : seule la notification de la réponse est utilisée), avec une notification
+    qui dit ce qui a changé (« Rang masqué aux élèves : MPSI · Mathématiques », « Sophie BERNARD
+    peut désormais modifier le colloscope de MPSI »). Sans JavaScript, un bouton Enregistrer
+    apparaît. Le mot de passe et l'adresse, plus sensibles, gardent leur bouton.
 - **Thème** : il ne se règle plus dans le profil mais par une **bascule à trois boutons** (clair /
   automatique / sombre) dans le menu du compte (`base.html`, vue `theme`). Le thème change
   immédiatement (`ecolle.js`, section 3) et le choix est enregistré par htmx ; sans JavaScript, le

@@ -1,9 +1,11 @@
 {% comment %}
 Droits des collègues d'une classe (accueil.views.profil_droits, professeur principal) : inclus dans
-profil.html (une carte par classe) et renvoyé seul par htmx. Variable : form_droits (DroitsClasseForm).
+profil.html (une carte par classe). Chaque case est enregistrée dès qu'elle change (htmx, réponse
+ignorée sauf la notification) ; sans JavaScript, bouton Enregistrer. Variable : form_droits.
 {% endcomment %}{% with classe=form_droits.classe %}<section class="card ec-carte-classe" id="compte-droits-{{ classe.pk }}" aria-labelledby="compte-droits-{{ classe.pk }}-titre">
 	<div class="card-header">
 		<i class="bi bi-mortarboard"></i><h3 class="h6 mb-0 fw-semibold" id="compte-droits-{{ classe.pk }}-titre">{{ classe.nom }}</h3>
+		{% if form_droits.droits and form_droits.collegues %}<span class="small fw-normal text-body-secondary ms-auto" data-ec-js><i class="bi bi-cloud-check me-1"></i>Enregistrement automatique</span>{% endif %}
 	</div>
 	{% if not form_droits.droits %}
 	<div class="card-body text-body-secondary small">L'administrateur ne permet pas aux professeurs de modifier les groupes de colle ni le colloscope : il n'y a aucun droit à accorder.</div>
@@ -11,8 +13,7 @@ profil.html (une carte par classe) et renvoyé seul par htmx. Variable : form_dr
 	<div class="card-body text-body-secondary small">Aucun autre professeur n'est rattaché à cette classe.</div>
 	{% else %}
 	<form method="post" action="{% url 'profil_droits' classe.pk %}"
-		hx-post="{% url 'profil_droits' classe.pk %}" hx-target="#compte-droits-{{ classe.pk }}" hx-swap="outerHTML"
-		hx-disabled-elt="find button[type='submit']">
+		hx-post="{% url 'profil_droits' classe.pk %}" hx-trigger="change" hx-swap="none" hx-sync="this:queue last">
 		{% csrf_token %}
 		{% if form_droits.errors %}<div class="alert alert-danger m-3 mb-0 py-2">Choix invalide : rechargez la page et recommencez.</div>{% endif %}
 		<div class="table-responsive">
@@ -47,10 +48,8 @@ profil.html (une carte par classe) et renvoyé seul par htmx. Variable : form_dr
 		{% if form_droits.droits|length < 2 %}
 		<p class="small text-body-secondary px-3 pt-2 mb-0">{% if 'groupe' in form_droits.droits %}L'administrateur ne permet pas aux professeurs de modifier le colloscope.{% else %}L'administrateur ne permet pas aux professeurs de modifier les groupes de colle.{% endif %}</p>
 		{% endif %}
-		<div class="card-body pt-3">
-			<button type="submit" class="btn btn-primary">
-				<span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-check-lg"></i>Enregistrer les droits de {{ classe.nom }}
-			</button>
+		<div class="card-body pt-3" data-ec-sans-js>
+			<button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i>Enregistrer les droits de {{ classe.nom }}</button>
 		</div>
 	</form>
 	{% endif %}

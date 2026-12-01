@@ -123,6 +123,14 @@ def _rendre_compte(request, fragment=None, **formulaires):
 	return rendre(request, 'accueil/profil.html', contexte, fragment=fragment)
 
 
+def _signaler(request, changements):
+	"""Notification d'un enregistrement automatique (rangs, droits) : ce qui vient de changer."""
+	if changements:
+		messagees.success(request, "\n".join(changements))
+	else:
+		messagees.info(request, "Aucun changement.")
+
+
 def _apres_enregistrement(request, fragment, **formulaires):
 	"""Après un enregistrement réussi : fragment de la section (htmx) ou retour à la page."""
 	if est_htmx(request):
@@ -174,9 +182,9 @@ def profil_rangs(request):
 		raise Http404
 	form = RangsForm(colleur, request.POST)
 	if form.is_valid():
-		form.save()
-		messagees.success(request, "Affichage des rangs enregistré.")
+		_signaler(request, form.save())
 		return _apres_enregistrement(request, 'accueil/partials/profil_rangs.html')
+	messagees.error(request, "Choix invalide : rechargez la page et recommencez.")
 	return _rendre_compte(request, 'accueil/partials/profil_rangs.html', form_rangs=form)
 
 
@@ -190,10 +198,10 @@ def profil_droits(request, id_classe):
 	classe = get_object_or_404(Classe, pk=id_classe, profprincipal=colleur)
 	form = DroitsClasseForm(classe, Config.objects.get_config(), request.POST)
 	if form.is_valid():
-		form.save()
-		messagees.success(request, "Droits des collègues de {} enregistrés.".format(classe.nom))
+		_signaler(request, form.save())
 		return _apres_enregistrement(request, 'accueil/partials/profil_droits.html',
 			form_droits=DroitsClasseForm(classe, Config.objects.get_config()))
+	messagees.error(request, "Choix invalide : rechargez la page et recommencez.")
 	return _rendre_compte(request, 'accueil/partials/profil_droits.html', form_droits=form)
 
 
