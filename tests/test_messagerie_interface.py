@@ -283,6 +283,24 @@ class LectureTests(TestAvecDonnees):
         self.assertContains(lecture, "2 destinataires sur 2")  # l'élève vient de le lire
         self.assertContains(colleur.get(reverse("messages")), "2/2")
 
+    def test_lecteurs_caches_dans_l_application_mobile(self):
+        """API mobile : « lu par » (readBy) vide pour un message reçu, rempli pour l'auteur."""
+        import json
+        config = Config.objects.get_config()
+        config.app_mobile = True
+        config.save()
+        message = ecrire(self.colleur, [self.eleve, self.autre], titre="Lecteurs mobile")
+        message.luPar = "{}; ".format(self.autre)
+        message.save()
+        recus = json.loads(self.client.get(reverse("messages_app_mobile")).content)["messagesrecus"]
+        recu = next(m for m in recus if m["pk"] == message.pk)
+        self.assertEqual(recu["readBy"], "")
+        self.assertEqual(recu["title"], "Lecteurs mobile")  # le reste du format est inchangé
+        colleur = Client()
+        self.connecter(COLLEUR, client=colleur)
+        envoyes = json.loads(colleur.get(reverse("messages_app_mobile")).content)["messagesenvoyes"]
+        self.assertIn(str(self.autre), next(m for m in envoyes if m["pk"] == message.pk)["readBy"])
+
     def test_pas_de_reponse_a_l_administration(self):
         admin = User.objects.get(username=ADMIN)
         message = ecrire(admin, [self.eleve], titre="Information")

@@ -279,7 +279,8 @@ remplies exactement comme avant (`listedestinataires`, `luPar`, `reponses`, `has
   navigation, `partials/nav_messages.html`) sont mis à jour hors bande.
 - **Lecture** (`message.html`) : objet, auteur, date, destinataires (repliés si la liste est
   longue), « Lu par n destinataires sur N » avec la liste détaillée, **visible par l'expéditeur seulement**
-  (l'ancienne page montrait « lu par » à tous les destinataires) ; boutons Répondre, Répondre
+  (l'ancienne page montrait « lu par » à tous les destinataires ; de même, l'API mobile renvoie
+  désormais `readBy` vide pour les messages reçus, clé conservée) ; boutons Répondre, Répondre
   à tous et **Supprimer** (POST + confirmation, nouvelle adresse `message/<id>/supprimer`) ;
   pièce jointe avec son type et sa taille.
 - **Écriture** (`ecrire.html`, aussi pour les réponses ; `repondre.html` supprimé) : sélecteur de

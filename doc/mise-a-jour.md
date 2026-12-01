@@ -241,6 +241,8 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   choix des destinataires par recherche (personnes, groupes, classes, matières) avec compteur.
   Un message supprimé par tous ses lecteurs est maintenant effacé de la base avec sa pièce
   jointe (auparavant il restait indéfiniment).
+  Seul l'expéditeur d'un message voit qui l'a lu, sur le site comme dans l'application mobile
+  (champ `readBy` vide pour les messages reçus ; l'application n'a pas besoin d'être mise à jour).
 - Correction (bases SQLite seulement) : dates vides ou fausses dans les agendas (colleur, élève,
   application mobile).
 - **Correction du ramassage** (paiement des heures, bug de la version d'origine) : enregistrer un

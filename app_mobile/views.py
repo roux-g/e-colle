@@ -242,14 +242,14 @@ def messages(request):
     if not checkeleve(user) and not checkcolleur(user):
         return HttpResponseForbidden("not authenticated")
     messagesrecusQuery = Destinataire.objects.filter(user=user).values('lu', 'reponses', 'message__pk', 'message__date',
-                                                                  'message__auteur__first_name', 'message__auteur__last_name', 'message__luPar',
+                                                                  'message__auteur__first_name', 'message__auteur__last_name',
                                                                   'message__listedestinataires', 'message__titre', 'message__corps', 'message__pj').order_by('-message__date')
     messagesrecus = [{'read':x['lu'],
             'answers':x['reponses'],
             'pk':x['message__pk'],
             'date':x['message__date'],
             'author':x['message__auteur__first_name'].title()+" "+x['message__auteur__last_name'].upper(),
-            'readBy':x['message__luPar'],
+            'readBy':"",  # qui a lu le message : seulement pour son auteur (messages envoyés)
             'recipients':x['message__listedestinataires'],
             'title':x['message__titre'],
             'body':x['message__corps'],
