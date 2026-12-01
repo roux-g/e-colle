@@ -1,61 +1,38 @@
 {% extends 'base.html' %}
 {% load customfilter %}
-{% load static %}
+{% block title %}Messagerie · e-colle{% endblock %}
 {% block body %}
-<table class="accueil">
-	<tr>
-		<td>Liste des messages</td>
-		{% if peut_composer %}
-			<td><a href="{% url 'ecrire' %}">Écrire un message</a></td>
-		{% endif %}
-	</tr>
-</table>
+<div class="ec-titre">
+	<div>
+		<h1>Messagerie</h1>
+		<p class="ec-sous-titre">Messages reçus et envoyés</p>
+	</div>
+	{% if peut_composer %}
+	<div class="ec-actions">
+		<a class="btn btn-primary" href="{% url 'ecrire' %}"><i class="bi bi-pencil-square"></i>Écrire un message</a>
+	</div>
+	{% endif %}
+</div>
 
-{% if nonvide %}
-<form method="post">
-	{% csrf_token %}
-	<table class="tableausimple" id="suppr">
-	<tr class="entete">
-		<td>Sélectionner{{form.message.errors}}</td>
-		<td>Lire</td>
-		<td>date</td>
-		<td>reçu</td>
-		<td>envoyé</td>
-		<td>lu</td>
-		<td>auteur</td>
-		<td>Destinataires</td>
-		<td>sujet</td>
-		<td>Pièce jointe</td>
-	</tr>
-	{% for message,widget in form.fields.message.queryset|tzip:form.message %}
-	{% with message|getLu:user as lu %}
-	<tr {% if lu.1 %} style="color:#550000;" {% else %} style="color:#005500;" {% endif%}>
-		<td>{{widget}}</td>
-		<td><a href="{% url 'message' message.pk %}">Lire</a></td>
-		<td>{% if not lu.0 %}<b>{% endif %}{{message.date|date:"D d M Y à H:i:s"}}{% if not lu.0 %}</b>{% endif %}</td>
-		<td>{% if lu.1 %} ✓ {% endif %}</td>
-		<td>{% if not lu.1 %} ✓ {% endif %}</td>
-		<td>{% if lu.0 %} ✓ {% endif %}</td>
-		<td>{% if not lu.0 %}<b>{% endif %} {{message.auteur}} {% if not lu.0 %}</b>{% endif %}</td>
-		<td>{% if not lu.0 %}<b>{% endif %} {{message.listedestinataires|truncatechars:200}} {% if not lu.0 %}</b>{% endif %}</td>
-		<td>{% if not lu.0 %}<b>{% endif %} {{message.titre}} {% if not lu.0 %}</b>{% endif %}</td>
-		<td>{% if message.pj %}<img src="{% static 'images/trombone.png' %}">{% endif %}</td>
-	</tr>
-	{% endwith %}
-	{% endfor %}
-	<tr class="plusclair">
-		<td><label for = "check">Tout cocher</label><br/><input type="checkbox" id="check"/></td>
-		<td colspan="9"><input type="submit" value="Supprimer la sélection" name="supprimer"/></td>
-	</tr>
-{% else %}
-	<div class="error">Aucun message reçu</div>
-{% endif %}
-
-</table>
+<form class="ec-filtres-messages" method="get" action="{% url 'messages' %}" role="search"
+	hx-get="{% url 'messages' %}" hx-target="#ec-boite" hx-swap="outerHTML" hx-push-url="true"
+	hx-trigger="change, input changed delay:350ms from:#ec-recherche, submit">
+	<div class="btn-group ec-onglets-boite" role="group" aria-label="Messages affichés">
+		{% for cle, nom in boites %}
+		<input type="radio" class="btn-check" name="boite" value="{{ cle }}" id="boite-{{ cle }}" autocomplete="off"{% if cle == boite %} checked{% endif %}>
+		<label class="btn btn-outline-secondary" for="boite-{{ cle }}">{{ nom }}{% if cle == 'nonlus' %}{% include 'accueil/partials/messages_compte.html' %}{% endif %}</label>
+		{% endfor %}
+	</div>
+	<div class="ec-recherche-messages">
+		<i class="bi bi-search" aria-hidden="true"></i>
+		<label class="visually-hidden" for="ec-recherche">Rechercher</label>
+		<input type="search" class="form-control" id="ec-recherche" name="q" value="{{ recherche }}" placeholder="Rechercher (objet, personne)…" autocomplete="off">
+	</div>
+	<button type="submit" class="btn btn-outline-primary" data-ec-sans-js>Filtrer</button>
 </form>
-<table class="accueil"><tr><td><a href="{% url 'accueil' %}">Retour</a></td></tr></table>
+
+{% include 'accueil/partials/messages_liste.html' %}
 {% endblock %}
 {% block javascript %}
-<script type="text/javascript" src="{% static 'javascript/suppression.js' %}"></script>
-<script type="text/javascript" src="{% static 'javascript/selection.js' %}"></script>
+<script src="{% static_v 'javascript/messagerie.js' %}"></script>
 {% endblock %}

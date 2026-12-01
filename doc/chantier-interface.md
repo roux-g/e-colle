@@ -20,7 +20,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 |---|---|---|---|
 | 0 | Fondations (formulaires, htmx, confirmations, notifications) | fait | « Lot 0 : fondations de l'interface… » ; page témoin : jours fériés (admin). Mode d'emploi dans `CLAUDE.md`, section « Interface » |
 | 1 | Saisie et suivi des notes (colleur) | fait | 1a « Lot 1a : page de déclaration d'une colle » ; 1b « Lot 1b : tableau des notes modifiable sur place » ; 1c « Lot 1c : agenda avec saisie rapide des notes » ; 1d « Lot 1d : semaines modèles (colles prévues) », migration `0036` |
-| 2 | Messagerie | à faire | |
+| 2 | Messagerie | fait | « Lot 2 : messagerie » ; règles dans `accueil/messagerie.py`, sélecteur de destinataires `public/javascript/messagerie.js` |
 | 3 | Profil et compte | à faire | |
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
@@ -193,6 +193,9 @@ côte ; sur téléphone : blocs empilés, bouton Enregistrer toujours visible en
 - Pensé comme complément du colloscope, rarement rempli par les professeurs.
 
 ## Lot 2 — Messagerie
+
+**Fait** (détail dans [modernisation.md](modernisation.md), section 16). Cahier des charges
+d'origine :
 
 - **Fichiers** : `accueil/views.py` (`messages`, `message`, `ecrire`, `repondre`,
   `repondreatous`), `accueil/forms.py` (`SelectMessageForm`, `EcrireForm`, `ReponseForm`),

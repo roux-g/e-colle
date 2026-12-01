@@ -34,10 +34,7 @@
 		</a>
 		{% if user.is_authenticated %}
 		<div class="d-flex align-items-center gap-1 order-xl-last ms-auto">
-			<a class="nav-link ec-icone position-relative" href="{% url 'messages' %}" title="Messages">
-				<i class="bi bi-envelope{% if user.messagesnonlus %}-exclamation{% endif %}"></i>
-				{% if user.messagesnonlus %}<span class="badge rounded-pill text-bg-danger ec-pastille">{{ user.messagesnonlus }}<span class="visually-hidden"> message(s) non lu(s)</span></span>{% endif %}
-			</a>
+			{% include 'partials/nav_messages.html' %}
 			<div class="dropdown">
 				<button class="btn ec-utilisateur dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
 					<span class="ec-avatar">{% if user.colleur or user.eleve %}{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}{% elif user.username == 'admin' %}<i class="bi bi-gear"></i>{% else %}<i class="bi bi-building"></i>{% endif %}</span>

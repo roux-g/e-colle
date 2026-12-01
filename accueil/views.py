@@ -3,9 +3,15 @@ from django.http import HttpResponseForbidden, Http404, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
-from accueil.models import Classe, Matiere, Colleur, Message, Destinataire, Eleve, Config, Prof
-from accueil.texte_riche import citer
-from accueil.forms import ConnexionForm, UserForm, UserProfprincipalForm, UserProfForm, SelectMessageForm, EcrireForm, ReponseForm
+from django.core.paginator import Paginator
+from django.db.models import Count, F
+from django.urls import reverse
+from urllib.parse import urlencode
+from accueil import messagerie
+from accueil.models import Classe, Colleur, Message, Destinataire, Config, Prof
+from accueil.htmx import est_htmx, rendre, rediriger
+from accueil.texte_riche import apercu, citer
+from accueil.forms import ConnexionForm, UserForm, UserProfprincipalForm, UserProfForm, EcrireForm
 from django.contrib import messages as messagees
 from ecolle.settings import IP_FILTRE_ADMIN, IP_FILTRE_ADRESSES
 import re
@@ -92,103 +98,189 @@ def profil(request):
 			return redirect('accueil')
 	return render(request,"accueil/profil.html",{'form':form})
 
-@login_required(login_url='accueil')
-def messages(request):
-	"""Renvoie vers la vue des messages"""
-	form = SelectMessageForm(request.user,request.POST or None)
-	if form.is_valid():
-		form.save()
-		return redirect('messages')
-	peut_composer = True
-	if request.user.eleve:
-		peut_composer = Config.objects.get_config().message_eleves
-	return render(request,"accueil/messages.html",{'form':form,'peut_composer':peut_composer,'nonvide':form.fields['message'].queryset.exists()})
+# ---------- Messagerie (lot 2) : règles dans accueil/messagerie.py ----------
+
+MESSAGES_PAR_PAGE = 25
+
+
+def pluriel(nombre, singulier, pluriel=None):
+	"""« 1 message », « 3 messages »."""
+	return "{} {}".format(nombre, singulier if nombre <= 1 else (pluriel or singulier + "s"))
+
+
+def peut_composer(user):
+	"""Un élève n'écrit de nouveaux messages que si l'administrateur l'a permis."""
+	return not user.eleve_id or Config.objects.get_config().message_eleves
+
+
+def _filtres_boite(donnees):
+	"""(boîte, recherche, page) lus dans les paramètres d'une requête (GET ou POST)."""
+	filtre = donnees.get('boite', 'tous')
+	if filtre not in dict(messagerie.BOITES):
+		filtre = 'tous'
+	return filtre, donnees.get('q', '').strip()[:100], donnees.get('page', 1)
+
+
+def _contexte_boite(request, filtre, recherche, page):
+	"""Contexte de la boîte de réception (page entière et fragment htmx)."""
+	user = request.user
+	page = Paginator(messagerie.boite(user, filtre, recherche), MESSAGES_PAR_PAGE).get_page(page)
+	envoyes = [m.pk for m in page if messagerie.est_envoye(m, user)]
+	lectures = {ligne['message']: ligne for ligne in Destinataire.objects.filter(message__in=envoyes)
+		.values('message').annotate(total=Count('pk'), lus=Count('pk', filter=Q(lu=True)))}
+	for m in page:
+		m.envoye = messagerie.est_envoye(m, user)
+		m.extrait = apercu(m.corps)
+		m.lecture = lectures.get(m.pk)
+	parametres = {'boite': filtre}
+	if recherche:
+		parametres['q'] = recherche
+	return {
+		'page': page, 'boite': filtre, 'recherche': recherche, 'boites': messagerie.BOITES,
+		'nonlus': user.messagesnonlus(), 'peut_composer': peut_composer(user),
+		'parametres': urlencode(parametres), 'htmx': est_htmx(request),
+	}
+
 
 @login_required(login_url='accueil')
-def message(request,id_message):
-	"""Renvoie vers la vue du message dont l'id est id_message"""
-	message = Message.objects.filter(pk=id_message).filter(Q(auteur = request.user, hasAuteur = True) | Q(messagerecu__user = request.user))
-	if not message.exists():
+def messages(request):
+	"""Boîte de réception : messages reçus et envoyés, filtres, recherche et pagination (la liste
+	seule pour htmx). En POST : suppression ou marquage comme lu des messages cochés."""
+	user = request.user
+	if request.method == 'POST':
+		filtre, recherche, page = _filtres_boite(request.POST)
+		coches = set(request.POST.getlist('message'))
+		choisis = [m for m in messagerie.boite(user) if str(m.pk) in coches]
+		if not choisis:
+			messagees.warning(request, "Aucun message sélectionné.")
+		elif request.POST.get('action') == 'lu':
+			nb = sum(messagerie.marquer_lu(m, user) for m in choisis)
+			if nb:
+				messagees.success(request, "{} comme {}.".format(
+					pluriel(nb, "message marqué", "messages marqués"), "lus" if nb > 1 else "lu"))
+			else:
+				messagees.info(request, "Les messages sélectionnés étaient déjà lus.")
+		else:
+			for m in choisis:
+				messagerie.supprimer_pour(m, user)
+			messagees.success(request, "{}.".format(
+				pluriel(len(choisis), "message supprimé", "messages supprimés")))
+		if not est_htmx(request):  # retour à la même liste
+			parametres = {cle: valeur for cle, valeur, defaut in (('boite', filtre, 'tous'), ('q', recherche, ''),
+				('page', str(page), '1')) if valeur != defaut}
+			return redirect(reverse('messages') + ('?' + urlencode(parametres) if parametres else ''))
+	else:
+		filtre, recherche, page = _filtres_boite(request.GET)
+	return rendre(request, "accueil/messages.html", _contexte_boite(request, filtre, recherche, page),
+		fragment="accueil/partials/messages_liste.html")
+
+
+def _piece_jointe(message):
+	"""{extension, taille en octets ou None} de la pièce jointe, None s'il n'y en a pas."""
+	if not message.pj:
+		return None
+	nom = message.pj.name
+	extension = nom.rsplit('.', 1)[-1].upper() if '.' in nom else ''
+	try:
+		taille = message.pj.size
+	except OSError:  # fichier absent du disque
+		taille = None
+	return {'extension': extension, 'taille': taille}
+
+
+@login_required(login_url='accueil')
+def message(request, id_message):
+	"""Lecture d'un message (envoyé ou reçu) ; un message reçu est marqué comme lu."""
+	user = request.user
+	message = messagerie.message_visible(user, id_message)
+	if message is None:
 		raise Http404("Message non trouvé")
-	message = message.first()
-	repondre = True
-	envoye = False
-	if message.auteur == request.user: # si c'est un message envoyé
-		envoye = True
-		if request.user.eleve: # on peut répondre, sauf si on est élève et que les élèves n'ont le droit que de répondre
-			repondre = Config.objects.get_config().message_eleves
-	else: # si c'est un message reçu
-		destinataire = Destinataire.objects.get(message = message,user=request.user)
-		if not destinataire.lu: # on met à jour  le destinataire
-			message.luPar += str(request.user) + "; "
-			message.save()
-			destinataire.lu=True
-			destinataire.save()
-		if request.user.eleve and destinataire.reponses and not Config.objects.get_config().message_eleves:
-			repondre = False
-		if message.auteur.username in ['admin','Secrétariat']:
-			repondre = False
-	return render(request,"accueil/message.html",{'message':message,'repondre':repondre,'envoye':envoye})
+	messagerie.marquer_lu(message, user)
+	repondre, repondre_tous = messagerie.droits_reponse(message, user)
+	lecteurs = list(Destinataire.objects.filter(message=message).select_related('user')
+		.order_by('user__last_name', 'user__first_name'))
+	return render(request, "accueil/message.html", {
+		'message': message, 'envoye': messagerie.est_envoye(message, user),
+		'repondre': repondre, 'repondre_tous': repondre_tous,
+		'lecteurs': lecteurs, 'nb_lus': sum(desti.lu for desti in lecteurs),
+		'pj': _piece_jointe(message),
+	})
+
+
+@login_required(login_url='accueil')
+def message_supprimer(request, id_message):
+	"""Retire un message de la messagerie de l'utilisateur (POST seulement ; un GET ramène au
+	message sans rien modifier)."""
+	message = messagerie.message_visible(request.user, id_message)
+	if message is None:
+		raise Http404("Message non trouvé")
+	if request.method != 'POST':
+		return redirect('message', message.pk)
+	titre = message.titre
+	messagerie.supprimer_pour(message, request.user)
+	messagees.success(request, "Message « {} » supprimé.".format(titre))
+	return rediriger(request, 'messages')
+
+
+def _page_ecrire(request, form, reponse_a=None):
+	return render(request, "accueil/ecrire.html", {
+		'form': form, 'reponse_a': reponse_a,
+		'raccourcis': form.destinataires.raccourcis(), 'noms': form.noms(),
+	})
+
 
 @login_required(login_url='accueil')
 def ecrire(request):
-	"""Renvoie vers la vue d'écriture d'un message """
-	if request.user.eleve and not Config.objects.get_config().message_eleves:
-		return HttpResponseForbidden("Vous n'avez pas le droit d'écrire une message")
-	message = Message(auteur=request.user)
-	form=EcrireForm(request.user,request.POST or None,request.FILES or None, instance = message)
+	"""Écriture d'un nouveau message. Paramètre GET « a » (répétable) : destinataires
+	présélectionnés (clés du sélecteur, par exemple ?a=u:12 ou ?a=groupe:3)."""
+	user = request.user
+	if not peut_composer(user):
+		return HttpResponseForbidden("Vous n'avez pas le droit d'écrire un message")
+	destinataires = messagerie.destinataires_possibles(user)
+	initial = {'destinataires': [cle for cle in request.GET.getlist('a') if cle in destinataires.par_cle]}
+	form = EcrireForm(user, destinataires, request.POST or None, request.FILES or None,
+		instance=Message(auteur=user), initial=initial)
 	if form.is_valid():
 		form.save()
-		messagees.success(request, "Message envoyé")
+		messagees.success(request, "Message envoyé à {}.".format(pluriel(len(form.utilisateurs), "destinataire")))
 		return redirect('messages')
-	return render(request,"accueil/ecrire.html",{'form':form})
+	return _page_ecrire(request, form)
 
-@login_required(login_url='accueil')
-def repondre(request,message_id):
-	"""Renvoie vers la vue de réponse au message dont l'id est message_id"""
-	message = get_object_or_404(Message, pk=message_id)
-	if message.auteur == request.user: # on ne peut que "répondre à tous" à un message qu'on a envoyé
-		raise Http404
-	destinataire = get_object_or_404(Destinataire,message=message,user=request.user)
-	if request.user.eleve and destinataire.reponses and not Config.objects.get_config().message_eleves or message.auteur.username in ['admin','Secrétariat']:
-		return HttpResponseForbidden("Vous n'avez pas le droit de répondre")
-	reponse = Message(auteur=request.user, listedestinataires=str(message.auteur), titre = "Re: "+ message.titre, corps = citer(message))
-	form = ReponseForm(message, False, request.user, request.POST or None, request.FILES or None, initial = {'destinataire': reponse.listedestinataires }, instance = reponse)
-	if form.is_valid():
-		form.save()
-		messagees.success(request, "Message envoyé")
-		destinataire.reponses +=1
-		destinataire.save()
-		return redirect('messages')
-	return render(request,"accueil/repondre.html",{'form':form,'message':message})
 
-@login_required(login_url='accueil')
-def repondreatous(request,message_id):
-	"""Renvoie vers la vue de réponse au message dont l'id est message_id"""
-	message = Message.objects.filter(pk=message_id).filter(Q(auteur = request.user, hasAuteur = True) | Q(messagerecu__user = request.user))
-	if not message.exists():
+def _repondre(request, message_id, tous):
+	"""Réponse au message `message_id` : à son auteur, ou à tous ses participants."""
+	user = request.user
+	message = messagerie.message_visible(user, message_id)
+	if message is None:
 		raise Http404("Message non trouvé")
-	message = message.first()
-	destinataires  = list(message.messagerecu.all())
-	if message.auteur == request.user: # si on répond à un message qu'on a envoyé
-		if request.user.eleve and not Config.objects.get_config().message_eleves:
-			return HttpResponseForbidden("Vous n'avez pas le droit de répondre")
-	else:
-		desti = get_object_or_404(Destinataire,message=message,user=request.user)
-		if request.user.eleve and desti.reponses and not Config.objects.get_config().message_eleves:
-			return HttpResponseForbidden("Vous n'avez pas le droit de répondre")
-		destinataires.append(Destinataire(user=message.auteur,message=None))
-	listedestinataires = "; ".join([str(desti.user) for desti in destinataires])
-	reponse = Message(auteur=request.user , listedestinataires=listedestinataires, titre = "Re: "+ message.titre, corps = citer(message))
-	form = ReponseForm(message, destinataires, request.user, request.POST or None, request.FILES or None, initial = {"destinataire": listedestinataires}, instance = reponse)
+	repondre, repondre_tous = messagerie.droits_reponse(message, user)
+	if not (repondre_tous if tous else repondre):
+		if not tous and messagerie.est_envoye(message, user):
+			raise Http404("On ne répond pas à son propre message")  # « répondre à tous » seulement
+		return HttpResponseForbidden("Vous n'avez pas le droit de répondre à ce message")
+	destinataires = messagerie.destinataires_reponse(message, user, tous)
+	titre = message.titre if message.titre.lower().startswith("re:") else "Re: " + message.titre
+	form = EcrireForm(user, destinataires, request.POST or None, request.FILES or None,
+		instance=Message(auteur=user),
+		initial={'destinataires': list(destinataires.par_cle), 'titre': titre[:100], 'corps': citer(message)})
 	if form.is_valid():
 		form.save()
-		messagees.success(request, "Message envoyé")
-		if message.auteur != request.user:
-			desti.reponses +=1
-			desti.save()
+		Destinataire.objects.filter(message=message, user=user).update(reponses=F('reponses') + 1)
+		messagees.success(request, "Réponse envoyée à {}.".format(pluriel(len(form.utilisateurs), "destinataire")))
 		return redirect('messages')
-	return render(request,"accueil/repondre.html",{'form':form,'message':message})
+	return _page_ecrire(request, form, reponse_a=message)
+
+
+@login_required(login_url='accueil')
+def repondre(request, message_id):
+	"""Réponse à l'auteur d'un message reçu."""
+	return _repondre(request, message_id, tous=False)
+
+
+@login_required(login_url='accueil')
+def repondreatous(request, message_id):
+	"""Réponse à l'auteur et à tous les destinataires d'un message."""
+	return _repondre(request, message_id, tous=True)
 
 
 @login_required(login_url='accueil')

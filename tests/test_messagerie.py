@@ -28,7 +28,7 @@ class MessagerieTests(TestAvecDonnees):
         reponse = self.client.post(reverse("ecrire"), {
             "titre": titre,
             "corps": corps,
-            "classeeleve_{}".format(self.mpsi.pk): [self.eleve.pk],
+            "destinataires": ["u:{}".format(self.eleve.user.pk)],
         })
         self.assertRedirects(reponse, reverse("messages"), fetch_redirect_response=False)
         return Message.objects.get(titre=titre)
@@ -93,6 +93,7 @@ class MessagerieTests(TestAvecDonnees):
         self.assertEqual(page.context["form"]["titre"].value(), "Re: Colle de jeudi")
 
         reponse = self.client_eleve.post(reverse("repondre", args=[message.pk]), {
+            "destinataires": page.context["form"]["destinataires"].value(),
             "titre": "Re: Colle de jeudi",
             "corps": "<p>Merci !</p>" + corps_initial,
         })

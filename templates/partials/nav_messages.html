@@ -1,0 +1,6 @@
+{% comment %}Icône des messages de la barre de navigation (base.html), avec le nombre de messages non
+lus. Renvoyée hors bande (hors_bande) par la boîte de réception après un changement.{% endcomment %}{% with user.messagesnonlus as nonlus %}
+<a class="nav-link ec-icone position-relative" id="ec-nav-messages" href="{% url 'messages' %}" title="Messages"{% if hors_bande %} hx-swap-oob="true"{% endif %}>
+	<i class="bi bi-envelope{% if nonlus %}-exclamation{% endif %}"></i>
+	{% if nonlus %}<span class="badge rounded-pill text-bg-danger ec-pastille">{{ nonlus }}<span class="visually-hidden"> message{{ nonlus|pluralize }} non lu{{ nonlus|pluralize }}</span></span>{% endif %}
+</a>{% endwith %}

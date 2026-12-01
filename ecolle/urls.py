@@ -8,6 +8,7 @@ urlpatterns = [
     re_path(r'^$', views.home, name="accueil"),
     re_path(r'^messages$', views.messages, name="messages"),
     re_path(r'^message/(\d+)$', views.message, name="message"),
+    re_path(r'^message/(\d+)/supprimer$', views.message_supprimer, name="message_supprimer"),
     re_path(r'^ecrire$', views.ecrire, name="ecrire"),
     re_path(r'^repondre/(\d+)$', views.repondre, name="repondre"),
     re_path(r'^repondreatous/(\d+)$', views.repondreatous, name="repondreatous"),

@@ -1,28 +1,15 @@
 #-*- coding: utf-8 -*-
 from django import forms
 from accueil.models import Colleur, Groupe, Matiere, Destinataire, Message, Classe, Eleve, User, Prof
-from administrateur.forms import CustomMultipleChoiceField
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from accueil.widgets import EditeurRiche
-from accueil.texte_riche import citer
 
 class ConnexionForm(forms.Form):
     username = forms.CharField(label="identifiant")
     password = forms.CharField(label="Mot de passe",
                                widget=forms.PasswordInput)
-
-class GroupeMultipleChoiceField(forms.ModelMultipleChoiceField):
-    def __init__(self,semestre = 1,*args,**kwargs):
-        super().__init__(*args,**kwargs)
-        self.semestre = semestre
-
-    def label_from_instance(self,groupe,*args,**kwargs):
-        if self.semestre == 1:
-            return "{}: ".format(groupe.nom)+"/".join([str(eleve.user.last_name.upper()) for eleve in groupe.groupeeleve.all()])
-        else:
-            return "{}: ".format(groupe.nom)+"/".join([str(eleve.user.last_name.upper()) for eleve in groupe.groupe2eleve.all()])
 
 class ColleurForm(forms.Form):
     def __init__(self,*args,**kwargs):
@@ -135,251 +122,79 @@ class UserProfForm(forms.ModelForm):
         for prof in set(Prof.objects.filter(colleur=user.colleur).values_list('pk',flat=True)) - set(int(x) for x in self.cleaned_data['cacherang']):
             Prof.objects.filter(colleur=user.colleur,pk=prof).update(cacherang=False)
 
-        
-class SelectMessageForm(forms.Form):
-    def __init__(self,user,*args, **kwargs):
-        self.user = user
-        super().__init__(*args, **kwargs)
-        query=Message.objects.filter(Q(auteur=user,hasAuteur=True)|Q(messagerecu__user=user)).distinct().order_by('-date')
-        self.fields['message'] = CustomMultipleChoiceField(queryset=query, required=True,widget = forms.CheckboxSelectMultiple)
-        self.fields['message'].empty_label=None
 
-    def save(self,*args,**kwargs):
-        """si le formulaire est valide on efface les message/destinataires nécessaires"""
-        for message in self.cleaned_data['message']:
-            if message.auteur == self.user: # si c'est un message envoyé:
-                if not message.messagerecu.all(): # s'il n'y a plus de destinataires, on efface
-                    message.delete()
-                else: # sinon on passe hasauteur à False:
-                    message.hasAuteur = False
-                    message.save()
-            else: # si c'est un message reçu, on efface son destinataire:
-                Destinataire.objects.filter(message = message, user = self.user).delete()
-                if not Destinataire.objects.filter(message = message).exists and not message.hasAuteur: # s"il n'y a plus ni auteur ni destinataire, on efface
-                    message.delete()
+# ---------- Messagerie (lot 2 ; règles dans accueil/messagerie.py) ----------
 
-class ReponseForm(forms.ModelForm):
-    class Meta:
-        model = Message
-        fields = ['titre', 'corps', 'pj']
-        widgets = {'corps': EditeurRiche()}
+class SelecteurDestinataires(forms.SelectMultiple):
+    """Liste à choix multiples des destinataires, groupée par rubrique. Chaque option porte les
+    comptes qu'elle désigne (data-users), son étiquette (data-court) et des mots de recherche :
+    public/javascript/messagerie.js la remplace par un champ de recherche avec étiquettes et
+    compteur. Sans JavaScript, c'est une liste ordinaire (Ctrl + clic pour en choisir plusieurs)."""
 
-    def __init__(self,message,atous,user,*args, **kwargs):
-        super().__init__(*args,**kwargs)
-        self.message = message
-        self.atous = atous
-        self.user = user
-        self.fields['destinataire'] = forms.CharField(label="Destinataires",required=False)
-        self.fields['destinataire'].widget.attrs={'disabled':True}
-        self.fields['titre'].initial="Re: "+message.titre
-        self.fields['titre'].widget.attrs={'size':50}
-        self.fields['corps'].initial = citer(message)
+    def __init__(self, attrs=None):
+        super().__init__(attrs)
+        self.destinataires = None
 
-    def save(self):
-        super().save()
-        if not self.atous:
-            Destinataire(user=self.message.auteur, message=self.instance).save()
-        else:
-            Destinataire.objects.bulk_create([Destinataire(message = self.instance, user=destinataire.user) for destinataire in self.atous if destinataire.user != self.user])
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex=subindex, attrs=attrs)
+        choix = self.destinataires.par_cle.get(value) if self.destinataires else None
+        if choix:
+            option["attrs"].update({
+                "data-users": ",".join(str(pk) for pk in sorted(choix.users)),
+                "data-court": choix.court,
+            })
+            if choix.recherche:
+                option["attrs"]["data-recherche"] = choix.recherche
+        return option
 
 
 class EcrireForm(forms.ModelForm):
+    """Nouveau message ou réponse. `destinataires` : objet accueil.messagerie.Destinataires (les
+    choix permis à l'utilisateur). Les comptes réellement visés sont dans `self.utilisateurs` après
+    validation."""
+
     class Meta:
         model = Message
-        fields=['titre', 'corps', 'pj']
+        fields = ['titre', 'corps', 'pj']
+        labels = {'titre': "Objet", 'corps': "Message"}
         widgets = {'corps': EditeurRiche()}
 
-    def __init__(self,user,*args, **kwargs):
+    def __init__(self, user, destinataires, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.champs = []
-        self.adminsecret = 0
         self.user = user
-        if user.colleur and user.is_active:
-            self.fields['secret'] = forms.BooleanField(label="Secrétariat",required=False)
-            self.fields['admin'] = forms.BooleanField(label="administrateur",required=False)
-            classes = user.colleur.classes.all()
-            classesprof = user.colleur.colleurprof.all()
-            matieres = user.colleur.matieres.all()
-            for classe in classes:
-                listematieres=[]
-                listecolleurs=[]
-                listeprofs=False
-                matieresprof = classesprof.filter(classe=classe).exists()
-                prof=False
-                if matieresprof:
-                    query = Colleur.objects.filter(colleurprof__classe=classe).exclude(pk=user.colleur.pk).distinct().order_by('user__last_name')
-                else:
-                    query = Colleur.objects.filter(colleurprof__classe=classe,colleurprof__matiere__in=matieres).distinct().order_by('user__last_name')
-                self.fields['classeprof_{}'.format(classe.pk)] = ColleurMultipleChoiceField(classe,False,queryset=query,widget=forms.CheckboxSelectMultiple,required=False)
-                listeprofs = self['classeprof_{}'.format(classe.pk)]
-                self.fields['matiereprof_{}'.format(classe.pk)]=forms.BooleanField(label="Profs",required=False)
-                prof=self['matiereprof_{}'.format(classe.pk)]
-                self.fields['colleurs_{}'.format(classe.pk)]=forms.BooleanField(label="Colleurs",required=False)
-                colleur = self['colleurs_{}'.format(classe.pk)]
-                for matiere in Matiere.objects.filter(matiereprof__colleur=user.colleur,matiereprof__classe=classe):
-                    self.fields['matiere_{}_{}'.format(classe.pk,matiere.pk)]=forms.BooleanField(label=str(matiere),required=False)
-                    listecolleurs.append(self['matiere_{}_{}'.format(classe.pk,matiere.pk)])
-                    query = Colleur.objects.filter(classes=classe,matieres=matiere,user__is_active=True).exclude(pk=user.colleur.pk).select_related('user').order_by('user__last_name')
-                    self.fields['classematiere_{}_{}'.format(classe.pk,matiere.pk)] = ColleurMultipleChoiceField(classe,True,queryset=query,widget=forms.CheckboxSelectMultiple,required=False)
-                    listematieres.append(self['classematiere_{}_{}'.format(classe.pk,matiere.pk)])
-                if classe.semestres:
-                    self.fields['matieregroupeS1_{}'.format(classe.pk)]=forms.BooleanField(label="Élèves(groupe/S1)",required=False)
-                    query2 = Groupe.objects.filter(groupeeleve__classe=classe).prefetch_related('groupeeleve__user').distinct()
-                    self.fields['classegroupeS1_{}'.format(classe.pk)] = GroupeMultipleChoiceField(1,queryset=query2,widget=forms.CheckboxSelectMultiple,required=False)
-                    self.fields['matieregroupeS2_{}'.format(classe.pk)]=forms.BooleanField(label="Élèves(groupe/S2)",required=False)
-                    query2bis = Groupe.objects.filter(groupe2eleve__classe=classe).prefetch_related('groupe2eleve__user').distinct()
-                    self.fields['classegroupeS2_{}'.format(classe.pk)] = GroupeMultipleChoiceField(2,queryset=query2bis,widget=forms.CheckboxSelectMultiple,required=False)
-                    self.fields['matieregroupe_{}'.format(classe.pk)] = self.fields['matieregroupeS1_{}'.format(classe.pk)]
-                    self.fields['classegroupe_{}'.format(classe.pk)] = self.fields['classegroupeS1_{}'.format(classe.pk)]
-                else:
-                    self.fields['matieregroupe_{}'.format(classe.pk)]=forms.BooleanField(label="Élèves(groupe)",required=False)
-                    query2 = Groupe.objects.filter(groupeeleve__classe=classe).prefetch_related('groupeeleve__user').distinct()
-                    self.fields['classegroupe_{}'.format(classe.pk)] = GroupeMultipleChoiceField(1,queryset=query2,widget=forms.CheckboxSelectMultiple,required=False)
-                    self.fields['matieregroupeS1_{}'.format(classe.pk)] = self.fields['matieregroupe_{}'.format(classe.pk)]
-                    self.fields['classegroupeS1_{}'.format(classe.pk)] = self.fields['classegroupe_{}'.format(classe.pk)]
-                    self.fields['matieregroupeS2_{}'.format(classe.pk)] = self.fields['matieregroupe_{}'.format(classe.pk)]
-                    self.fields['classegroupeS2_{}'.format(classe.pk)] = self.fields['classegroupe_{}'.format(classe.pk)]
-                self.fields['matiereeleve_{}'.format(classe.pk)]=forms.BooleanField(label="Élèves(solo)",required=False)
-                query3 = Eleve.objects.filter(classe=classe).select_related('user')
-                self.fields['classeeleve_{}'.format(classe.pk)] = forms.ModelMultipleChoiceField(queryset=query3,widget=forms.CheckboxSelectMultiple,required=False)
-                colleurs = zip(listecolleurs,listematieres) if listecolleurs else False
-                self.champs.append((classe,prof,listeprofs,colleur,colleurs,self['matieregroupe_{}'.format(classe.pk)],self['classegroupe_{}'.format(classe.pk)],self['matieregroupeS1_{}'.format(classe.pk)],self['classegroupeS1_{}'.format(classe.pk)],
-                    self['matieregroupeS2_{}'.format(classe.pk)],self['classegroupeS2_{}'.format(classe.pk)],self['matiereeleve_{}'.format(classe.pk)],self['classeeleve_{}'.format(classe.pk)]))
-        elif user.eleve and user.eleve.classe:
-            classe = user.eleve.classe
-            matieres = classe.matieres.all()
-            listematieres=[]
-            listecolleurs=[]
-            listeprofs=False
-            prof=False
-            query = Colleur.objects.filter(colleurprof__classe=classe,colleurprof__matiere__in=matieres).distinct().order_by('user__last_name')
-            self.fields['classeprof_{}'.format(classe.pk)] = ColleurMultipleChoiceField(classe,False,queryset=query,widget=forms.CheckboxSelectMultiple,required=False)
-            self.fields['classeprof_{}'.format(classe.pk)] = ColleurMultipleChoiceField(classe,False,queryset=query,widget=forms.CheckboxSelectMultiple,required=False)
-            listeprofs = self['classeprof_{}'.format(classe.pk)]
-            self.fields['matiereprof_{}'.format(classe.pk)]=forms.BooleanField(label="Profs",required=False)
-            prof=self['matiereprof_{}'.format(classe.pk)]
-            self.fields['colleurs_{}'.format(classe.pk)]=forms.BooleanField(label="Colleurs",required=False)
-            colleur = self['colleurs_{}'.format(classe.pk)]
-            for matiere in matieres:
-                self.fields['matiere_{}_{}'.format(classe.pk,matiere.pk)]=forms.BooleanField(label=str(matiere),required=False)
-                listecolleurs.append(self['matiere_{}_{}'.format(classe.pk,matiere.pk)])
-                query = Colleur.objects.filter(classes=classe,matieres=matiere,user__is_active=True).select_related('user').order_by('user__last_name')
-                self.fields['classematiere_{}_{}'.format(classe.pk,matiere.pk)] = ColleurMultipleChoiceField(classe,True,queryset=query,widget=forms.CheckboxSelectMultiple,required=False)
-                listematieres.append(self['classematiere_{}_{}'.format(classe.pk,matiere.pk)])
-            if classe.semestres:
-                self.fields['matieregroupeS1_{}'.format(classe.pk)]=forms.BooleanField(label="Élèves(groupe/S1)",required=False)
-                query2 = Groupe.objects.filter(groupeeleve__classe=classe).prefetch_related('groupeeleve__user').distinct()
-                self.fields['classegroupeS1_{}'.format(classe.pk)] = GroupeMultipleChoiceField(1,queryset=query2,widget=forms.CheckboxSelectMultiple,required=False)
-                self.fields['matieregroupeS2_{}'.format(classe.pk)]=forms.BooleanField(label="Élèves(groupe/S2)",required=False)
-                query2bis = Groupe.objects.filter(groupe2eleve__classe=classe).prefetch_related('groupe2eleve__user').distinct()
-                self.fields['classegroupeS2_{}'.format(classe.pk)] = GroupeMultipleChoiceField(2,queryset=query2bis,widget=forms.CheckboxSelectMultiple,required=False)
-                self.fields['matieregroupe_{}'.format(classe.pk)] = self.fields['matieregroupeS1_{}'.format(classe.pk)]
-                self.fields['classegroupe_{}'.format(classe.pk)] = self.fields['classegroupeS1_{}'.format(classe.pk)]
-            else:
-                self.fields['matieregroupe_{}'.format(classe.pk)]=forms.BooleanField(label="Élèves(groupe)",required=False)
-                query2 = Groupe.objects.filter(groupeeleve__classe=classe).prefetch_related('groupeeleve__user').distinct()
-                self.fields['classegroupe_{}'.format(classe.pk)] = GroupeMultipleChoiceField(1,queryset=query2,widget=forms.CheckboxSelectMultiple,required=False)
-                self.fields['matieregroupeS1_{}'.format(classe.pk)] = self.fields['matieregroupe_{}'.format(classe.pk)]
-                self.fields['classegroupeS1_{}'.format(classe.pk)] = self.fields['classegroupe_{}'.format(classe.pk)]
-                self.fields['matieregroupeS2_{}'.format(classe.pk)] = self.fields['matieregroupe_{}'.format(classe.pk)]
-                self.fields['classegroupeS2_{}'.format(classe.pk)] = self.fields['classegroupe_{}'.format(classe.pk)]
-            self.fields['matiereeleve_{}'.format(classe.pk)]=forms.BooleanField(label="Élèves(solo)",required=False)
-            query3 = Eleve.objects.filter(classe=classe).select_related('user')
-            self.fields['classeeleve_{}'.format(classe.pk)] = forms.ModelMultipleChoiceField(queryset=query3,widget=forms.CheckboxSelectMultiple,required=False)
-            colleurs = zip(listecolleurs,listematieres) if listecolleurs else False
-            self.champs.append((classe,prof,listeprofs,colleur,colleurs,self['matieregroupe_{}'.format(classe.pk)],self['classegroupe_{}'.format(classe.pk)],self['matieregroupeS1_{}'.format(classe.pk)],self['classegroupeS1_{}'.format(classe.pk)],
-                    self['matieregroupeS2_{}'.format(classe.pk)],self['classegroupeS2_{}'.format(classe.pk)],self['matiereeleve_{}'.format(classe.pk)],self['classeeleve_{}'.format(classe.pk)]))
-        elif user.username=="Secrétariat" or user.username=="admin":
-            self.adminsecret = 1
-            self.fields['touscolleurs'] = forms.BooleanField(label="Tous les colleurs",required=False)
-            self.fields['tousprofs'] = forms.BooleanField(label="Tous les professeurs",required=False)
-            self.fields['touseleves'] = forms.BooleanField(label="Tous les étudiants",required=False)
-            classes = Classe.objects.all()
-            for classe in classes:
-                listematieres=[]
-                listecolleurs=[]
-                listeprofs=False
-                prof=False
-                query = Colleur.objects.filter(colleurprof__classe=classe).distinct().order_by('user__last_name')
-                self.fields['classeprof_{}'.format(classe.pk)] = ColleurMultipleChoiceField(classe,False,queryset=query,widget=forms.CheckboxSelectMultiple,required=False)
-                listeprofs = self['classeprof_{}'.format(classe.pk)]
-                self.fields['matiereprof_{}'.format(classe.pk)]=forms.BooleanField(label="Profs",required=False)
-                prof=self['matiereprof_{}'.format(classe.pk)]
-                self.fields['colleurs_{}'.format(classe.pk)]=forms.BooleanField(label="Colleurs",required=False)
-                colleur = self['colleurs_{}'.format(classe.pk)]
-                for matiere in classe.matieres.all():
-                    self.fields['matiere_{}_{}'.format(classe.pk,matiere.pk)]=forms.BooleanField(label=matiere.nom.title(),required=False)
-                    listecolleurs.append(self['matiere_{}_{}'.format(classe.pk,matiere.pk)])
-                    query = Colleur.objects.filter(classes=classe,matieres=matiere,user__is_active=True).select_related('user').order_by('user__last_name')
-                    self.fields['classematiere_{}_{}'.format(classe.pk,matiere.pk)] = ColleurMultipleChoiceField(classe,True,queryset=query,widget=forms.CheckboxSelectMultiple,required=False)
-                    listematieres.append(self['classematiere_{}_{}'.format(classe.pk,matiere.pk)])
-                if classe.semestres:
-                    self.fields['matieregroupeS1_{}'.format(classe.pk)]=forms.BooleanField(label="Élèves(groupe/S1)",required=False)
-                    query2 = Groupe.objects.filter(groupeeleve__classe=classe).prefetch_related('groupeeleve__user').distinct()
-                    self.fields['classegroupeS1_{}'.format(classe.pk)] = GroupeMultipleChoiceField(1,queryset=query2,widget=forms.CheckboxSelectMultiple,required=False)
-                    self.fields['matieregroupeS2_{}'.format(classe.pk)]=forms.BooleanField(label="Élèves(groupe/S2)",required=False)
-                    query2bis = Groupe.objects.filter(groupe2eleve__classe=classe).prefetch_related('groupe2eleve__user').distinct()
-                    self.fields['classegroupeS2_{}'.format(classe.pk)] = GroupeMultipleChoiceField(2,queryset=query2bis,widget=forms.CheckboxSelectMultiple,required=False)
-                    self.fields['matieregroupe_{}'.format(classe.pk)] = self.fields['matieregroupeS1_{}'.format(classe.pk)]
-                    self.fields['classegroupe_{}'.format(classe.pk)] = self.fields['classegroupeS1_{}'.format(classe.pk)]
-                else:
-                    self.fields['matieregroupe_{}'.format(classe.pk)]=forms.BooleanField(label="Élèves(groupe)",required=False)
-                    query2 = Groupe.objects.filter(groupeeleve__classe=classe).prefetch_related('groupeeleve__user').distinct()
-                    self.fields['classegroupe_{}'.format(classe.pk)] = GroupeMultipleChoiceField(1,queryset=query2,widget=forms.CheckboxSelectMultiple,required=False)
-                    self.fields['matieregroupeS1_{}'.format(classe.pk)] = self.fields['matieregroupe_{}'.format(classe.pk)]
-                    self.fields['classegroupeS1_{}'.format(classe.pk)] = self.fields['classegroupe_{}'.format(classe.pk)]
-                    self.fields['matieregroupeS2_{}'.format(classe.pk)] = self.fields['matieregroupe_{}'.format(classe.pk)]
-                    self.fields['classegroupeS2_{}'.format(classe.pk)] = self.fields['classegroupe_{}'.format(classe.pk)]
-                self.fields['matiereeleve_{}'.format(classe.pk)]=forms.BooleanField(label="Élèves(solo)",required=False)
-                query3 = Eleve.objects.filter(classe=classe).select_related('user')
-                self.fields['classeeleve_{}'.format(classe.pk)] = forms.ModelMultipleChoiceField(queryset=query3,widget=forms.CheckboxSelectMultiple,required=False)
-                colleurs = zip(listecolleurs,listematieres) if listecolleurs else False
-                self.champs.append((classe,prof,listeprofs,colleur,colleurs,self['matieregroupe_{}'.format(classe.pk)],self['classegroupe_{}'.format(classe.pk)],self['matieregroupeS1_{}'.format(classe.pk)],self['classegroupeS1_{}'.format(classe.pk)],
-                    self['matieregroupeS2_{}'.format(classe.pk)],self['classegroupeS2_{}'.format(classe.pk)],self['matiereeleve_{}'.format(classe.pk)],self['classeeleve_{}'.format(classe.pk)]))
-        self.colspan = len(self.champs)
-        self.colspansubmit = self.colspan+1
-        if user.eleve:
-            nb = 1
-        else:
-            nb = classes.count()
-        self.rowspan, self.reste = self.adminsecret + (self.user.colleur is not None) + (nb+1)//2, nb&1
-        self.fields['titre'].widget.attrs={'size':50}
+        self.destinataires = destinataires
+        widget = SelecteurDestinataires(attrs={
+            'data-ec-destinataires': '', 'size': 12,
+            'data-ec-vide': "Nom, groupe, classe, matière…",
+        })
+        widget.destinataires = destinataires
+        self.fields['destinataires'] = forms.MultipleChoiceField(
+            label="À", choices=destinataires.choices(), widget=widget,
+            error_messages={'required': "Choisissez au moins un destinataire."},
+        )
+        self.order_fields(['destinataires', 'titre', 'corps', 'pj'])
         self.fields['titre'].required = True
+        self.fields['titre'].widget.attrs['autocomplete'] = 'off'
 
-    def clean(self):
-        super().clean()
-        self.destinataires = set()
-        touscolleurs = tousprofs = touseleves = False
-        for key,value in self.cleaned_data.items():
-            if self.user.username=="Secrétariat" or self.user.username=="admin":
-                if key == "touscolleurs" and value is True:
-                    touscolleurs = True
-                    self.destinataires |= {colleur.user for colleur in Colleur.objects.filter(user__is_active=True)}
-                if key == "tousprofs" and value is True and not touscolleurs:
-                    tousprofs = True
-                    self.destinataires |= {prof.colleur.user for prof in Prof.objects.filter(colleur__user__is_active=True)}
-                if key == "touseleves" and value is True:
-                    touseleves = True
-                    self.destinataires |= {eleve.user for eleve in Eleve.objects.all()}
-            elif self.user.colleur is not None:
-                if key == "admin" and value is True and self.user.colleur is not None:
-                    self.destinataires |= {x for x in User.objects.filter(username="admin")}
-                if key == "secret" and value is True and self.user.colleur is not None:
-                    self.destinataires |= {x for x in User.objects.filter(username="Secrétariat")}
-            cle = key.split('_')[0]
-            if cle == 'classematiere' or cle == 'classeprof' and not touscolleurs:
-                self.destinataires |= {colleur.user for colleur in value}
-            elif (cle == 'classegroupe' or cle == "classegroupeS1") and not touseleves:
-                self.destinataires |= {eleve.user for eleve in Eleve.objects.filter(groupe__in=value)}
-            elif cle == "classegroupeS2" and not touseleves:
-                self.destinataires |= {eleve.user for eleve in Eleve.objects.filter(groupe2__in=value)}
-            elif cle == 'classeeleve' and not touseleves:
-                self.destinataires |= {eleve.user for eleve in value}
-        if not self.destinataires:
-            raise ValidationError("Il faut au moins un destinataire")
+    def clean_destinataires(self):
+        cles = self.cleaned_data['destinataires']
+        self.utilisateurs = self.destinataires.utilisateurs(cles) - {self.user.pk}
+        if not self.utilisateurs:
+            raise ValidationError("Choisissez au moins un destinataire.")
+        return cles
+
+    def noms(self):
+        """{pk: nom} des comptes proposés, pour le compteur et la liste des destinataires."""
+        pks = set()
+        for choix in self.destinataires.par_cle.values():
+            pks |= choix.users
+        return {user.pk: str(user) for user in User.objects.filter(pk__in=pks)}
 
     def save(self):
-        self.instance.listedestinataires = "; ".join(str(personne) for personne in self.destinataires)
-        super().save()
-        Destinataire.objects.bulk_create([Destinataire(user=personne, message=self.instance) for personne in self.destinataires])
-
+        comptes = sorted(User.objects.filter(pk__in=self.utilisateurs),
+                         key=lambda u: (u.last_name.lower(), u.first_name.lower()))
+        self.instance.auteur = self.user
+        self.instance.listedestinataires = "; ".join(str(compte) for compte in comptes)
+        message = super().save()
+        Destinataire.objects.bulk_create([Destinataire(user=compte, message=message) for compte in comptes])
+        return message

@@ -1,90 +1,52 @@
 {% extends 'base.html' %}
-{% load static %}
 {% load customfilter %}
+{% block title %}{% if reponse_a %}Réponse{% else %}Nouveau message{% endif %} · e-colle{% endblock %}
 {% block body %}
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'messages' %}">Messagerie</a></li>
+		{% if reponse_a %}<li class="breadcrumb-item"><a href="{% url 'message' reponse_a.pk %}">{{ reponse_a.titre|truncatechars:40 }}</a></li>{% endif %}
+		<li class="breadcrumb-item active" aria-current="page">{% if reponse_a %}Réponse{% else %}Nouveau message{% endif %}</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>{% if reponse_a %}Répondre{% else %}Nouveau message{% endif %}</h1>
+		{% if reponse_a %}<p class="ec-sous-titre">Au message « {{ reponse_a.titre }} »{% if reponse_a.auteur %} de {{ reponse_a.auteur }}{% endif %}, cité dans le texte ci-dessous.</p>{% endif %}
+	</div>
+</div>
 
-<table class="accueil"><tr><td>Nouveau message</td></tr></table>
-{% if form.non_field_errors %}
-<div class="error">{{form.non_field_errors}}</div>
-{% endif %}
-<form method="post" enctype="multipart/form-data">
+<form class="card ec-ecrire" method="post" enctype="multipart/form-data">
 	{% csrf_token %}
-	{{form.media}}
-	<table class="tableausimple">
-		<tr >
-			<th rowspan="{{form.rowspan}}">Destinataires</th>
-			{% if form.adminsecret == 1 %}
-			<td colspan="{{form.colspan}}">{{form.touscolleurs.label_tag}} {{form.touscolleurs}}  &nbsp;{{form.tousprofs.label_tag}}  {{form.tousprofs}} &nbsp; {{form.touseleves.label_tag}} {{form.touseleves}} </td>
-		</tr>
-			{% elif form.admin %}
-			<td colspan="{{form.colspan}}"> {{form.admin.label_tag}} {{form.admin}}&nbsp;{{form.secret.label_tag}}  {{form.secret}} </td>
-		</tr>
-			{% endif %}
-			{% for classe, prof, profs, colleur, colleurs, groupe, groupes, groupeS1, groupesS1, groupeS2, groupesS2, eleve, eleves in form.champs %}
-			<td {% if forloop.last and form.reste %} colspan="2" {% endif %}>
-			<b>Classe de {{classe.nom}}</b><br/><br/>
-			{% with prof as formprof %}
-				{% if formprof %}
-				<div>{{ formprof.errors}}
-				{{ formprof }} <b>{{formprof.label_tag}}</b></div>
-				{{ profs.errors}}
-				{{ profs}}
-				{% endif %}
-			{% endwith %}
-			{% if colleurs %}
-			<div>{{ colleur.errors }}
-			{{ colleur }} <b>{{colleur.label_tag}}</b></div>
-			<div id="id_divmatiere_{{classe.pk}}">
-			{% for matiere,colleur in colleurs %}
-			<div>{{ matiere.errors}}
-			{{ matiere }} {{matiere.label_tag}}</div>
-			{{ colleur.errors }}
-			{{ colleur }}
-			{% endfor %}
+	{{ form.media }}
+	<div class="card-body">
+		{% with errors=form.non_field_errors %}{% include "partials/formulaire/erreurs.html" %}{% endwith %}
+		{% include "partials/formulaire/champ.html" with field=form.destinataires %}
+		<div class="ec-destinataires-pied" data-ec-js>
+			<button type="button" class="btn btn-link btn-sm p-0 ec-compteur-destinataires" aria-expanded="false" aria-controls="ec-liste-destinataires" hidden>
+				<i class="bi bi-people"></i><span></span>
+			</button>
+			{% if raccourcis %}
+			<div class="ec-raccourcis" aria-label="Ajouter rapidement">
+				{% for choix in raccourcis %}
+				<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-ajouter="{{ choix.cle }}"><i class="bi bi-plus-lg"></i>{{ choix.court }}</button>
+				{% endfor %}
 			</div>
 			{% endif %}
-			{% if classe.semestres == True %}
-			<div>{{ groupeS1.errors}}
-			{{ groupeS1 }} <b>{{groupeS1.label_tag}}</b></div>
-			{{ groupesS1.errors }}
-			{{ groupesS1 }}
-			<div>{{ groupeS2.errors}}
-			{{ groupeS2 }} <b>{{groupeS2.label_tag}}</b></div>
-			{{ groupesS2.errors }}
-			{{ groupesS2 }}
-			{% else %}
-			<div>{{ groupe.errors}}
-			{{ groupe }} <b>{{groupe.label_tag}}</b></div>
-			{{ groupes.errors }}
-			{{ groupes }}
-			{% endif %}
-			<div>{{ eleve.errors}}
-			{{ eleve }} <b>{{eleve.label_tag}}</b></div>
-			{{ eleves.errors }}
-			{{ eleves }}
-			</td> {% if not forloop.last %}{% cycle '' "</tr><tr>" %}{% endif %}
-			{% endfor %}
-		</tr>
-		<tr>
-			<th>{{form.titre.label_tag}}</th>
-			<td colspan="{{form.colspan}}">{{form.titre.errors}}{{form.titre}}</td>
-		</tr>
-		<tr>
-			<th>{{form.corps.label_tag}}</th>
-			<td colspan="{{form.colspan}}">{{form.corps.errors}}{{form.corps}}</td>
-		</tr>
-		<tr>
-			<th>{{form.pj.label_tag}}</th>
-			<td colspan="{{form.colspan}}">{{form.pj.errors}}{{form.pj}}</td>
-		</tr>
-		<tr>
-			<td colspan="{{form.colspansubmit}}"><input type="submit" , value="Envoyer" /></td>
-		</tr>
-	</table>
+		</div>
+		<ul class="ec-liste-destinataires" id="ec-liste-destinataires" data-ec-js hidden></ul>
+		<p class="form-text" data-ec-sans-js>Ctrl + clic (ou ⌘ + clic) pour choisir plusieurs destinataires.</p>
+		{% include "partials/formulaire/champ.html" with field=form.titre %}
+		{% include "partials/formulaire/champ.html" with field=form.corps %}
+		{% include "partials/formulaire/champ.html" with field=form.pj %}
+	</div>
+	<div class="card-footer d-flex flex-wrap align-items-center gap-2">
+		<button type="submit" class="btn btn-primary"><i class="bi bi-send"></i>Envoyer</button>
+		<a class="btn btn-outline-secondary" href="{% if reponse_a %}{% url 'message' reponse_a.pk %}{% else %}{% url 'messages' %}{% endif %}">Annuler</a>
+	</div>
 </form>
-
-<table class="accueil"><tr><td><a href="{% url 'messages' %}">Retour</a></td></tr></table>
+{{ noms|json_script:"ec-noms-destinataires" }}
 {% endblock %}
 {% block javascript %}
-<script type="text/javascript" src="{% static 'javascript/ecrire.js' %}"></script>
+<script src="{% static_v 'javascript/messagerie.js' %}"></script>
 {% endblock %}

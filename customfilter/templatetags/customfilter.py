@@ -1,7 +1,7 @@
 #-*- coding: utf-8 -*-
 from django import template
 from datetime import timedelta, date
-from accueil.models import Classe, Config, Destinataire, Matiere, Information
+from accueil.models import Classe, Config, Matiere, Information
 from django.utils.safestring import mark_safe
 from accueil.texte_riche import nettoyer_html
 from accueil.statique import url_statique_versionnee
@@ -130,12 +130,32 @@ def hasMatiere(l,matiere_pk):
     except Exception:
         return False
 
+MOIS_ABREGES = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+
+@register.filter(expects_localtime=True)
+def date_message(valeur):
+    """Date courte d'un message (liste des messages) : l'heure s'il date du jour, sinon le jour et
+    le mois, avec l'année s'il ne date pas de l'année en cours."""
+    if not valeur:
+        return ""
+    from django.template.defaultfilters import date as formater
+    from django.utils import timezone
+    aujourdhui = timezone.localdate() if timezone.is_aware(valeur) else date.today()
+    if valeur.date() == aujourdhui:
+        return formater(valeur, "H:i")
+    texte = "{} {}".format(valeur.day, MOIS_ABREGES[valeur.month - 1])
+    return texte if valeur.year == aujourdhui.year else "{} {}".format(texte, valeur.year)
+
 @register.filter
-def getLu(message,user):
-    if message.auteur == user:
-        return True, False
-    else:
-        return Destinataire.objects.filter(message=message,user=user).values_list("lu",flat=True).first(), True
+def taille_fichier(octets):
+    """Taille lisible d'un fichier : « 820 o », « 12 Ko », « 3,4 Mo »."""
+    if octets is None:
+        return ""
+    if octets < 1024:
+        return "{} o".format(octets)
+    if octets < 1024 * 1024:
+        return "{} Ko".format(round(octets / 1024))
+    return "{:.1f} Mo".format(octets / 1024 / 1024).replace(".", ",")
 
 @register.filter
 def option(matiere,classe):

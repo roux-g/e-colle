@@ -1,47 +1,70 @@
 {% extends 'base.html' %}
-{% load static %}
 {% load customfilter %}
+{% block title %}{{ message.titre }} · e-colle{% endblock %}
 {% block body %}
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'messages' %}">Messagerie</a></li>
+		<li class="breadcrumb-item active" aria-current="page">{% if envoye %}Message envoyé{% else %}Message reçu{% endif %}</li>
+	</ol>
+</nav>
 
-<table class="tableausimple">
-	<tr>
-		<th>Message de: </td>
-		<td>{{message.auteur}}</td>
-	</tr>
-	<tr>
-		<th>Envoyé le: </td>
-		<td>{{message.date|date:"D d M Y à H:i:s"}}</td>
-	</tr>
-	<tr>
-		<th>À destination de: </td>
-		<td><div class="scroll">{{message.listedestinataires}}</div></td>
-	</tr>
-	<tr>
-		<th>lu par: </td>
-		<td><div class="scroll">{{message.luPar}}</div></td>
-	</tr>
-	<tr>
-		<th>Sujet: </td>
-		<td>{{message.titre}}</td>
-	</tr>
-	<tr>
-		<th>Corps du message:</td>
-		<td>
-			<div class="bigscroll ec-texte-riche">{{message.corps|texte_riche}}</div>
-		</td>
-	</tr>
-	{% if message.pj %}
-	<tr>
-		<th>Pièce jointe</td>
-		<td>
-			<a href="{{message.pj.url}}"><img src="{% static 'images/trombone.png' %}"></a>
-		</td>
-	</tr>
+<article class="card ec-message" aria-labelledby="ec-message-objet">
+	<header class="card-header ec-message-entete">
+		<div class="ec-message-titre">
+			<h1 id="ec-message-objet">{{ message.titre }}</h1>
+			<div class="ec-actions">
+				{% if repondre %}<a class="btn btn-primary btn-sm" href="{% url 'repondre' message.pk %}"><i class="bi bi-reply"></i>Répondre</a>{% endif %}
+				{% if repondre_tous %}<a class="btn btn-{% if repondre %}outline-{% endif %}primary btn-sm" href="{% url 'repondreatous' message.pk %}"><i class="bi bi-reply-all"></i>Répondre à tous</a>{% endif %}
+				<form method="post" action="{% url 'message_supprimer' message.pk %}"
+					data-ec-confirmer="Supprimer ce message de votre messagerie ?" data-ec-confirmer-bouton="Supprimer">
+					{% csrf_token %}
+					<button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i>Supprimer</button>
+				</form>
+			</div>
+		</div>
+		<dl class="ec-message-infos">
+			<dt>De</dt>
+			<dd>{% if envoye %}vous{% else %}<strong>{{ message.auteur|default:"Utilisateur supprimé" }}</strong>{% endif %}</dd>
+			<dt>Le</dt>
+			<dd><time datetime="{{ message.date|date:'c' }}">{{ message.date|date:"l j F Y à H:i" }}</time></dd>
+			<dt>À</dt>
+			<dd>
+				{% if message.listedestinataires|length > 180 %}
+				<details class="ec-details ec-details-texte">
+					<summary><span class="ec-extrait">{{ message.listedestinataires|truncatechars:160 }} <span class="ec-plus">tout afficher</span></span><span class="ec-reduire">réduire</span></summary>
+					{{ message.listedestinataires }}
+				</details>
+				{% else %}
+				{{ message.listedestinataires|default:"—" }}
+				{% endif %}
+			</dd>
+			{% if lecteurs %}
+			<dt>Lu par</dt>
+			<dd>
+				<details class="ec-details">
+					<summary>{{ nb_lus }} destinataire{{ nb_lus|pluralize }} sur {{ lecteurs|length }}</summary>
+					<ul class="ec-lecteurs">
+						{% for desti in lecteurs %}
+						<li>{% if desti.lu %}<i class="bi bi-check2-circle text-success" title="Lu"></i><span class="visually-hidden">lu :</span>{% else %}<i class="bi bi-circle text-body-tertiary" title="Non lu"></i><span class="visually-hidden">non lu :</span>{% endif %} {{ desti.user }}</li>
+						{% endfor %}
+					</ul>
+				</details>
+			</dd>
+			{% endif %}
+		</dl>
+	</header>
+	<div class="card-body ec-texte-riche ec-message-corps">
+		{{ message.corps|texte_riche|default:'<p class="text-body-secondary fst-italic">(message vide)</p>' }}
+	</div>
+	{% if pj %}
+	<div class="card-footer">
+		<a class="btn btn-outline-secondary btn-sm" href="{{ message.pj.url }}" download>
+			<i class="bi bi-paperclip"></i>Pièce jointe{% if pj.extension %} ({{ pj.extension }}{% if pj.taille is not None %}, {{ pj.taille|taille_fichier }}{% endif %}){% endif %}
+		</a>
+	</div>
 	{% endif %}
-</table>
-{% if repondre %}
-<table class="accueil"><tr>{% if not envoye %}<td><a href="{% url 'repondre' message.pk %}">Répondre</a></td>{% endif %}
-<td><a href="{% url 'repondreatous' message.pk %}">Répondre à tous</a></td></tr></table>
-{% endif %}
-<table class="accueil"><tr><td><a href="{% url 'messages' %}">Retour</a></td></tr></table>
+</article>
+
+<p class="mt-3"><a href="{% url 'messages' %}"><i class="bi bi-arrow-left"></i> Retour à la messagerie</a></p>
 {% endblock %}

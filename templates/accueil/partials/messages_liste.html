@@ -1,0 +1,93 @@
+{% load customfilter %}{% comment %}
+Liste des messages (boîte de réception) : incluse dans messages.html, renvoyée seule après un
+filtre, une recherche, un changement de page ou une action groupée (htmx). Après une requête htmx,
+les compteurs de messages non lus (onglet et barre de navigation) sont mis à jour hors bande.
+{% endcomment %}<div id="ec-boite">
+{% if page.object_list %}
+<form class="card ec-boite" method="post" action="{% url 'messages' %}"
+	hx-post="{% url 'messages' %}" hx-target="#ec-boite" hx-swap="outerHTML">
+	{% csrf_token %}
+	<input type="hidden" name="boite" value="{{ boite }}">
+	<input type="hidden" name="q" value="{{ recherche }}">
+	<input type="hidden" name="page" value="{{ page.number }}">
+	<div class="card-header ec-boite-entete">
+		<input type="checkbox" class="form-check-input" data-ec-tout-cocher data-ec-js aria-label="Tout sélectionner sur cette page" title="Tout sélectionner">
+		<span class="ec-selection-compte small text-body-secondary" data-ec-js aria-live="polite"></span>
+		<div class="ec-boite-actions">
+			<button type="submit" name="action" value="lu" class="btn btn-sm btn-outline-secondary" data-ec-selection>
+				<i class="bi bi-envelope-open"></i>Marquer comme lu
+			</button>
+			<button type="submit" name="action" value="supprimer" class="btn btn-sm btn-outline-danger" data-ec-selection
+				data-ec-confirmer="Supprimer les messages sélectionnés de votre messagerie ?" data-ec-confirmer-bouton="Supprimer">
+				<i class="bi bi-trash"></i>Supprimer
+			</button>
+		</div>
+		<span class="ms-auto small text-body-secondary text-nowrap">{{ page.start_index }}–{{ page.end_index }} sur {{ page.paginator.count }}</span>
+	</div>
+	<ul class="list-group list-group-flush">
+		{% for m in page %}
+		<li class="list-group-item ec-ligne-message{% if m.non_lu %} ec-non-lu{% endif %}">
+			<input type="checkbox" class="form-check-input" name="message" value="{{ m.pk }}" aria-label="Sélectionner « {{ m.titre }} »">
+			<a class="ec-ligne-lien" href="{% url 'message' m.pk %}">
+				<span class="ec-ligne-qui">
+					{% if m.envoye %}
+					<i class="bi bi-send ec-envoye" title="Message envoyé"></i><span class="visually-hidden">Envoyé à</span>
+					<span class="text-truncate">{{ m.listedestinataires|default:"(aucun destinataire)" }}</span>
+					{% else %}
+					{% if m.non_lu %}<span class="ec-point" title="Non lu"></span><span class="visually-hidden">Non lu, de</span>{% endif %}
+					<span class="text-truncate">{{ m.auteur|default:"Utilisateur supprimé" }}</span>
+					{% endif %}
+				</span>
+				<span class="ec-ligne-texte">
+					<span class="ec-ligne-objet">{{ m.titre }}</span>
+					{% if m.extrait %}<span class="ec-ligne-extrait"> — {{ m.extrait }}</span>{% endif %}
+				</span>
+				<span class="ec-ligne-infos">
+					{% if m.pj %}<i class="bi bi-paperclip" title="Pièce jointe"></i><span class="visually-hidden">Pièce jointe</span>{% endif %}
+					{% if m.lecture %}<span class="ec-lecture{% if m.lecture.lus == m.lecture.total %} ec-lecture-complete{% endif %}" title="Lu par {{ m.lecture.lus }} destinataire{{ m.lecture.lus|pluralize }} sur {{ m.lecture.total }}"><i class="bi bi-check2-all"></i>{{ m.lecture.lus }}/{{ m.lecture.total }}</span>{% endif %}
+					<time datetime="{{ m.date|date:'c' }}" title="{{ m.date|date:'l j F Y à H:i' }}">{{ m.date|date_message }}</time>
+				</span>
+			</a>
+		</li>
+		{% endfor %}
+	</ul>
+</form>
+{% if page.has_other_pages %}
+<nav class="mt-3" aria-label="Pages de messages">
+	<ul class="pagination pagination-sm justify-content-center flex-wrap" hx-target="#ec-boite" hx-swap="outerHTML" hx-push-url="true">
+		{% if page.has_previous %}
+		<li class="page-item"><a class="page-link" href="?{{ parametres }}&amp;page={{ page.previous_page_number }}" hx-get="{% url 'messages' %}?{{ parametres }}&amp;page={{ page.previous_page_number }}"><i class="bi bi-chevron-left me-0"></i><span class="visually-hidden">Page précédente</span></a></li>
+		{% endif %}
+		{% for numero in page.paginator.page_range %}
+		{% if numero == page.number %}
+		<li class="page-item active" aria-current="page"><span class="page-link">{{ numero }}</span></li>
+		{% elif numero == 1 or numero == page.paginator.num_pages or numero >= page.number|add:-2 and numero <= page.number|add:2 %}
+		<li class="page-item"><a class="page-link" href="?{{ parametres }}&amp;page={{ numero }}" hx-get="{% url 'messages' %}?{{ parametres }}&amp;page={{ numero }}">{{ numero }}</a></li>
+		{% elif numero == page.number|add:-3 or numero == page.number|add:3 %}
+		<li class="page-item disabled"><span class="page-link">…</span></li>
+		{% endif %}
+		{% endfor %}
+		{% if page.has_next %}
+		<li class="page-item"><a class="page-link" href="?{{ parametres }}&amp;page={{ page.next_page_number }}" hx-get="{% url 'messages' %}?{{ parametres }}&amp;page={{ page.next_page_number }}"><i class="bi bi-chevron-right me-0"></i><span class="visually-hidden">Page suivante</span></a></li>
+		{% endif %}
+	</ul>
+</nav>
+{% endif %}
+{% else %}
+<div class="card">
+	<div class="card-body text-center text-body-secondary py-5">
+		<i class="bi bi-{% if recherche %}search{% else %}inbox{% endif %} fs-1 d-block mb-2"></i>
+		{% if recherche %}
+		Aucun message ne correspond à « {{ recherche }} »{% if boite != 'tous' %} dans cette liste{% endif %}.
+		{% elif boite == 'nonlus' %}
+		Aucun message non lu.
+		{% elif boite == 'envoyes' %}
+		Aucun message envoyé.
+		{% else %}
+		Aucun message pour l'instant.
+		{% endif %}
+	</div>
+</div>
+{% endif %}
+</div>
+{% if htmx %}{% with hors_bande=True %}{% include 'accueil/partials/messages_compte.html' %}{% include 'partials/nav_messages.html' %}{% endwith %}{% endif %}

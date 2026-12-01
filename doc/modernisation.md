@@ -258,6 +258,53 @@ formulaires).
 - Rappel dans ce même fichier : le ramassage ne compte que les notes, jamais les colles prévues
   (test `test_ramassage_sans_colles_prevues`).
 
+## 16. Messagerie (lot 2 de [chantier-interface.md](chantier-interface.md), commit « Lot 2 : messagerie »)
+
+Aucun changement de modèle ni de l'API mobile : les tables `Message` et `Destinataire` sont
+remplies exactement comme avant (`listedestinataires`, `luPar`, `reponses`, `hasAuteur`).
+
+- **Règles** regroupées dans `accueil/messagerie.py` (testables sans passer par les pages) :
+  `destinataires_possibles(user)` reprend les règles de l'ancien `EcrireForm` (administration :
+  tout le monde ; colleur : administrateur, secrétariat et, dans ses classes, professeurs, colleurs
+  des matières dont il est professeur, groupes, élèves ; élève : sa classe), sous forme de
+  « choix » (une personne, un groupe, les élèves d'une classe, les professeurs d'une classe, les
+  colleurs d'une matière…) qui connaissent chacun les comptes visés. Aussi : `droits_reponse`,
+  `marquer_lu`, `supprimer_pour`, `boite` (liste filtrée).
+- **Boîte de réception** (`templates/accueil/messages.html` + fragment
+  `partials/messages_liste.html`) : liste lisible (non lus en gras avec une pastille, aperçu du
+  texte sans la citation, pièce jointe, « lu par 3/5 » pour les messages envoyés), onglets Tous /
+  Reçus / Non lus / Envoyés, recherche (objet, auteur, destinataires) et pages de 25 messages
+  sans rechargement (htmx, adresse mise à jour). Actions groupées **Marquer comme lu** (nouveau)
+  et **Supprimer** (POST + confirmation) ; les compteurs de messages non lus (onglet et barre de
+  navigation, `partials/nav_messages.html`) sont mis à jour hors bande.
+- **Lecture** (`message.html`) : objet, auteur, date, destinataires (repliés si la liste est
+  longue), « Lu par n destinataires sur N » avec la liste détaillée ; boutons Répondre, Répondre
+  à tous et **Supprimer** (POST + confirmation, nouvelle adresse `message/<id>/supprimer`) ;
+  pièce jointe avec son type et sa taille.
+- **Écriture** (`ecrire.html`, aussi pour les réponses ; `repondre.html` supprimé) : sélecteur de
+  destinataires (`EcrireForm`, widget `SelecteurDestinataires`, script `messagerie.js`, qui
+  remplace les cases à cocher par classe et `ecrire.js`) : recherche au clavier dans les rubriques
+  Raccourcis / Groupes de colle / Professeurs et colleurs / Élèves, étiquettes supprimables, nombre
+  de personnes par étiquette, boutons de raccourcis (« Élèves de MPSI », « Professeurs de MPSI »,
+  « Tous les élèves »…) et compteur de destinataires dépliable en liste de noms. Sans
+  JavaScript : liste à choix multiples. Destinataires présélectionnables par l'adresse
+  (`/ecrire?a=groupe:3`). Pour répondre (à tous), les participants sont des étiquettes que l'on
+  peut retirer.
+- Changements de comportement, volontaires :
+  - on ne s'écrit plus à soi-même (un élève qui écrit à son groupe n'en reçoit pas de copie) et
+    les colleurs dont le compte est désactivé ne sont plus proposés comme professeurs ;
+  - « Répondre à tous » à un message de l'administrateur ou du secrétariat est refusé, comme
+    « Répondre » (le bouton était déjà masqué, mais l'adresse restait utilisable) ;
+  - la réponse à « Re: X » garde l'objet « Re: X » (plus de « Re: Re: ») ;
+  - la liste des destinataires enregistrée est triée par nom ;
+  - correction : un message supprimé par tous ses destinataires et par son auteur n'était jamais
+    effacé de la base (test `exists` sans parenthèses) ; il l'est désormais, avec sa pièce jointe.
+- Filtres de gabarit : `date_message` (heure du jour, sinon « 3 déc. ») et `taille_fichier` ;
+  `getLu` supprimé. `accueil.texte_riche.apercu` : début du texte d'un message, sans balises ni
+  citation.
+- Tests : `tests/test_messagerie_interface.py` (règles, sélecteur, boîte, lecture, réponses) ;
+  `tests/test_messagerie.py` et `tests/test_securite.py` adaptés au nouveau champ.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

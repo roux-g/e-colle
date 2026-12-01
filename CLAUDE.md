@@ -60,7 +60,8 @@ garder cette langue.
     notifications, jeton CSRF des requêtes htmx) ; `test_feries` : page témoin (jours fériés) ;
   - `test_declaration` : page « Nouvelle colle » du colleur (lot 1a) ; `test_notes_tableau` :
     tableau des notes modifiable sur place (lot 1b) ; `test_agenda` : agenda et saisie rapide
-    (lot 1c) ; `test_prevues` : semaines modèles et colles prévues (lot 1d).
+    (lot 1c) ; `test_prevues` : semaines modèles et colles prévues (lot 1d) ;
+    `test_messagerie_interface` : règles des destinataires, boîte, lecture, réponses (lot 2).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -170,6 +171,11 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
   petit formulaire par cellule avec `hx-trigger="change"` ; éditeur chargé dans la cellule par
   `hx-get` sur un bouton `.ec-editable`. Filtre d'événement htmx : l'expression doit valoir
   exactement `true` (`change[target.value.length > 0]`, pas `change[target.value]`).
+- **Messagerie** (lot 2) : qui peut écrire à qui est calculé par `accueil/messagerie.py`
+  (`destinataires_possibles`, sous forme de « choix » : personne `u:<pk>`, `groupe:<pk>`,
+  `classe:<pk>`…), jamais dans le gabarit ni le JavaScript. Le sélecteur
+  (`<select multiple data-ec-destinataires>`, `messagerie.js`) n'est que l'affichage de ces choix.
+  Pour proposer « écrire à » depuis une autre page : lien `{% url 'ecrire' %}?a=u:<pk>`.
 - **Tests** (`tests/outils.py`) : `self.get_htmx(url)`, `self.post_htmx(url, donnees)`,
   `assertFragment(reponse, *textes)`, `assertPageEntiere`, `assertHxRedirect(reponse, url)`,
   `assertNotification(reponse, texte)`. Pour un POST qui redirige, `assertRedirects(…,
@@ -184,7 +190,7 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
 - **Ne jamais afficher du contenu saisi par un utilisateur avec `|safe`** : utiliser le filtre
   `|texte_riche`, qui nettoie avec nh3 (`accueil/texte_riche.py`, liste fermée de balises et de
   styles) et gère le texte brut envoyé par l'application mobile. Pour les PDF ReportLab, utiliser
-  `texte_pour_pdf`. Ajouter `class="ec-texte-riche"` au conteneur pour retrouver les styles de
+  `texte_pour_pdf` ; pour un aperçu en texte brut (liste des messages), `apercu`. Ajouter `class="ec-texte-riche"` au conteneur pour retrouver les styles de
   listes et de paragraphes.
 
 ## Déploiement et mises à jour

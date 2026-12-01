@@ -136,7 +136,7 @@ class FichiersEtReglagesTests(TestAvecDonnees):
         with self.settings(MEDIA_ROOT=self.dossier_temporaire()):
             reponse = self.client.post(reverse("ecrire"), {
                 "titre": "Avec PJ", "corps": "x", "pj": fichier,
-                "classeeleve_{}".format(mpsi.pk): [eleve.pk]})
+                "destinataires": ["u:{}".format(eleve.user.pk)]})
             self.assertEqual(reponse.status_code, 302)
             nom = Message.objects.get(titre="Avec PJ").pj.name
         self.assertTrue(nom.startswith("pj/pj") and nom.endswith(".bin"), nom)

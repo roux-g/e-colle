@@ -68,3 +68,17 @@ def texte_pour_pdf(texte):
     texte = _FIN_DE_BLOC.sub("\n", texte)
     texte = nh3.clean(texte, tags=set()).strip()
     return re.sub(r"\n+", "<br/>", texte)
+
+
+_CITATION = re.compile(r"(?is)<blockquote\b.*</blockquote>")
+
+
+def apercu(texte, longueur=140):
+    """Début du texte d'un message, sans balises ni citation (liste des messages)."""
+    if not texte:
+        return ""
+    if _BALISE.search(texte):
+        sans_citation = _CITATION.sub(" ", texte)
+        texte = html.unescape(nh3.clean(_FIN_DE_BLOC.sub(" ", sans_citation or texte), tags=set()))
+    texte = " ".join(texte.split())
+    return texte if len(texte) <= longueur else texte[:longueur].rsplit(" ", 1)[0] + "…"

@@ -236,6 +236,11 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   ligne de chaque colle passée. Semaines modèles : un colleur peut dupliquer une semaine en
   « colles prévues » (groupes décalés), qui ne comptent pas dans le ramassage tant qu'elles ne
   sont pas notées ; la commande « nouvelle année » les efface avec les semaines.
+- Messagerie réécrite (rien à faire sur le serveur, données inchangées) : boîte de réception
+  avec onglets, recherche, pages et « marquer comme lu » ; suppression depuis un message ;
+  choix des destinataires par recherche (personnes, groupes, classes, matières) avec compteur.
+  Un message supprimé par tous ses lecteurs est maintenant effacé de la base avec sa pièce
+  jointe (auparavant il restait indéfiniment).
 - Correction (bases SQLite seulement) : dates vides ou fausses dans les agendas (colleur, élève,
   application mobile).
 - **Correction du ramassage** (paiement des heures, bug de la version d'origine) : enregistrer un
