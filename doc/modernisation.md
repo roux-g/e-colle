@@ -278,7 +278,8 @@ remplies exactement comme avant (`listedestinataires`, `luPar`, `reponses`, `has
   et **Supprimer** (POST + confirmation) ; les compteurs de messages non lus (onglet et barre de
   navigation, `partials/nav_messages.html`) sont mis à jour hors bande.
 - **Lecture** (`message.html`) : objet, auteur, date, destinataires (repliés si la liste est
-  longue), « Lu par n destinataires sur N » avec la liste détaillée ; boutons Répondre, Répondre
+  longue), « Lu par n destinataires sur N » avec la liste détaillée, **visible par l'expéditeur seulement**
+  (l'ancienne page montrait « lu par » à tous les destinataires) ; boutons Répondre, Répondre
   à tous et **Supprimer** (POST + confirmation, nouvelle adresse `message/<id>/supprimer`) ;
   pièce jointe avec son type et sa taille.
 - **Écriture** (`ecrire.html`, aussi pour les réponses ; `repondre.html` supprimé) : sélecteur de

@@ -270,12 +270,18 @@ class LectureTests(TestAvecDonnees):
         self.assertHxRedirect(self.post_htmx(reverse("message_supprimer", args=[
             ecrire(self.colleur, [self.eleve]).pk])), reverse("messages"))
 
-    def test_lecture_affiche_les_lecteurs(self):
+    def test_lecteurs_visibles_par_l_expediteur_seulement(self):
         message = ecrire(self.colleur, [self.eleve, self.autre], titre="Lecteurs")
         Destinataire.objects.filter(message=message, user=self.autre).update(lu=True)
         reponse = self.client.get(reverse("message", args=[message.pk]))
-        self.assertContains(reponse, "2 destinataires sur 2")  # l'élève vient de le lire
         self.assertContains(reponse, "Répondre à tous")
+        self.assertNotContains(reponse, "Lu par")
+        self.assertNotContains(reponse, "destinataires sur")
+        colleur = Client()
+        self.connecter(COLLEUR, client=colleur)
+        lecture = colleur.get(reverse("message", args=[message.pk]))
+        self.assertContains(lecture, "2 destinataires sur 2")  # l'élève vient de le lire
+        self.assertContains(colleur.get(reverse("messages")), "2/2")
 
     def test_pas_de_reponse_a_l_administration(self):
         admin = User.objects.get(username=ADMIN)

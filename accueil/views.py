@@ -197,10 +197,12 @@ def message(request, id_message):
 		raise Http404("Message non trouvé")
 	messagerie.marquer_lu(message, user)
 	repondre, repondre_tous = messagerie.droits_reponse(message, user)
+	envoye = messagerie.est_envoye(message, user)
+	# qui a lu le message : seulement pour son auteur
 	lecteurs = list(Destinataire.objects.filter(message=message).select_related('user')
-		.order_by('user__last_name', 'user__first_name'))
+		.order_by('user__last_name', 'user__first_name')) if envoye else []
 	return render(request, "accueil/message.html", {
-		'message': message, 'envoye': messagerie.est_envoye(message, user),
+		'message': message, 'envoye': envoye,
 		'repondre': repondre, 'repondre_tous': repondre_tous,
 		'lecteurs': lecteurs, 'nb_lus': sum(desti.lu for desti in lecteurs),
 		'pj': _piece_jointe(message),

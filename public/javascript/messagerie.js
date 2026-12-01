@@ -12,7 +12,7 @@
 		var cases = formulaire.querySelectorAll('input[name="message"]');
 		var cochees = 0;
 		cases.forEach(function (c) {
-			c.closest('.ec-ligne-message').classList.toggle('ec-coche', c.checked);
+			c.closest('.ec-ligne-message').classList.toggle('ec-selectionnee', c.checked);
 			cochees += c.checked ? 1 : 0;
 		});
 		var tout = formulaire.querySelector('[data-ec-tout-cocher]');

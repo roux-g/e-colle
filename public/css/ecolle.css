@@ -374,7 +374,7 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-boite-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 .ec-ligne-message { display: flex; align-items: center; gap: .85rem; padding: 0 0 0 1rem; }
 .ec-ligne-message > .form-check-input { flex-shrink: 0; margin: 0; position: relative; z-index: 1; }
-.ec-ligne-message.ec-coche { background: var(--ec-accent-doux); }
+.ec-ligne-message.ec-selectionnee { background: var(--ec-accent-doux); }
 .ec-ligne-lien {
 	flex: 1; min-width: 0; display: grid; align-items: baseline; gap: .1rem 1rem;
 	grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr) auto;
