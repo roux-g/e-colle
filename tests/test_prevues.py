@@ -8,7 +8,8 @@ from unittest import mock
 from django.urls import reverse
 
 from accueil.management.commands.nouvelle_annee import Command as NouvelleAnnee
-from accueil.models import (Classe, CollePrevue, Colleur, DecalageGroupes, Eleve, Groupe, Matiere, Note, Semaine,
+from accueil.models import (Classe, CollePrevue, Colleur, DecalageGroupes, Decompte, Eleve, Groupe, Matiere, Note,
+                            Ramassage, Semaine,
                             User)
 from colleur.declaration import ABS, NN
 
@@ -200,6 +201,26 @@ class PrevuesTests(TestAvecDonnees):
         self.assertEqual(self.post_htmx(reverse("agendanoter_colleur"), {"creneau": "v{}".format(prevue.pk)}).status_code,
                          404)
         self.assertTrue(CollePrevue.objects.filter(pk=prevue.pk, groupe=self.groupes[0]).exists())
+
+    def test_ramassage_sans_colles_prevues(self):
+        """Les colles prévues ne sont pas des colles effectuées : le ramassage (paiement des heures)
+        et le décompte du colleur ne doivent pas en tenir compte."""
+        def totaux(ramassage):
+            return sorted(Decompte.objects.filter(ramassage=ramassage).values_list("colleur", "classe", "mois", "temps"))
+        Ramassage.objects.createOrUpdate(date(2099, 1, 31))
+        avant = totaux(Ramassage.objects.get(moisFin=date(2099, 1, 31)))  # relevé avant le second ramassage
+        self.dupliquer(3)
+        self.dupliquer(5)
+        passee = self.semaines[2]  # colle prévue dans le passé aussi, à une date déjà ramassable
+        CollePrevue.objects.create(colleur=self.martin, classe=self.mpsi, matiere=self.maths, semaine=passee,
+                                   jour=3, heure=600, groupe=self.groupes[4])
+        self.assertEqual(self.prevues().count(), 3)
+        Ramassage.objects.createOrUpdate(date(2099, 2, 28))
+        apres = Ramassage.objects.get(moisFin=date(2099, 2, 28))
+        self.assertTrue(avant)
+        self.assertEqual(avant, totaux(apres))
+        reponse = self.client.get(reverse("decompte_colleur"))
+        self.assertEqual(reponse.status_code, 200)
 
     def test_nouvelle_annee(self):
         # la commande vide les tables en SQL brut : les colles prévues doivent l'être avant les semaines

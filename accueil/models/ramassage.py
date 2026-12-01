@@ -32,6 +32,10 @@ def mois():
 
 
 class RamassageManager(models.Manager):
+    """Ramassage (paiement des heures de colle) : il ne compte que les notes (table accueil_note).
+    Les colles prévues (CollePrevue, accueil_colleprevue, lot 1d) ne sont pas des colles
+    effectuées et ne doivent JAMAIS être ajoutées à ces calculs (test : tests/test_prevues.py,
+    test_ramassage_sans_colles_prevues)."""
     def createOrUpdate(self, moisFin):
         """crée ou met à jour le ramassage dont le mois de fin est moisFin puis crée le décompte associé"""
         if self.filter(moisFin__gt=moisFin).exists(): # s'il existe un ramassage postérieur, erreur 404 (ça ne doit pas arriver, sauf bidouille)
@@ -191,6 +195,7 @@ class RamassageManager(models.Manager):
             return array2tree(decomptes,profondeurs,funcs)
 
     def decompte(self,moisMin,moisMax):
+        # notes seulement : pas de colles prévues (CollePrevue), voir la description du manager
         """Renvoie la liste des colleurs avec leur nombre d'heures de colle entre les mois moisMin et moisMax, trié par année/effectif de classe"""
         LISTE_GRADES=["inconnu","certifié","bi-admissible","agrégé","chaire sup"]
         decomptes = list(Note.objects.filter(date_colle__range=(moisMin,moisMax)).annotate(nom_matiere=Lower('matiere__nom')).values_list('nom_matiere','colleur__etablissement__nom','colleur__grade','colleur__user__last_name','colleur__user__first_name','classe__id','colleur__id').order_by('nom_matiere','colleur__etablissement__nom','colleur__grade','colleur__user__last_name','colleur__user__first_name').annotate(temps=Sum('matiere__temps')))
