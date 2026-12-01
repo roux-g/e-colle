@@ -784,7 +784,10 @@ def ajaxcolloscopemulticonfirm(request, id_matiere, id_colleur, id_groupe, id_el
 @user_passes_test(is_colleur, login_url='accueil')
 def agenda(request):
     """Agenda du colleur (colloscope et planches) avec saisie rapide des notes (colleur/agenda.py)."""
-    return render(request, "colleur/agenda.html", {'creneaux': agenda_creneaux(request.user.colleur)})
+    creneaux = agenda_creneaux(request.user.colleur)
+    # colonne Programme masquée si aucune ligne n'a de programme (titre, fichier ou détail)
+    avec_programmes = any(c.ligne.get(cle) for c in creneaux for cle in ('titre', 'fichier', 'detail'))
+    return render(request, "colleur/agenda.html", {'creneaux': creneaux, 'avec_programmes': avec_programmes})
 
 
 @user_passes_test(is_colleur, login_url='accueil')

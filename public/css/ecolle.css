@@ -308,6 +308,10 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 	box-shadow: var(--ec-ombre); margin-bottom: 1.5rem;
 }
 @media (max-width: 991.98px) { .ec-notes-cadre { overflow-x: auto; } }
+/* cadre ajusté à son tableau et centré, au lieu d'occuper toute la largeur (notes et agenda du
+   colleur) ; cellules un peu plus aérées */
+.ec-cadre-ajuste { width: fit-content; max-width: 100%; margin-inline: auto; }
+.ec-cadre-ajuste > .ec-tableau-notes > :not(caption) > * > * { padding: .45rem .9rem; }
 .ec-tableau-notes { --bs-table-bg: transparent; font-size: .9rem; }
 .ec-tableau-notes > :not(caption) > * > * { padding: .4rem .6rem; border-bottom-color: var(--ec-bordure); }
 .ec-tableau-notes thead th {

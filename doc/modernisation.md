@@ -397,7 +397,11 @@ Aucun changement de modèle ; l'API mobile renvoie exactement la même chose (`b
   ni planche réservée par l'élève : l'agenda montre aussi les planches). Mêmes règles pour les
   tuiles de l'accueil. Les pages restent accessibles par leur adresse.
 - Correction : l'agenda d'un élève d'une classe « à semestres » n'affichait pas ses planches.
-- Tests : `tests/test_notes_eleve.py`.
+- **Colleur, même traitement** : le tableau des notes et celui de l'agenda ne s'étirent plus sur
+  toute la largeur : cadre `.ec-cadre-ajuste` (largeur de son tableau, centré, cellules plus
+  aérées). La colonne Programme de l'agenda est masquée quand aucune colle affichée n'a de
+  programme (vue `colleur.views.agenda`, `avec_programmes`).
+- Tests : `tests/test_notes_eleve.py` ; compléments dans `test_agenda.py` et `test_notes_tableau.py`.
 
 ## Migrations ajoutées
 

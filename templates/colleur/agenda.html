@@ -15,7 +15,7 @@
 	</div>
 </div>
 {% if creneaux %}
-<div class="ec-notes-cadre">
+<div class="ec-notes-cadre ec-cadre-ajuste">
 <table class="table table-sm align-middle mb-0 ec-tableau-notes ec-agenda">
 	<thead>
 		<tr>
@@ -23,7 +23,7 @@
 			<th scope="col" class="text-center">Heure</th>
 			<th scope="col">Matière</th>
 			<th scope="col">Classe</th>
-			<th scope="col">Programme</th>
+			{% if avec_programmes %}<th scope="col">Programme</th>{% endif %}
 			<th scope="col" class="text-center">Groupe</th>
 			<th scope="col" class="text-center">Salle</th>
 			<th scope="col">Élèves et notes</th>
@@ -36,10 +36,10 @@
 			<td class="text-nowrap text-center">{{ ligne.heure|heure }}</td>
 			<td class="text-nowrap"><span class="ec-puce" style="background:{{ ligne.couleur }}"></span> {{ ligne.nom_matiere|title }}</td>
 			<td class="text-nowrap">{{ ligne.nom_classe|default_if_none:'' }}</td>
-			<td>
+			{% if avec_programmes %}<td>
 				{% if ligne.fichier %}<a href="{{ ligne.fichier|media }}">{{ ligne.titre|default:"Programme" }}</a>{% elif ligne.titre %}{{ ligne.titre }}{% endif %}
 				{% if ligne.detail %}<details class="ec-details"><summary>Détails</summary><div class="small">{{ ligne.detail|linebreaksbr }}</div></details>{% endif %}
-			</td>
+			</td>{% endif %}
 			<td class="text-center">{{ creneau.groupe }}</td>
 			<td class="text-center">{{ ligne.salle|default_if_none:'' }}</td>
 			<td>{% include 'colleur/partials/agenda_notes.html' %}</td>

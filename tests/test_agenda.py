@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 from django.urls import reverse
 
-from accueil.models import Classe, Colle, Colleur, Creneau, Eleve, Groupe, Matiere, Note, Semaine
+from accueil.models import Classe, Colle, Colleur, Creneau, Eleve, Groupe, Matiere, Note, Programme, Semaine
 from colleur.declaration import ABS, NN
 
 from .outils import COLLEUR, TestAvecDonnees
@@ -78,6 +78,18 @@ class AgendaTests(TestAvecDonnees):
         self.assertIn(reverse("collenote_colleur", args=(str(self.colle.pk),)), contenu)
         # colle d'un autre colleur absente
         self.assertNotIn("Z02", contenu)
+        # tableau ajusté à son contenu et centré
+        self.assertIn("ec-cadre-ajuste", contenu)
+
+    def test_colonne_programme(self):
+        # démonstration : aucun programme -> colonne masquée
+        self.assertNotIn(">Programme</th>", self.client.get(AGENDA).content.decode())
+        programme = Programme.objects.create(classe=self.mpsi, matiere=self.maths, titre="Séries entières",
+                                             detail="Rayon de convergence")
+        programme.semaine.add(self.future)
+        contenu = self.client.get(AGENDA).content.decode()
+        for texte in (">Programme</th>", "Séries entières", "Rayon de convergence"):
+            self.assertIn(texte, contenu)
 
     # ---------- saisie rapide ----------
 

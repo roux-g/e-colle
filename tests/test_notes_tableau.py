@@ -53,6 +53,7 @@ class TableauNotesTests(TestAvecDonnees):
                                reverse("collemodifier_colleur", args=(self.notes[0].pk,)))
         contenu = reponse.content.decode()
         self.assertNotIn("tableausimple", contenu)
+        self.assertIn("ec-cadre-ajuste", contenu)  # tableau ajusté à son contenu et centré
         self.assertNotIn("Semaine n°", contenu)
         self.assertNotIn(">Programme</th>", contenu)  # aucun programme chargé
         self.assertNotIn("notation_colleur", contenu)

@@ -256,6 +256,8 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   clic sur une matière du bilan filtre la page. L'ancienne adresse du bilan redirige vers elle.
   Les rubriques Programmes, Colloscope et Agenda n'apparaissent plus quand elles sont vides.
   Correction : l'agenda d'un élève d'une classe « à semestres » oubliait ses planches.
+  Colleurs : tableaux des notes et de l'agenda resserrés et centrés ; colonne Programme de
+  l'agenda masquée quand aucun programme n'est saisi.
 - Correction (bases SQLite seulement) : dates vides ou fausses dans les agendas (colleur, élève,
   application mobile).
 - **Correction du ramassage** (paiement des heures, bug de la version d'origine) : enregistrer un

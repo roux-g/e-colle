@@ -140,7 +140,8 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
 
 - **Page** : étendre `base.html` ; titre `.ec-titre` ; grille Bootstrap ; par exemple fil d'Ariane
   (`.breadcrumb`) si la page est sous une autre, contenu en `.card` ; `<table class="table">`
-  seulement pour des données. Icône seule dans un bouton : `<i class="bi … me-0">` + texte en
+  seulement pour des données. Un tableau de peu de colonnes ne doit pas s'étirer sur toute la
+  largeur : cadre `.ec-notes-cadre.ec-cadre-ajuste` (largeur du tableau, centré). Icône seule dans un bouton : `<i class="bi … me-0">` + texte en
   `.visually-hidden`.
 - **Formulaire** : `{{ form }}` suffit (rendu Bootstrap de `templates/partials/formulaire/`,
   réglage `FORM_RENDERER`, `accueil/formulaires.py`) ; les boutons restent dans la page. Petit
