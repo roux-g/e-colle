@@ -496,7 +496,8 @@ des **préférences communes à toutes les classes et matières du colleur**, st
   `note_par_defaut` de `Declaration.donnees_page`).
 
 Chaque changement est enregistré aussitôt (htmx, `colleur.views.notePreferences`,
-`PreferencesNotesForm`) et le tableau se met à jour, menu ouvert. Tests :
+`PreferencesNotesForm`) et le tableau se met à jour, menu ouvert. Le décalage des groupes
+fonctionne désormais de même (champ « Décalage : », plus de bouton « Enregistrer »). Tests :
 `tests/test_preferences_notes.py`.
 
 ## Migrations ajoutées

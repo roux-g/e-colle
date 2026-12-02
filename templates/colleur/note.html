@@ -20,19 +20,27 @@
 				<form method="post" action="{% url 'notepreferences_colleur' classe.pk %}" class="ec-preferences"
 					hx-post="{% url 'notepreferences_colleur' classe.pk %}" hx-trigger="change, submit" hx-sync="this:replace" hx-target="#notes-tableau" hx-swap="outerHTML">
 					{% csrf_token %}
-					<p class="fw-semibold mb-1">Affichage et saisie</p>
-					<p class="small text-body-secondary mb-2">Pour toutes vos classes et matières.</p>
-					{{ preferences }}
+					{% comment %}Préférences communes à toutes les classes et matières du colleur (champs de
+					Colleur) ; le décalage ci-dessous est propre à cette classe et cette matière.{% endcomment %}
+					<p class="fw-semibold mb-2">Affichage et saisie</p>
+					{% for champ in preferences %}{% if champ.name != 'note_par_defaut' %}{{ champ.as_field_group }}{% endif %}{% endfor %}
+					{% with champ=preferences.note_par_defaut %}
+					<div class="d-flex align-items-center gap-2">
+						<label class="mb-0" for="{{ champ.id_for_label }}">{{ champ.label }}&nbsp;:</label>
+						{{ champ|widget_bootstrap:"sm" }}
+					</div>
+					<div class="form-text" id="preference-note-aide">{{ champ.help_text }}</div>
+					{% endwith %}
 				</form>
 				<hr class="my-3">
 				<form method="post" action="{% url 'notedecalage_colleur' classe.pk %}"
-					hx-post="{% url 'notedecalage_colleur' classe.pk %}" hx-target="#notes-tableau" hx-swap="outerHTML" hx-disabled-elt="find button">
+					hx-post="{% url 'notedecalage_colleur' classe.pk %}" hx-trigger="change, submit" hx-sync="this:replace" hx-target="#notes-tableau" hx-swap="outerHTML">
 					{% csrf_token %}
-					<label class="form-label fw-semibold mb-1" for="decalage">Dupliquer une semaine <span class="fw-normal text-body-secondary small">({{ classe.nom }}, {{ matiere.nom }})</span></label>
+					<p class="fw-semibold mb-1">Dupliquer une semaine <span class="fw-normal text-body-secondary small">({{ classe.nom }}, {{ matiere.nom }})</span></p>
 					<p class="small text-body-secondary mb-2">Le bouton <i class="bi bi-copy"></i> sous un numéro de semaine prépare la semaine suivant la dernière du tableau : mêmes jours et heures, groupes décalés de ce nombre par semaine de colle écoulée (+1 : le groupe 3 devient le groupe 4).</p>
 					<div class="d-flex gap-2 align-items-center">
+						<label class="mb-0" for="decalage">Décalage&nbsp;:</label>
 						<input type="number" id="decalage" name="decalage" value="{{ decalage }}" min="-30" max="30" step="1" class="form-control form-control-sm" style="width:5rem">
-						<button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
 					</div>
 				</form>
 			</div>

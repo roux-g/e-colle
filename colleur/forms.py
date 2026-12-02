@@ -28,9 +28,12 @@ class PreferencesNotesForm(forms.ModelForm):
         fields = ['afficher_commentaires', 'afficher_ramassage', 'confirmer_suppression', 'note_par_defaut']
         labels = {'afficher_ramassage': "Afficher si les colles ont été ramassées",
                   'confirmer_suppression': "Demander confirmation avant de supprimer une ligne"}
-        help_texts = {'afficher_ramassage': "Colonne « Ramassée » : colle comptée par le secrétariat pour le paiement des heures.",
-                      'note_par_defaut': "Page « Nouvelle colle » : note proposée par les flèches ▲▼ quand le champ est vide."}
-        widgets = {'note_par_defaut': forms.NumberInput(attrs={'min': 0, 'max': 20, 'step': 1, 'style': 'width:5rem'})}
+        # afficher_ramassage : colonne « Ramassée », colle comptée par le secrétariat pour le paiement
+        # des heures (colleur.notes.ramassages_des_notes) ; pas de texte d'aide dans le menu, à la
+        # demande du propriétaire. note_par_defaut : libellé et champ sur une ligne (colleur/note.html).
+        help_texts = {'note_par_defaut': "Page « Nouvelle colle » : note proposée par les flèches ▲▼ quand le champ est vide."}
+        widgets = {'note_par_defaut': forms.NumberInput(attrs={'min': 0, 'max': 20, 'step': 1, 'style': 'width:5rem',
+                                                               'aria-describedby': 'preference-note-aide'})}
 
     def __init__(self, *args, **kwargs):
         kwargs.setdefault('auto_id', 'preference-%s')
