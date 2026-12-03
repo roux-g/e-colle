@@ -583,6 +583,67 @@ remet p.martin en maths.
 Tests : `tests/test_securite.py` (« Rester connecté »), `tests/test_notes_eleve.py` (dates de
 l'agenda), `tests/test_prevues.py` (élèves fictifs).
 
+## 23. Gestion par l'administrateur (lot 5, commits « Lot 5a » à « Lot 5d »)
+
+Restent hérités, à la demande du propriétaire : configuration, sauvegardes (avec un bug de
+restauration des fichiers noté dans [chantier-interface.md](chantier-interface.md), lot 5) et
+nouvelle année.
+
+- **Pages « liste + marge »** (5a) : classes, matières, établissements, semaines de colle, jours
+  fériés. Tableau ajusté à droite, carte d'ajout dans une marge à gauche ; le crayon d'une ligne
+  charge dans la marge le formulaire de modification (htmx ; sans JavaScript, l'ancienne adresse
+  de modification affiche la page avec ce formulaire) ; la poubelle supprime en POST après
+  confirmation, avec la raison d'un refus (« 152 notes y font référence »). Mécanisme commun :
+  `administrateur/gestion.py` (`Gestion`, `page_gestion`, `suppression`, `decompte_objets`),
+  gabarits `administrateur/gestion.html`, `partials/gestion_formulaire.html`,
+  `partials/actions_ligne.html`.
+  - Classes : matières choisies dans un menu à cases avec pastilles (widget `MenuCases`), case
+    « À partir d'un modèle de classe » (`resources/classes.xml`) qui remplace année, matières et
+    options par le choix du modèle, options limitées aux matières cochées, nombre d'élèves (lien
+    vers la liste filtrée), bouton d'import des photos. Formulaire unique `ClasseForm` (ajout avec
+    modèle, modification).
+  - Matières : palette de couleurs (widget `ChoixCouleur`), « utilisée par n classes · n
+    colleurs », rappelé dans la confirmation de suppression.
+  - Semaines : dans la marge, le second semestre (nouvelle adresse `semestre_admin`, qui remplace le
+    deuxième formulaire de la même page) et l'ajout d'une semaine (date au calendrier, lundi
+    vérifié, numéro jusqu'à 52) ; la liste montre les vacances entre deux semaines, la semaine en
+    cours et le début du second semestre. Génération de l'année (quand il n'y a aucune semaine) :
+    première semaine et nombre de semaines comme avant, vacances en cases à cocher dans la liste
+    des lundis, numérotation recalculée à chaque changement.
+  - Import des photos : fichiers qui ne sont pas des images ignorés et signalés (auparavant :
+    erreur 500), noms avec plusieurs points acceptés, nombre de photos importées affiché.
+- **Listes des élèves et des colleurs** (5b, `administrateur/comptes.py`) : bande de filtres en
+  haut (classe, matière, recherche en direct sur nom, prénom ou identifiant, ordre, données ECTS,
+  comptes actifs / inactifs) en GET avec htmx ; pagination par 100 ; classe et matière retenues
+  en session comme avant (valeurs par défaut des pages d'ajout). Les actions ne sont plus dans la
+  dernière ligne du tableau : cocher des lignes fait apparaître une barre fixée en bas de l'écran
+  (modifier, e-mail en copie cachée, changer de classe, LV1, LV2, option, redoublant, activer /
+  désactiver les colleurs, supprimer), qui signale les élèves ignorés (langue absente de leur
+  classe…). Changer de classe retire maintenant l'élève de ses deux groupes (1er et 2nd
+  semestre), plus seulement du premier. Pages RGPD réécrites (résumé, PDF, effacement définitif en
+  POST).
+- **Ajout, modification et import** (5c) : une carte par personne (`comptes_formulaire.html`,
+  `partials/carte_eleve.html`, `carte_colleur.html`), ajout / retrait de cartes, génération des
+  identifiants (prenom.nom, champs vides seulement) et des mots de passe, fichier des
+  identifiants ; LV1, LV2, option et « redoublant » selon la classe. `comptes.js` remplace
+  `motdepasse.js` et `multiajout.js`. Formulaires unifiés `EleveForm` / `ColleurForm` +
+  `ComptesFormSet` : mot de passe vérifié selon les règles du site (point M10 de
+  [securite.md](securite.md)), identifiant déjà pris signalé au lieu d'une erreur 500.
+  Import : `administrateur/importation.py` remplace `CsvForm` / `CsvColleurForm` ; on dépose un CSV
+  ou un classeur Excel (`accueil.exports.lire_tableau`), puis l'aperçu associe chaque information
+  à une colonne (devinée d'après les en-têtes), montre les erreurs ligne par ligne, et propose de
+  créer les comptes valides (s'il y a des mots de passe) ou d'ouvrir la page d'ajout pré-remplie.
+- **Professeurs des classes et informations d'accueil** (5d) : une carte par classe, modifiable
+  sur place (`profprincipal.js` supprimé) ; informations d'accueil de l'administrateur et du
+  secrétariat en cartes (`mixte/informations.py`), suppression en POST, chacun limité à ses
+  propres informations (point M9 de [securite.md](securite.md)).
+- Scripts supprimés : `gabarit.js`, `matiere.js`, `mail.js`, `motdepasse.js`, `multiajout.js`,
+  `profprincipal.js`, `forcesuppression.js`, `forcesuppressioncolleur.js`. Nouveaux :
+  `administrateur.js`, `comptes.js`.
+
+Tests : `tests/test_admin_gestion.py`, `tests/test_admin_comptes.py`, `tests/test_admin_import.py`
+(et `tests/test_feries.py`, adapté).
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

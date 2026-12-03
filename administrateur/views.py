@@ -2,7 +2,7 @@
 from accueil.texte_riche import texte_pour_pdf
 from django.http import HttpResponseForbidden, Http404, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
-from administrateur.forms import ConfigForm, AdminConnexionForm, SemestreForm, lundi_de, ProfForm, GenereSemainesForm, InformationForm, PhotoImportForm, EleveForm, ColleurForm, comptes_formset
+from administrateur.forms import ConfigForm, AdminConnexionForm, SemestreForm, lundi_de, ProfForm, GenereSemainesForm, PhotoImportForm, EleveForm, ColleurForm, comptes_formset
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
@@ -10,33 +10,24 @@ from accueil.models import *
 from django.utils.formats import date_format
 from mixte import informations
 from accueil.htmx import est_htmx, rendre, rediriger
-from django.forms.formsets import formset_factory
 from django.db import transaction
-from django.db.models import Count, Max, Prefetch, Q
+from django.db.models import Prefetch
 from datetime import date, timedelta
 from administrateur import gestion
 from administrateur.gestion import page_gestion, suppression
 from administrateur import comptes, importation
 from django.urls import reverse
-from random import choice
 from reportlab.platypus import Table, TableStyle, Image, SimpleDocTemplate, PageBreak, Paragraph
 from reportlab.lib.styles import ParagraphStyle, TA_CENTER, TA_LEFT
 from reportlab.lib.pagesizes import A4
-import csv
 from os.path import join
 import os
-import bz2
-from _io import TextIOWrapper
 from ecolle.settings import IP_FILTRE_ADMIN, IP_FILTRE_ADRESSES, MEDIA_ROOT, BACKUP_ROOT, GESTION_ADMIN_BDD, PASSWORDMIN, PASSWORDSPEC
 import re 
 from io import BytesIO
 from accueil.management.commands.nouvelle_annee import Command as NouvelleAnnee
 from accueil.management.commands.restore import Command as Restore
 from accueil.management.commands.backup import Command as Backup
-
-def random_string():
-    """renvoie une chaine de caractères aléatoires contenant des lettres ou des chiffres ou un des symboles _+-.@"""
-    return "".join([choice("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_+-.@0123456789") for i in range (30)])
 
 def is_admin(user):
     """Renvoie True si l'utilisateur courant est l'administateur, False sinon"""

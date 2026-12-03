@@ -289,6 +289,16 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   production ont pu perdre une ligne chacun : en cas de doute sur un ancien décompte, comparer
   avec les notes (le décompte de chaque colleur reste calculable à partir des notes, qui, elles,
   n'ont pas été touchées).
+- **Administration** réécrite (rien à faire sur le serveur, données inchangées) : classes,
+  matières, semaines, établissements et jours fériés en « liste + marge » (modification sur
+  place) ; listes des élèves et des colleurs avec filtres, recherche, pages et actions sur la
+  sélection ; ajout et modification par cartes ; **import d'élèves ou de colleurs depuis un
+  fichier CSV ou un classeur Excel, avec aperçu** avant création ; professeurs des classes et
+  informations d'accueil modifiables sur place. Toutes les suppressions passent en POST avec
+  confirmation. Changements de comportement : les mots de passe saisis par l'administrateur
+  doivent maintenant respecter `PASSWORDMIN` / `PASSWORDSPEC` (ils n'étaient pas vérifiés) ;
+  changer un élève de classe le retire aussi de son groupe du second semestre ; le secrétariat ne
+  peut plus modifier ni supprimer les informations d'accueil de l'administrateur (ni l'inverse).
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
   installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).
   Les commandes `manage.py` fonctionnent maintenant depuis n'importe quel dossier.

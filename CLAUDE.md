@@ -72,7 +72,12 @@ garder cette langue.
     `test_resultats` : pages « Résultats » du colleur et du secrétariat, exports CSV / Excel
     (noms piégés) ; `test_exports` : format des autres exports CSV, aller-retour export / import
     du colloscope ; `test_matieres` : colleur de plusieurs matières (matière mémorisée, boutons
-    de choix, décompte, colles individuelles hors 20 min).
+    de choix, décompte, colles individuelles hors 20 min) ;
+    `test_admin_gestion` : pages « liste + marge » de l'administrateur (classes, matières,
+    établissements, semaines et leur génération, photos), professeurs des classes, informations
+    d'accueil (lot 5) ; `test_admin_comptes` : listes des élèves et des colleurs (filtres,
+    actions sur la sélection, suppressions, RGPD) ; `test_admin_import` : ajout / modification des
+    comptes, import CSV / Excel avec aperçu.
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -145,10 +150,11 @@ Ce qui doit rester commun : formulaires par `{{ form }}`, aides htmx, notificati
 messages Django, POST + confirmation pour modifier ou supprimer, aides de test, classes et variables
 de couleur du projet.
 
-Exemple d'utilisation de ces outils (simple « liste + formulaire ») : jours fériés de
-l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` ;
-`templates/administrateur/ferie.html`, `feriemodif.html` et `partials/ferie_*.html` ; tests dans
-`tests/test_feries.py`).
+Exemple d'utilisation de ces outils (simple « liste + formulaire ») : pages « liste + marge » de
+l'administrateur (classes, matières, établissements, semaines, jours fériés :
+`administrateur/gestion.py`, `templates/administrateur/gestion.html` et
+`partials/gestion_formulaire.html`, `partials/<objet>_liste.html` ; tests dans
+`tests/test_feries.py` et `tests/test_admin_gestion.py`).
 
 - **Page** : étendre `base.html` ; titre `.ec-titre` ; grille Bootstrap ; par exemple fil d'Ariane
   (`.breadcrumb`) si la page est sous une autre, contenu en `.card` ; `<table class="table">`
@@ -200,11 +206,30 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
   `nom_de_fichier`), à utiliser pour tout nouvel export de tableau : CSV lisible par Excel en
   français (BOM, « ; », virgule décimale), Excel avec de vrais nombres, formules neutralisées. Tous
   les exports CSV du site l'utilisent (résultats, groupes, colloscope, compta, ramassages, fichier
-  de publipostage ECTS ; `motdepasse.js` suit les mêmes règles en JavaScript). Pour lire un CSV
-  déposé : `lire_csv` (« ; » ou « , », UTF-8 ou Windows-1252), comme l'import du colloscope.
+  de publipostage ECTS ; `comptes.js` suit les mêmes règles en JavaScript). Pour lire un CSV
+  déposé : `lire_csv` (« ; » ou « , », UTF-8 ou Windows-1252), comme l'import du colloscope ;
+  pour accepter aussi un classeur Excel : `lire_tableau` (comme l'import des élèves et des
+  colleurs, `administrateur/importation.py` : dépôt, puis aperçu avant création).
 - **Filtres d'une page de consultation** (exemple : `eleve/notes.html`) : formulaire en GET avec
   `hx-get`, `hx-trigger="change"` et `hx-push-url="true"` ; la vue renvoie les résultats seuls,
   ou aussi la marge des filtres quand la requête vise une zone plus large (en-tête `HX-Target`).
+  Recherche en direct : `hx-trigger="change, input changed delay:300ms from:#champ, submit"`.
+- **Page « liste + marge »** (lot 5, `administrateur/gestion.py`) : une sous-classe de `Gestion`
+  décrit la page (modèle, formulaire, gabarit de la liste, textes) ; `page_gestion` (ajout, ou
+  modification de l'objet `pk` dans la marge) et `suppression` (POST, raison du refus tirée de
+  `ProtectedError` par `decompte_objets`) font le reste. Boutons crayon / poubelle d'une ligne :
+  `partials/actions_ligne.html`.
+- **Liste avec sélection et actions groupées** (lot 5b, `administrateur/comptes.py`, exemple :
+  `partials/eleves_zone.html`) : bande de filtres en GET (`.ec-bande-filtres`) ; la liste est un
+  formulaire POST (`data-ec-selection`) qui recopie les filtres en champs cachés, avec des cases
+  `name="eleve"`, une case `data-ec-tout`, une barre `.ec-barre-actions` `data-ec-barre-selection`
+  (boutons `name="action"`) et, pour la poubelle d'une ligne, un bouton `formaction` + `hx-post`
+  (pas de formulaire imbriqué). JavaScript : `administrateur.js`, section 3.
+- **Widgets du projet** (`accueil/widgets.py`, `ecolle.js` section 10, gabarits
+  `templates/partials/widgets/`) : `ChoixCouleur` (palette de couleurs dans un menu) et
+  `MenuCases(vide="Aucune matière")` (choix multiple dans un menu à cases, pastille de couleur
+  pour les matières). Un widget qui a son propre gabarit porte `ec_personnalise = True` (rendu
+  « personnalise » de `accueil/formulaires.py`).
 - **Modification dans un tableau** (lot 1b, exemple : `templates/colleur/partials/notes_*.html`) :
   petit formulaire par cellule avec `hx-trigger="change"` ; éditeur chargé dans la cellule par
   `hx-get` sur un bouton `.ec-editable`. Filtre d'événement htmx : l'expression doit valoir
@@ -295,6 +320,8 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
   (`rester_connecte`, `SessionLongueMiddleware`), un an pour l'application mobile.
 - Les fichiers sont en LF (`.gitattributes`), sauf les configurations Apache Windows
   (`e-collewin*.conf`) et les bibliothèques de `public/vendor/` et `public/katex/`.
+- Les classes d'affichage de Bootstrap (`d-flex`, `d-block`…, en `!important`) l'emportent sur
+  l'attribut `hidden` : pour masquer un tel élément en JavaScript, basculer `d-none`.
 - L'indentation varie selon les fichiers (tabulations dans certaines vues, espaces ailleurs) :
   respecter celle du fichier modifié.
 

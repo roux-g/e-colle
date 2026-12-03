@@ -29,7 +29,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | — | Correctifs et retouches (hors lots) | fait | « Rester connecté, agenda de l'élève, élèves fictifs… » ; case « Rester connecté », agenda de l'élève réécrit (dates sous SQLite), duplication des élèves fictifs (migration `0039`), marge des résultats ajustée, notifications qui ne s'empilent plus |
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
-| 5 | Gestion par l'administrateur | à faire | |
+| 5 | Gestion par l'administrateur | fait (sauf configuration, sauvegardes, nouvelle année) | 5a « Lot 5a : pages « liste + marge »… » ; 5b « Lot 5b : listes des élèves et des colleurs » ; 5c « Lot 5c : ajout, modification et import… » ; 5d « Lot 5d : professeurs des classes et informations d'accueil ». Restes : voir la section du lot 5 |
 | 6 | Balayage des pages restantes et nettoyage | à faire | |
 
 ## Principes communs à tous les lots
@@ -271,6 +271,26 @@ AJAX en GET).
   - quand tout fonctionne, supprimer `colloscope.js` et l'exigence `id="body"` de `base.html`.
 
 ## Lot 5 — Gestion par l'administrateur
+
+**Fait** (décembre 2026, détail dans [modernisation.md](modernisation.md), section 23), en quatre
+étapes : 5a pages « liste + marge » (classes, matières, établissements, semaines et leur
+génération, jours fériés, photos), 5b listes des élèves et des colleurs (bande de filtres,
+sélection et barre d'actions, RGPD), 5c ajout / modification des comptes et import CSV ou Excel
+avec aperçu, 5d professeurs des classes et informations d'accueil (aussi pour le secrétariat).
+
+**Reste à faire**, mis de côté à la demande du propriétaire :
+- **Configuration** (`config.html`, `config.js`) : jugée suffisante telle quelle, encore en
+  `form.as_table` dans un tableau hérité.
+- **Sauvegardes** (`sauvegardes.html`, `restaure_sauvegarde.html`, `sauve_bdd.js`) : pages
+  héritées, actions par liens GET. **Bug à corriger en priorité** en reprenant ces pages :
+  `restaure_sauvegarde_confirm` passe à `Restore.gere_media` le fichier `ecolle_<date>.json.bz2`
+  au lieu de l'archive `ecolle-media_<date>.tar.xz` ; avec le choix « effacer et remplacer »,
+  les fichiers actuels (photos, documents) sont effacés puis la restauration échoue. De même,
+  `suppr_sauvegarde` ne supprime jamais l'archive des fichiers.
+- **Nouvelle année** (`nouvelle_annee.html`, lien GET de confirmation) : voir la discussion
+  ci-dessous.
+
+Cahier des charges d'origine :
 
 - **Fichiers** : `administrateur/views.py`, `administrateur/forms.py`, `templates/administrateur/`
   (élèves, colleurs, classes, matières, professeurs, semaines, jours fériés, établissements,

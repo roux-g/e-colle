@@ -11,7 +11,7 @@ from ecolle.settings import RESOURCES_ROOT, MEDIA_ROOT
 from xml.etree import ElementTree as etree
 from random import choice
 from os import path, remove
-from datetime import date, timedelta, datetime
+from datetime import date, timedelta
 import re
 from unidecode import unidecode
 from zipfile import ZipFile

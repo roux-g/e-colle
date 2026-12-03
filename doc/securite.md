@@ -128,6 +128,10 @@ Les suppressions (notes, programmes, devoirs, planches, informations…) et les 
 du colloscope passent par des liens, sans jeton CSRF. Risque atténué : le cookie de session est
 `SameSite=Lax` (pas envoyé par un autre site sur une image ou un formulaire), et le texte riche
 n'accepte pas d'images. Recommandé : passer ces actions en POST lors de la réécriture des pages.
+Avancement : notes du colleur (lot 1), messagerie (lot 2), administration (lot 5 : classes,
+matières, semaines, établissements, jours fériés, élèves, colleurs, RGPD, informations d'accueil)
+sont en POST ; restent notamment les sauvegardes et la nouvelle année de l'administrateur, les
+programmes, devoirs, planches et le colloscope.
 
 **M7. Pas de limitation des tentatives de connexion — à faire.**
 Ni la page de connexion, ni `/app_mobile/connect` ne limitent les essais. Recommandé : fail2ban
@@ -137,6 +141,20 @@ sur les journaux Apache, ou une bibliothèque comme `django-axes` (nouvelle dép
 Le profil permettait de changer de mot de passe sans saisir l'actuel : une session volée suffisait
 à prendre le compte. Le mot de passe actuel est désormais exigé (`MotDePasseForm`, fondé sur
 `PasswordChangeForm`), le nouveau est saisi deux fois et n'est plus affiché en clair.
+
+**M9. Informations d'accueil d'un autre rôle — corrigé** (lot 5d).
+Les vues de modification et de suppression des informations d'accueil ne filtraient pas sur
+l'expéditeur : le secrétariat pouvait modifier ou supprimer (par un simple lien) une information
+de l'administrateur, et inversement. Elles filtrent maintenant sur l'expéditeur
+(`mixte/informations.py`) et la suppression passe en POST.
+
+**M10. Mots de passe des comptes créés par l'administrateur — corrigé** (lot 5c).
+À l'ajout d'élèves et à la modification d'élèves ou de colleurs, le mot de passe choisi par
+l'administrateur n'était pas vérifié (méthode `clean_motdepasse` jamais appelée) : `PASSWORDMIN` et
+`PASSWORDSPEC` n'étaient pas appliqués. Les formulaires `EleveForm` / `ColleurForm`
+(`administrateur/forms.py`) appliquent maintenant les mêmes règles que la page « Mon compte ».
+Les mots de passe générés par la page d'ajout utilisent `crypto.getRandomValues` (et non plus
+`Math.random`), et la page ne lit plus `PASSWORDSPEC` avec `eval`.
 
 ## Faible
 
