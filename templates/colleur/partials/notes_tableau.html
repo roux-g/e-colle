@@ -1,7 +1,10 @@
 {% load customfilter %}{% comment %}
 Tableau des notes du colleur (colleur/notes.py, fonction tableau) : inclus dans note.html et renvoyé
 seul par htmx après une modification qui change sa structure (élève, groupe, semaine, suppression,
-duplication). Cellules fusionnées : semaine (et programme), colle (date et heure), groupe.
+duplication). Cellules fusionnées : semaine (et programme), colle (date et heure), groupe ; alignées
+en haut, avec leur premier élément (sauf le champ de la semaine, déjà de la hauteur d'une ligne) dans
+un .ec-premiere-ligne, centré sur la hauteur d'une ligne du tableau comme les champs des autres
+colonnes.
 Colonnes Commentaire et Ramassée, confirmation des suppressions : préférences du colleur (menu
 « Paramètres », PreferencesNotesForm). Colles prévues (lot 1d) : lignes .ec-virtuelle, dont les
 champs de note appartiennent au petit formulaire « prevue-… » de la colonne des actions (attribut
@@ -50,26 +53,26 @@ public/javascript/notes.js.
 			{% if avec_programmes %}
 			<td rowspan="{{ ligne.semaine.lignes }}" class="ec-cellule-programme">
 				{% with p=ligne.semaine.programme %}{% if p %}
-				{% if p.fichier %}<a href="{{ p.fichier.url }}">{{ p.titre }}</a>{% else %}{{ p.titre }}{% endif %}
+				<div class="ec-premiere-ligne">{% if p.fichier %}<a href="{{ p.fichier.url }}">{{ p.titre }}</a>{% else %}{{ p.titre }}{% endif %}</div>
 				{% if p.detail %}<details class="ec-details"><summary>Détails</summary><div class="small">{{ p.detail|linebreaksbr }}</div></details>{% endif %}
 				{% endif %}{% endwith %}
 			</td>
 			{% endif %}
 			{% endwith %}{% endif %}
 			{% if ligne.colle %}
-			<td rowspan="{{ ligne.colle.lignes }}" class="text-nowrap{% if ligne.colle.virtuelle %} ec-virtuelle{% endif %}"><span class="d-none d-sm-inline">{{ ligne.colle.date|date:"l j F" }}</span><span class="d-sm-none">{{ ligne.colle.date|date:"d/m" }}</span>{% if ligne.colle.rattrapee %}<div><span class="badge text-bg-secondary">rattrapée</span></div>{% endif %}</td>
-			<td rowspan="{{ ligne.colle.lignes }}" class="text-nowrap text-center{% if ligne.colle.virtuelle %} ec-virtuelle{% endif %}">{{ ligne.colle.heure|heure }}</td>
+			<td rowspan="{{ ligne.colle.lignes }}" class="text-nowrap{% if ligne.colle.virtuelle %} ec-virtuelle{% endif %}"><div class="ec-premiere-ligne"><span class="d-none d-sm-inline">{{ ligne.colle.date|date:"l j F" }}</span><span class="d-sm-none">{{ ligne.colle.date|date:"d/m" }}</span></div>{% if ligne.colle.rattrapee %}<div><span class="badge text-bg-secondary">rattrapée</span></div>{% endif %}</td>
+			<td rowspan="{{ ligne.colle.lignes }}" class="text-nowrap text-center{% if ligne.colle.virtuelle %} ec-virtuelle{% endif %}"><div class="ec-premiere-ligne">{{ ligne.colle.heure|heure }}</div></td>
 			{% endif %}
 			{% if avec_groupes and ligne.groupe %}
 			{% if prevue %}
 			<td rowspan="{{ ligne.groupe.lignes }}" id="groupe-p{{ prevue.pk }}" class="ec-cellule-groupe ec-virtuelle">
-				<button type="button" class="ec-editable" hx-get="{% url 'prevuegroupe_colleur' prevue.pk %}" hx-target="closest td" hx-swap="innerHTML"
-					title="Choisir un autre groupe pour cette colle prévue">{% if ligne.groupe.groupe %}{{ ligne.groupe.groupe.nom }}{% else %}<span class="text-body-secondary">—</span>{% endif %}<i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button>
+				<div class="ec-premiere-ligne"><button type="button" class="ec-editable" hx-get="{% url 'prevuegroupe_colleur' prevue.pk %}" hx-target="closest td" hx-swap="innerHTML"
+					title="Choisir un autre groupe pour cette colle prévue">{% if ligne.groupe.groupe %}{{ ligne.groupe.groupe.nom }}{% else %}<span class="text-body-secondary">—</span>{% endif %}<i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button></div>
 			</td>
 			{% else %}
 			<td rowspan="{{ ligne.groupe.lignes }}" id="groupe-{{ note.pk }}" class="ec-cellule-groupe">
-				<button type="button" class="ec-editable" hx-get="{% url 'notegroupe_colleur' note.pk %}" hx-target="closest td" hx-swap="innerHTML"
-					title="Remplacer ces élèves par ceux d'un autre groupe">{% if ligne.groupe.groupe %}{{ ligne.groupe.groupe.nom }}{% else %}<span class="text-body-secondary">—</span>{% endif %}<i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button>
+				<div class="ec-premiere-ligne"><button type="button" class="ec-editable" hx-get="{% url 'notegroupe_colleur' note.pk %}" hx-target="closest td" hx-swap="innerHTML"
+					title="Remplacer ces élèves par ceux d'un autre groupe">{% if ligne.groupe.groupe %}{{ ligne.groupe.groupe.nom }}{% else %}<span class="text-body-secondary">—</span>{% endif %}<i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button></div>
 			</td>
 			{% endif %}
 			{% endif %}

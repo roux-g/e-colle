@@ -12,7 +12,7 @@
 <div class="ec-titre">
 	<div>
 		<h1>{% if modification %}Modifier la colle{% else %}Nouvelle colle{% endif %}</h1>
-		<p class="ec-sous-titre"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span> {{ matiere.nomcomplet|default:matiere.nom|title }} · {{ classe.nom }}</p>
+		<p class="ec-sous-titre"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span> {{ matiere|matiere_duree }} · {{ classe.nom }}{% if declaration.individuelle %} · colle individuelle{% endif %}</p>
 	</div>
 </div>
 {{ declaration.donnees_page|json_script:"declaration-donnees" }}

@@ -15,9 +15,10 @@ Gabarits communs avec le secrétariat : templates/partials/resultats/.
 </nav>
 <div class="ec-titre">
 	<div>
-		<h1>Résultats de {{ classe.nom }}</h1>
+		<h1>Résultats de {{ classe.nom }} <span class="text-nowrap">({{ matiere|matiere_duree }})</span></h1>
 	</div>
 </div>
+{% include 'partials/choix_matiere_formulaire.html' with formulaire='ec-matiere-page' %}
 {% include 'partials/resultats/corps.html' %}
 {% endblock %}
 {% block javascript %}

@@ -117,7 +117,7 @@ class ResultatsTests(TestAvecDonnees):
     def test_periode_et_htmx(self):
         s2, s4 = self.semaines[1], self.semaines[3]
         reponse = self.get_htmx(self.page, {"du": s2.numero, "au": s4.numero, "tri": "moyenne"})
-        self.assertFragment(reponse, "semaines {} à {}".format(s2.numero, s4.numero), "ec-tableau-resultats",
+        self.assertFragment(reponse, "ec-tableau-resultats",
                             'id="resultats-exports" hx-swap-oob="true"',
                             "du={}&amp;au={}&amp;tri=moyenne".format(s2.numero, s4.numero))
         contenu = reponse.content.decode()
@@ -128,14 +128,14 @@ class ResultatsTests(TestAvecDonnees):
 
     def test_periode_a_l_envers_et_invalide(self):
         reponse = self.client.get(self.page, {"du": self.semaines[3].numero, "au": self.semaines[1].numero})
-        self.assertContains(reponse, "semaines {} à {}".format(self.semaines[1].numero, self.semaines[3].numero))
+        self.assertContains(reponse, "du={}&amp;au={}".format(self.semaines[1].numero, self.semaines[3].numero))
         reponse = self.client.get(self.page, {"du": "999", "tri": "n'importe"})
         self.assertContains(reponse, "La semaine 999 n&#x27;existe pas.")
         self.assertContains(reponse, "Ordre de tri inconnu.")
 
     def test_toute_l_annee_sans_javascript(self):
         reponse = self.client.get(self.page, {"du": self.semaines[2].numero, "au": self.semaines[3].numero, "annee": "1"})
-        self.assertContains(reponse, "semaines {} à {}".format(self.semaines[0].numero, self.semaines[-1].numero))
+        self.assertContains(reponse, "du={}&amp;au={}".format(self.semaines[0].numero, self.semaines[-1].numero))
 
     def test_colleur_non_professeur(self):
         durand = Client()

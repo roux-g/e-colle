@@ -139,7 +139,7 @@ a { text-underline-offset: .15em; }
 @media (min-width: 1200px) and (max-width: 1399.98px) {
 	.ec-navbar .navbar-nav .nav-link { padding-inline: .5rem; }
 	.ec-brand { margin-right: .75rem; }
-	.ec-matiere-nom, .ec-nom-utilisateur { display: none !important; }
+	.ec-matiere .ec-matiere-nom, .ec-nom-utilisateur { display: none !important; }
 	.ec-matiere { padding: .45rem; }
 }
 .ec-icone { font-size: 1.25rem; padding: .35rem .55rem !important; color: var(--bs-body-color); border-radius: .45rem; }
@@ -156,6 +156,14 @@ a { text-underline-offset: .15em; }
 	background: var(--ec-surface-2); color: var(--bs-body-color);
 	border: 1px solid var(--ec-bordure); font-weight: 500; padding: .4rem .6rem;
 }
+.ec-matiere:hover, .ec-matiere.show { background: var(--ec-survol); color: var(--bs-body-color); border-color: var(--ec-bordure); }
+/* bouton de choix de la matière (partials/choix_matiere.html) ; une seule matière : simple étiquette */
+.ec-choix-matiere .dropdown-toggle { display: inline-flex; align-items: center; gap: .4rem; }
+@media (max-width: 575.98px) {  /* téléphone : matière courante réduite à sa puce */
+	.ec-matiere .ec-matiere-nom { display: none !important; }
+	.ec-matiere { padding: .45rem; }
+}
+.ec-choix-matiere-seule { display: inline-flex; align-items: center; gap: .4rem; cursor: default; pointer-events: none; }
 .ec-puce { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; flex-shrink: 0; vertical-align: middle; }
 
 .ec-main { flex: 1 0 auto; padding-block: 1.5rem 2.5rem; }
@@ -323,6 +331,18 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-tableau-notes tr.ec-semaine-paire > td { --bs-table-bg: var(--ec-surface-2); }
 .ec-tableau-notes tr.ec-debut-semaine > td { border-top: 2px solid var(--ec-bordure); }
 .ec-tableau-notes td[rowspan] { vertical-align: top; }
+/* tableau des notes : hauteur minimale fixe des lignes (cellule, marges comprises), et premier
+   élément des cellules fusionnées (alignées en haut) centré sur cette hauteur, au niveau des champs
+   des autres colonnes (centrés) */
+#notes-tableau { --ec-ligne-notes: 3rem; }
+#notes-tableau .ec-tableau-notes > tbody > tr > td { height: var(--ec-ligne-notes); }
+#notes-tableau .ec-premiere-ligne {
+	display: flex; align-items: center; justify-content: inherit;
+	min-height: calc(var(--ec-ligne-notes) - .9rem);
+}
+#notes-tableau .ec-tableau-notes td[rowspan="1"] { vertical-align: middle; }  /* une seule ligne : centrée */
+#notes-tableau .text-center > .ec-premiere-ligne,
+#notes-tableau .ec-cellule-groupe .ec-premiere-ligne { justify-content: center; }
 .ec-cellule-semaine, .ec-cellule-groupe, .ec-cellule-note, .ec-cellule-actions { text-align: center; }
 .ec-cellule-actions { white-space: nowrap; width: 1%; }
 .ec-cellule-actions form { display: inline; }
@@ -504,11 +524,11 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
    horizontalement dans son cadre, colonnes Élève, Rang, Moyenne (.ec-fixe) fixées à gauche (fond
    opaque). */
 .ec-resultats-zone { min-width: 0; }
-.ec-resultats-resume { text-align: center; margin-bottom: .75rem; }
-.ec-resultats-resume .ec-puce { margin-right: .4rem; }
 .ec-tri .btn-check:checked + .btn { background: var(--ec-accent); border-color: var(--ec-accent); color: #fff; }
 [data-bs-theme="dark"] .ec-tri .btn-check:checked + .btn { color: #10131a; }
 .ec-exports { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--ec-bordure); }
+.ec-resultats-resume { text-align: center; margin-bottom: .75rem; }
+.ec-resultats-resume .ec-puce { margin-right: .4rem; }
 .ec-resultats-cadre { overflow-x: auto; }
 .ec-tableau-resultats { border-collapse: separate; border-spacing: 0; }
 .ec-tableau-resultats > :not(caption) > * > * { background-color: var(--ec-surface); }

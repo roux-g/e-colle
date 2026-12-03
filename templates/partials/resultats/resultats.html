@@ -14,10 +14,12 @@ non vide ouvre une infobulle (colleur, note, commentaire), marquée d'un coin s'
 {% if not matiere %}
 <p class="text-body-secondary">Choisissez une classe et une matière.</p>
 {% else %}
+{% if form.classe %}{# secrétariat : rappel du choix (pour le colleur, la matière est dans le titre de la page) #}
 <p class="ec-resultats-resume">
 	<span class="ec-puce" style="background:{{ matiere.couleur }}"></span><strong>{{ classe.nom }} · {{ matiere.nomcomplet|default:matiere.nom|title }}</strong>
 	<span class="text-body-secondary">· {% if semin and semax %}semaines {{ semin.numero }} à {{ semax.numero }}{% else %}toute l'année{% endif %} · {{ resultats.lignes|length }} élève{{ resultats.lignes|length|pluralize }} · {{ resultats.nb_notes }} note{{ resultats.nb_notes|pluralize }}</span>
 </p>
+{% endif %}
 {% if resultats.lignes %}
 <div class="ec-notes-cadre ec-cadre-ajuste ec-resultats-cadre">
 	<table class="table table-sm align-middle mb-0 ec-tableau-notes ec-tableau-resultats">

@@ -11,9 +11,12 @@
 <div class="ec-titre">
 	<div>
 		<h1>Notes de {{ classe.nom }}</h1>
-		<p class="ec-sous-titre"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span> {{ matiere.nomcomplet|default:matiere.nom|title }}<span data-ec-js> · notes, semaines, élèves et groupes se modifient directement dans le tableau</span></p>
+		<p class="ec-sous-titre" data-ec-js>Notes, semaines, élèves{% if avec_groupes %} et groupes{% endif %} se modifient directement dans le tableau.</p>
 	</div>
 	<div class="ec-actions">
+		{# matière : celles du colleur enseignées dans cette classe (colleur.views.changerMatiere) #}
+		{% include 'partials/choix_matiere.html' with matieres=matieres_classe formulaire='ec-matiere-page' %}
+		{% include 'partials/choix_matiere_formulaire.html' with formulaire='ec-matiere-page' %}
 		<div class="dropdown" data-ec-js>
 			<button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-sliders"></i>Paramètres</button>
 			<div class="dropdown-menu dropdown-menu-end p-3 ec-parametres">

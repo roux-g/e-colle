@@ -25,6 +25,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | — | Notes de l'élève (hors lots) | fait | « Notes de l'élève : bilan et détail sur une seule page » ; sélecteur de semaine commun (`partials/semaine.html`), menu de l'élève sans rubriques vides |
 | — | Résultats d'une classe (colleur et secrétariat, hors lots) | fait | « Résultats : nouvelle page, exports CSV corrigé et Excel » ; calcul et exports communs (`accueil/resultats.py`, `accueil/exports.py`), gabarits `partials/resultats/` |
 | — | Paramètres du tableau des notes (colleur, hors lots) | fait | « Tableau des notes : paramètres du colleur… » ; préférences sur `Colleur` (migration `0037`), colonne « Ramassée » déduite des ramassages (`colleur/notes.py`) |
+| — | Colleurs de plusieurs matières (hors lots) | fait | « Colleurs de plusieurs matières… » ; choix de la matière par bouton (barre, notes, résultats), mémorisée (migration `0038`), colles individuelles hors 20 min (`colleur/declaration.py`) |
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
 | 5 | Gestion par l'administrateur | à faire | |

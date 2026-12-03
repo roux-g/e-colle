@@ -35,7 +35,8 @@ garder cette langue.
 - Données de démonstration : `.venv\python.exe manage.py demo` sur une base vide (supprimer
   `db.sqlite3` puis `migrate` pour repartir de zéro). Mots de passe : constante
   `MOT_DE_PASSE_DEMO` dans `accueil/management/commands/demo.py` pour les comptes fictifs
-  (`p.martin`, professeur principal de MPSI ; élèves `prenom.nom`) ; ceux de `admin` et
+  (`p.martin`, professeur principal de MPSI, colleur de maths en MPSI et MP* et d'informatique en
+  MPSI, colles individuelles d'1 h ; élèves `prenom.nom`) ; ceux de `admin` et
   `Secrétariat` sont dans `ecolle/config.py`.
 - Contrôles : `manage.py check` et `manage.py makemigrations --check --dry-run`.
 - **Tests automatisés** : `.venv\python.exe manage.py test` (≈ 30 s, base SQLite temporaire en
@@ -44,7 +45,8 @@ garder cette langue.
   regroupés dans le paquet `tests/` à la racine (ils traversent plusieurs applications). Chaque
   classe recrée les données de
   démonstration (`tests/outils.py` → `call_command("demo")`) et se connecte par la page d'accueil
-  (`TestAvecDonnees.connecter`) ; les mots de passe `admin`/`Secrétariat` y sont fixés, sans
+  (`TestAvecDonnees.connecter`, qui remet p.martin en maths par le bouton de matière : la
+  connexion reprend sa dernière matière, au départ l'informatique) ; les mots de passe `admin`/`Secrétariat` y sont fixés, sans
   dépendre de `config.py`. Contenu :
   - `test_connexion` : connexion unique et redirection par rôle, refus, filtre IP de l'admin
     (les vues importent `IP_FILTRE_*` au chargement : on les remplace avec `mock.patch`) ;
@@ -69,7 +71,8 @@ garder cette langue.
     Ramassée, confirmation, note par défaut) et calcul « colle ramassée » ;
     `test_resultats` : pages « Résultats » du colleur et du secrétariat, exports CSV / Excel
     (noms piégés) ; `test_exports` : format des autres exports CSV, aller-retour export / import
-    du colloscope.
+    du colloscope ; `test_matieres` : colleur de plusieurs matières (matière mémorisée, boutons
+    de choix, décompte, colles individuelles hors 20 min).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -93,7 +96,11 @@ Points clés du domaine :
   comptes administrateur et secrétariat sont reconnus **par leur nom d'utilisateur** (`"admin"`,
   `"Secrétariat"`), pas par des permissions Django.
 - Un colleur travaille dans une **matière courante** stockée en session (`request.session['matiere']`),
-  qui conditionne ses menus et ses vues.
+  qui conditionne ses menus et ses vues. Elle se change par les boutons
+  `partials/choix_matiere.html` (POST vers `colleur.views.changerMatiere`, retour à la même page) et
+  toujours par `_memoriser_matiere`, qui la retient aussi sur `Colleur.derniere_matiere` (reprise à
+  la connexion). Une matière de 20 min par élève se colle par groupes de trois ; toute autre durée
+  élève par élève (`colleur.declaration.individuelle`, comme le colloscope qui y place un élève).
 - Les droits fins passent par des fonctions `is_*` + `@user_passes_test` dans chaque `views.py`,
   et par le modèle `Prof` (colleur × classe × matière, avec droits de modification).
 - L'espace administrateur est filtré par adresse IP (`IP_FILTRE_ADMIN`, `IP_FILTRE_ADRESSES`).
@@ -260,7 +267,7 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
 - La migration historique `0022` a été modifiée (`ckeditor.fields.RichTextField` →
   `models.TextField`, même schéma en base) pour pouvoir désinstaller django-ckeditor.
 - Les migrations ajoutées ici (`0034_user_theme`, `0035_message_corps_20000`,
-  `0036_colleprevue_decalagegroupes`, `0037_colleur_preferences`) n'existent pas dans le dépôt d'origine. Si celui-ci ajoute
+  `0036_colleprevue_decalagegroupes`, `0037_colleur_preferences`, `0038_colleur_derniere_matiere`) n'existent pas dans le dépôt d'origine. Si celui-ci ajoute
   un jour ses propres `0034_…`, il faudra une migration de fusion.
 - `accueil/management/commands/nouvelle_annee.py` vide les tables en **SQL brut** : toute nouvelle
   table liée à `Semaine`, `Note`, `Colle`… doit y être ajoutée (trois variantes : PostgreSQL,

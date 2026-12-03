@@ -61,6 +61,7 @@ re_path(r'^action/note/colleeleve/(\d+)$', views.colleNoteEleve,name="collenotee
 re_path(r'^action/decompte$', views.decompte,name="decompte_colleur"),
 re_path(r'^action/ramassage/(\d+)$', views.ramassage,name="ramassage_colleur"),
 re_path(r'^action/changemat/(\d+)$', views.changemat,name="changemat_colleur"),
+re_path(r'^action/matiere$', views.changerMatiere,name="matiere_colleur"),
 re_path(r'^action/ects/matieres/(\d+)$', views.ectsmatieres,name="ects_matieres"),
 re_path(r'^action/ects/matiere/modif/(\d+)$', views.ectsmatieremodif,name="ects_matiere_modif"),
 re_path(r'^action/ects/matiere/suppr/(\d+)$', views.ectsmatieresuppr,name="ects_matiere_suppr"),

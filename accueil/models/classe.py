@@ -108,10 +108,23 @@ class Colleur(models.Model):
     note_par_defaut = models.PositiveSmallIntegerField(
         "Note par défaut", default=10, validators=[MinValueValidator(0), MaxValueValidator(20)],
         help_text="Note proposée par les flèches ▲▼ quand le champ est vide (page « Nouvelle colle »).")
+    # dernière matière choisie (colleur de plusieurs matières) : matière courante à la connexion
+    derniere_matiere = models.ForeignKey("Matiere", null=True, blank=True, on_delete=models.SET_NULL,
+                                         related_name="+", verbose_name="Dernière matière utilisée")
     objects = ColleurManager()
 
     class Meta:
         ordering = ['user__last_name', 'user__first_name']
+
+    def matiere_par_defaut(self):
+        """Matière courante à la connexion : la dernière utilisée si le colleur l'a encore, sinon
+        la première (par ordre alphabétique), ou None s'il n'a aucune matière."""
+        matieres = self.matieres.all()
+        if self.derniere_matiere_id is not None:
+            derniere = matieres.filter(pk=self.derniere_matiere_id).first()
+            if derniere is not None:
+                return derniere
+        return matieres.first()
 
     def allprofs(self):
         return self.colleurprof.prefetch_related('classe').order_by('classe__annee','classe__nom')

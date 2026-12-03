@@ -3,7 +3,8 @@
 Usage : python manage.py demo [--force]
 
 Comptes créés (tous avec le mot de passe MOT_DE_PASSE_DEMO ci-dessous) :
-  - professeur principal de MPSI : p.martin   (maths)
+  - professeur principal de MPSI : p.martin   (maths en MPSI et MP*, et informatique en MPSI :
+                                   colles individuelles d'une heure)
   - autres colleurs              : c.durand, s.bernard, l.petit, a.moreau, j.roux
   - élèves                       : prénom.nom, par ex. lea.garnier (voir la liste ELEVES)
 Les comptes « admin » et « Secrétariat » sont créés par les migrations,
@@ -29,10 +30,13 @@ MATIERES = [  # nom, nom complet, couleur, minutes/élève, lv
     ("physique", "Physique-Chimie", "#FF7F50", 20, 0),
     ("anglais", "Anglais", "#DAA520", 20, 1),
     ("français", "Français-Philosophie", "#CD5C5C", 20, 0),
+    # colles individuelles d'une heure : au colloscope, un élève par créneau au lieu d'un groupe
+    ("informatique", "Informatique", "#20B2AA", 60, 0),
 ]
+SEULEMENT_EN_MPSI = {"informatique"}
 
 COLLEURS = [  # login, prénom, nom, matières
-    ("p.martin", "pierre", "martin", ["mathématiques"]),
+    ("p.martin", "pierre", "martin", ["mathématiques", "informatique"]),
     ("c.durand", "claire", "durand", ["mathématiques"]),
     ("s.bernard", "sophie", "bernard", ["physique"]),
     ("l.petit", "louis", "petit", ["physique"]),
@@ -90,7 +94,7 @@ class Command(BaseCommand):
         classes = []
         for nom, annee, _ in CLASSES:
             classe = Classe.objects.create(nom=nom, annee=annee)
-            classe.matieres.set(matieres.values())
+            classe.matieres.set(m for n, m in matieres.items() if nom == "MPSI" or n not in SEULEMENT_EN_MPSI)
             classes.append(classe)
 
         colleurs = {}
@@ -137,29 +141,40 @@ class Command(BaseCommand):
         planning = {  # classe -> liste (matière, colleur, jour, heure en minutes)
             mpsi.pk: [("mathématiques", "p.martin", 0, 1020), ("mathématiques", "c.durand", 1, 1020),
                       ("physique", "s.bernard", 2, 840), ("physique", "l.petit", 3, 1020),
-                      ("anglais", "a.moreau", 3, 960), ("français", "j.roux", 4, 960)],
+                      ("anglais", "a.moreau", 3, 960), ("français", "j.roux", 4, 960),
+                      ("informatique", "p.martin", 1, 840), ("informatique", "p.martin", 1, 900)],
             mpstar.pk: [("mathématiques", "c.durand", 0, 960), ("mathématiques", "p.martin", 2, 1020),
                         ("physique", "l.petit", 1, 960), ("anglais", "a.moreau", 4, 1020)],
         }
         nb_notes = 0
         for classe in classes:
             groupes, eleves = eleves_par_classe[classe.pk]
+            individuelles = 0  # rang du créneau parmi ceux des colles individuelles
             for k, (mat, login, jour, heure) in enumerate(planning[classe.pk]):
                 creneau = Creneau.objects.create(classe=classe, jour=jour, heure=heure,
                                                  salle="B{}".format(101 + k))
+                individuelle = matieres[mat].temps != 20
                 for s, semaine in enumerate(semaines):
-                    groupe = groupes[(s + k) % len(groupes)]
-                    Colle.objects.create(creneau=creneau, colleur=colleurs[login], matiere=matieres[mat],
-                                         groupe=groupe, classe=classe, semaine=semaine)
+                    if individuelle:  # un élève par colle, à tour de rôle
+                        eleve = eleves[(2 * s + individuelles) % len(eleves)]
+                        Colle.objects.create(creneau=creneau, colleur=colleurs[login], matiere=matieres[mat],
+                                             eleve=eleve, classe=classe, semaine=semaine)
+                        notes_eleves = [eleve]
+                    else:
+                        groupe = groupes[(s + k) % len(groupes)]
+                        Colle.objects.create(creneau=creneau, colleur=colleurs[login], matiere=matieres[mat],
+                                             groupe=groupe, classe=classe, semaine=semaine)
+                        notes_eleves = groupe.groupeeleve.all()
                     # notes pour les colles déjà passées
                     if semaine.lundi + timedelta(days=jour) < aujourdhui:
-                        for eleve in groupe.groupeeleve.all():
+                        for eleve in notes_eleves:
                             note = Note(colleur=colleurs[login], matiere=matieres[mat], semaine=semaine,
                                         rattrapee=False, jour=jour, heure=heure, eleve=eleve, classe=classe,
                                         note=random.choices([random.randint(4, 20), 22], weights=[30, 1])[0])
                             note.update()
                             note.save()
                             nb_notes += 1
+                individuelles += individuelle
 
         # informations et messages
         Information.objects.create(expediteur=1, destinataire=3,

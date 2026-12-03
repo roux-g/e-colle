@@ -194,7 +194,9 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
 - Migrations ajoutées : `0034_user_theme`, `0035_message_corps_20000`,
   `0036_colleprevue_decalagegroupes` (création de tables pour les colles prévues des colleurs),
   `0037_colleur_preferences` (préférences des colleurs pour le tableau des notes : ajout de
-  colonnes avec valeur par défaut) : aucune perte de données, appliquées par `python3 manage.py migrate`.
+  colonnes avec valeur par défaut), `0038_colleur_derniere_matiere` (dernière matière choisie par
+  un colleur : ajout d'une colonne vide) : aucune perte de données, appliquées par
+  `python3 manage.py migrate`.
 - Fichiers statiques : tout est dans `public/` (servi directement par Apache), pas de
   `collectstatic`. Le dossier `public/ckeditor/` a disparu.
 - **Sécurité** (rapport complet : [securite.md](securite.md)) :

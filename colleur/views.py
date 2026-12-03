@@ -12,7 +12,11 @@ from datetime import date
 from django.http import Http404, HttpResponse, HttpResponseForbidden, FileResponse
 from django.forms.formsets import formset_factory
 from django.urls import reverse
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
+import inspect
+from django.urls import resolve, Resolver404
+from django.utils.http import url_has_allowed_host_and_scheme
+from customfilter.templatetags.customfilter import nom_matiere
 from django.core.exceptions import ValidationError
 from django.views.decorators.http import require_POST
 from accueil.htmx import rendre, rediriger, est_htmx
@@ -82,19 +86,71 @@ def connec(request):
         user = authenticate(username=form.cleaned_data['username'],password=form.cleaned_data['password'])
         if user is not None and user.is_active and user.colleur and user.colleur.matieres.all():
             login(request,user)
-            request.session['matiere']=user.colleur.matieres.all()[0].pk
+            request.session['matiere']=user.colleur.matiere_par_defaut().pk
             return redirect('action_colleur')
         else:
             error = True
     return render(request,'colleur/home.html',{'form':form, 'error':error})
 
+def _memoriser_matiere(request, id_matiere):
+    """La matière id_matiere (une matière du colleur) devient sa matière courante : en session, et
+    sur sa fiche (Colleur.derniere_matiere) pour être reprise à la connexion suivante."""
+    request.session['matiere'] = id_matiere
+    colleur = request.user.colleur
+    if colleur.derniere_matiere_id != id_matiere:
+        Colleur.objects.filter(pk=colleur.pk).update(derniere_matiere=id_matiere)
+        colleur.derniere_matiere_id = id_matiere
+
+
+def _page_apres_changement(request, matiere, suivant):
+    """Adresse où revenir après un changement de matière : la page d'où vient la demande, si elle
+    existe aussi pour la nouvelle matière. Une page d'une classe où le colleur n'a pas cette
+    matière ramène à l'accueil (avec un message) ; la page d'une colle, au tableau des notes de la
+    classe ; une autre page du colleur qui dépend d'un objet précis (note, programme…), à l'accueil."""
+    accueil = reverse('action_colleur')
+    if not suivant or not url_has_allowed_host_and_scheme(suivant, allowed_hosts={request.get_host()},
+                                                          require_https=request.is_secure()):
+        return accueil
+    try:
+        page = resolve(urlsplit(suivant).path)
+    except Resolver404:
+        return accueil
+    if page.func.__module__ != __name__:
+        return suivant  # page commune (messages, compte…) : ne dépend pas de la matière
+    parametres = list(inspect.signature(page.func).parameters)[1:]
+    if not parametres:
+        return suivant  # accueil, agenda, décompte…
+    if 'id_classe' not in parametres or parametres.index('id_classe') >= len(page.args):
+        return accueil
+    id_classe = page.args[parametres.index('id_classe')]
+    classe = request.user.colleur.classes.filter(pk=id_classe).first()
+    if classe is None or not classe.matieres.filter(pk=matiere.pk).exists():
+        if classe is not None:
+            messages.info(request, "Vous ne collez pas en {} en {} : retour à l'accueil.".format(
+                nom_matiere(matiere), classe.nom))
+        return accueil
+    if page.url_name == 'colledeclarer_colleur':
+        return reverse('note_colleur', args=[classe.pk])
+    return suivant
+
+
 @user_passes_test(is_colleur, login_url='accueil')
-def changemat(request,id_mat):
-    """La matière courante du colleur devient la matière dont l'id est id_mat, puis redirige vers la page d'accueil des colleurs"""
-    matiere=get_object_or_404(Matiere,pk=id_mat,colleur=request.user.colleur)
-    request.session['matiere']=matiere.pk
+@require_POST
+def changerMatiere(request):
+    """Changer de matière courante (boutons « matière » de la barre du haut, des notes et des
+    résultats), puis revenir à la page d'où vient la demande (champ `suivant`) si possible."""
+    matiere = get_object_or_404(Matiere, pk=request.POST.get('matiere') if str(request.POST.get('matiere', '')).isdigit() else None,
+                                colleur=request.user.colleur)
+    _memoriser_matiere(request, matiere.pk)
     if 'colleur' in request.session:
         del request.session['colleur']
+    return redirect(_page_apres_changement(request, matiere, request.POST.get('suivant')))
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+def changemat(request,id_mat):
+    """Ancienne adresse (lien du menu, qui changeait la matière par un simple GET) : renvoie à
+    l'accueil sans rien changer ; la matière se change désormais par un POST (changerMatiere)."""
     return redirect('action_colleur')
 
 @user_passes_test(is_colleur, login_url='accueil')
@@ -120,7 +176,13 @@ def _contexte_notes(request, classe, matiere, preferences=None):
     return {'classe': classe, 'matiere': matiere, 'lignes': lignes, 'avec_groupes': avec_groupes,
             'avec_programmes': avec_programmes, 'semaine_cible': semaine_cible(colleur, classe, matiere),
             'decalage': decalage_groupes(colleur, classe, matiere), 'colleur': colleur,
-            'preferences': preferences or PreferencesNotesForm(instance=colleur)}
+            'preferences': preferences or PreferencesNotesForm(instance=colleur),
+            'matieres_classe': _matieres_classe(colleur, classe)}
+
+
+def _matieres_classe(colleur, classe):
+    """Matières du colleur enseignées dans la classe (choix de la matière sur ses pages)."""
+    return list(classe.matieres.filter(colleur=colleur).order_by('nom', 'lv', 'temps'))
 
 
 def _tableau(request, classe, matiere, status=None, preferences=None):
@@ -436,7 +498,7 @@ def colleDeclarer(request, id_classe):
     id_prevue = request.POST.get('prevue') if request.method == 'POST' else request.GET.get('prevue')
     prevue = _prevue_du_colleur(request, id_prevue) if id_prevue and id_prevue.isdigit() else None
     if prevue is not None:
-        request.session['matiere'] = prevue.matiere_id
+        _memoriser_matiere(request, prevue.matiere_id)
     classe, matiere = _classe_et_matiere(request, id_classe)
     if prevue is not None and (prevue.classe_id, prevue.matiere_id) != (classe.pk, matiere.pk):
         raise Http404
@@ -449,7 +511,7 @@ def colleModifier(request, id_note):
     colleur = request.user.colleur
     note = get_object_or_404(Note, pk=id_note, colleur=colleur, matiere__in=colleur.matieres.all(),
                              classe__in=colleur.classes.all())
-    request.session['matiere'] = note.matiere_id  # depuis l'agenda, la colle peut être dans une autre matière
+    _memoriser_matiere(request, note.matiere_id)  # depuis l'agenda, la colle peut être dans une autre matière
     notes = (Note.objects.filter(colleur=colleur, matiere=note.matiere, classe=note.classe, semaine=note.semaine,
                                  date_colle=note.date_colle, heure=note.heure)
              .select_related('semaine', 'eleve__user').order_by('eleve__user__last_name', 'eleve__user__first_name', 'pk'))
@@ -530,6 +592,7 @@ def resultat(request, id_classe):
         'url_xlsx': reverse('resultatexport_colleur', args=[classe.pk, 'xlsx']) if isprof else None,
         'partiel': est_htmx(request) and not request.headers.get('HX-History-Restore-Request'),
         'stats': None,
+        'matieres_classe': _matieres_classe(request.user.colleur, classe),
     }
     if isprof:
         contexte['stat_global'], contexte['stats'] = statistiques_colleurs(matiere, classe, semin, semax)
@@ -858,7 +921,7 @@ def colleNote(request,id_colles):
         raise Http404
     groupes = [colle.groupe for colle in colles]
     colle = colles[0]
-    request.session['matiere']=colles[0].matiere.pk # on met à jour la matière courante
+    _memoriser_matiere(request, colles[0].matiere.pk) # on met à jour la matière courante
     semestre2 = Config.objects.get_config().semestre2
     semaine = colle.semaine.numero
     classe = colle.creneau.classe
@@ -880,7 +943,7 @@ def colleNote(request,id_colles):
 def plancheNote(request,id_planche):
     """Récupère la planche dont l'id est id_planche puis redirige vers la page de notation de l'élève sur la planche concernée"""
     planche=get_object_or_404(Planche,pk=id_planche,colleur=request.user.colleur,matiere__in=request.user.colleur.matieres.all())
-    request.session['matiere']=planche.matiere.pk # on met à jour la matière courante
+    _memoriser_matiere(request, planche.matiere.pk) # on met à jour la matière courante
     return redirect(_adresse_declaration(planche.eleve.classe.pk, semaine=planche.semaine.numero, jour=planche.jour,
                                          heure=planche.heure, eleves=planche.eleve.pk))
 
@@ -888,7 +951,7 @@ def plancheNote(request,id_planche):
 def colleNoteEleve(request,id_colle):
     """Récupère la colle dont l'id est id_colle puis redirige vers la page de notation de l'élève sur la colle concernée"""
     colle=get_object_or_404(Colle,pk=id_colle,colleur=request.user.colleur,matiere__in=request.user.colleur.matieres.all())
-    request.session['matiere']=colle.matiere.pk # on met à jour la matière courante
+    _memoriser_matiere(request, colle.matiere.pk) # on met à jour la matière courante
     return redirect(_adresse_declaration(colle.creneau.classe.pk, semaine=colle.semaine.numero, jour=colle.creneau.jour,
                                          heure=colle.creneau.heure, eleves=colle.eleve.pk if colle.eleve else "0"))
     
@@ -906,14 +969,19 @@ def decompte(request):
         listemois = Note.objects.filter(colleur=colleur,matiere__nom__iexact=matiere).dates('date_colle','month').distinct()
         listeclasses=[]
         for classe in classes:
+            # classe où le colleur n'a pas cette matière : ligne masquée, sauf s'il y a des heures
+            # (notes d'une matière retirée depuis de la classe)
+            enseignee = classe.matieres.filter(nom__iexact=matiere).exists()
             nbcolles=[]
             for mois in listemois:
                 nbcolles.append((Note.objects.filter(colleur=colleur,matiere__nom__iexact=matiere,classe=classe,date_colle__month=mois.month,date_colle__year=mois.year).aggregate(temps=Sum('matiere__temps'))['temps'],
                 Decompte.objects.filter(ramassage = lastpkramassage, colleur = colleur, matiere__nom__iexact=matiere, classe = classe, mois = mois.year*12 + mois.month - 1).aggregate(temps=Sum('temps'))['temps']))
             total=Note.objects.filter(colleur=colleur,matiere__nom__iexact=matiere,classe=classe).aggregate(temps=Sum('matiere__temps'))
             totalramassage = Decompte.objects.filter(ramassage = lastpkramassage, colleur = colleur, matiere__nom__iexact = matiere, classe = classe).aggregate(temps=Sum('temps'))
-            listeclasses.append((classe,nbcolles,total,totalramassage))
-        listematieres.append((matiere,listeclasses,listemois))
+            if enseignee or total['temps'] or totalramassage['temps']:
+                listeclasses.append((classe,nbcolles,total,totalramassage))
+        if listeclasses:
+            listematieres.append((matiere,listeclasses,listemois))
         listematieres.sort(key=lambda x:x[0])
     ramassages = Ramassage.objects.values('pk','moisFin')
     return render(request,"colleur/decompte.html",{'listematieres':listematieres, 'ramassages':ramassages})

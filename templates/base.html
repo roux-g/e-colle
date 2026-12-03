@@ -45,13 +45,6 @@
 						<div class="fw-semibold">{% if user.colleur or user.eleve %}{{ user.first_name|title }} {{ user.last_name|upper }}{% elif user.username == 'admin' %}Administrateur{% else %}Secrétariat{% endif %}</div>
 						<div class="small text-body-secondary">{% if user.colleur %}Colleur{% elif user.eleve %}Élève · {{ user.eleve.classe.nom }}{% elif user.username == 'admin' %}Gestion du site{% else %}Administration{% endif %}</div>
 					</li>
-					{% if user.colleur %}{% with user.colleur.matieres.all as matieres %}{% if matieres|length > 1 %}
-					<li><hr class="dropdown-divider"></li>
-					<li><h6 class="dropdown-header">Matière courante</h6></li>
-					{% for matiere in matieres %}
-					<li><a class="dropdown-item d-flex align-items-center gap-2{% if request.session.matiere == matiere.pk %} active{% endif %}" href="{% url 'changemat_colleur' matiere.pk %}"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span>{{ matiere }}</a></li>
-					{% endfor %}
-					{% endif %}{% endwith %}{% endif %}
 					<li><hr class="dropdown-divider"></li>
 					<li><a class="dropdown-item" href="{% url 'messages' %}"><i class="bi bi-envelope me-2"></i>Messages <span class="text-body-secondary">({{ user.messagesnonlus }}/{{ user.totalmessages }})</span></a></li>
 					<li><a class="dropdown-item" href="{% url 'profil' %}"><i class="bi bi-person-gear me-2"></i>Mon compte</a></li>
@@ -79,7 +72,9 @@
 				</ul>
 			</div>
 			{% if user.colleur and request.session.matiere %}{% with request.session.matiere|get_matiere as matiere_courante %}{% if matiere_courante %}
-			<span class="badge ec-matiere d-none d-sm-inline-flex" title="Matière courante : {{ matiere_courante.nom|title }}"><span class="ec-puce" style="background:{{ matiere_courante.couleur }}"></span><span class="ec-matiere-nom">{{ matiere_courante.nom|title }}</span></span>
+			{# matière courante du colleur, et choix d'une autre (colleur.views.changerMatiere) #}
+			{% include 'partials/choix_matiere.html' with matieres=user.colleur.matieres.all matiere=matiere_courante formulaire='ec-matiere-barre' classe_bouton='ec-matiere' titre='Matière courante' %}
+			{% include 'partials/choix_matiere_formulaire.html' with formulaire='ec-matiere-barre' %}
 			{% endif %}{% endwith %}{% endif %}
 			<button class="navbar-toggler ms-1" type="button" data-bs-toggle="collapse" data-bs-target="#navPrincipale" aria-controls="navPrincipale" aria-expanded="false" aria-label="Afficher le menu">
 				<span class="navbar-toggler-icon"></span>

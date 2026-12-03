@@ -67,6 +67,19 @@ def get_matiere(matiere_id):
         return Matiere.objects.get(pk=matiere_id)
 
 @register.filter
+def nom_matiere(matiere):
+    """Nom affiché d'une matière : nom complet (sinon nom court), avec sa langue vivante
+    (« Mathématiques », « Anglais LV1 »)."""
+    from django.template.defaultfilters import title
+    nom = title(matiere.nomcomplet or matiere.nom)
+    return "{} LV{}".format(nom, matiere.lv) if matiere.lv else nom
+
+@register.filter
+def matiere_duree(matiere):
+    """Nom affiché d'une matière avec la durée de colle par élève (« Mathématiques – 20 min »)."""
+    return "{} – {} min".format(nom_matiere(matiere), matiere.temps)
+
+@register.filter
 def image(fichier):
     return fichier.replace('programme','image').replace('pdf','jpg')
 

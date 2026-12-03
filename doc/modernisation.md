@@ -500,10 +500,53 @@ Chaque changement est enregistré aussitôt (htmx, `colleur.views.notePreference
 fonctionne désormais de même (champ « Décalage : », plus de bouton « Enregistrer »). Tests :
 `tests/test_preferences_notes.py`.
 
+## 21. Colleurs de plusieurs matières (hors lots, commit « Colleurs de plusieurs matières… »)
+
+Données de démonstration : p.martin colle aussi en **informatique en MPSI**, matière de 60 min par
+élève (colles individuelles : au colloscope, un élève par case au lieu d'un groupe).
+
+- **Matière courante mémorisée** : le dernier choix est enregistré sur la fiche du colleur
+  (`Colleur.derniere_matiere`, migration `0038_colleur_derniere_matiere`) et repris à la connexion
+  (`Colleur.matiere_par_defaut` ; avant : toujours la première par ordre alphabétique). Tout
+  changement de matière passe par `colleur.views._memoriser_matiere`, y compris quand l'agenda ou
+  une colle prévue bascule d'elle-même sur la matière de la colle.
+- **Boutons de choix de la matière** (`templates/partials/choix_matiere.html`, menu déroulant,
+  texte « Mathématiques (20 min) » ; une seule matière possible : simple étiquette) : dans la barre du haut à la place de la
+  pastille (même taille de texte que le nom du compte ; réduit à sa puce sur téléphone), à côté
+  de « Paramètres » dans le tableau des notes (à la place de la pastille sous le titre), en tête
+  de la marge des résultats. Le choix part en **POST** (`colleur.views.changerMatiere`, adresse
+  `matiere_colleur`) vers un formulaire placé hors des autres formulaires
+  (`partials/choix_matiere_formulaire.html`, boutons rattachés par l'attribut `form`), puis on
+  **revient à la même page** si elle existe pour la nouvelle matière (`_page_apres_changement` :
+  page d'une classe qui a la matière ; page d'une colle → tableau des notes ; sinon accueil, avec un
+  message si la classe n'a pas cette matière). L'ancien lien GET `changemat_colleur` ne change
+  plus rien ; la rubrique « Matière courante » du menu du compte a disparu.
+- **Résultats** : la matière et sa durée passent dans le titre (« Résultats de MPSI
+  (Mathématiques – 20 min) », filtres `nom_matiere` et `matiere_duree` de `customfilter`) ; le
+  résumé au-dessus du tableau ne reste que pour le secrétariat (dont le titre ne dit pas la matière).
+- **Décompte** : une classe où le colleur n'a pas la matière n'a plus de ligne (sauf si elle a
+  des heures, notes d'une matière retirée depuis de la classe).
+- **Nouvelle colle** (`colleur/declaration.py`, `individuelle`) : une matière de 20 min se colle
+  par groupes (comme avant) ; toute autre durée, **élève par élève** : pas de bloc « groupe », un
+  seul bloc élève (autant que de notes déjà enregistrées quand on modifie une colle ancienne),
+  élève prévu au colloscope proposé, plus de règle « une note par semaine ». Le serveur refuse
+  plus d'un élève (la saisie rapide de l'agenda envoie toujours trois formulaires).
+  « Enregistrer et saisir la suivante » (et le pré-remplissage) décale l'heure de la durée de la
+  colle pour les matières de 15, 30 ou 45 min, d'une heure sinon (`decalage_suivante`).
+- **Tableau des notes** : pas de colonne « Groupe » pour une matière qui ne se colle pas par
+  groupes. Les cellules fusionnées (alignées en haut) ont leur premier élément dans un
+  `.ec-premiere-ligne`, centré sur la hauteur d'une ligne : la date, l'heure et le groupe sont au
+  niveau des élèves et des notes (ils étaient un peu trop hauts, ce qui se voyait surtout pour les
+  colles d'un seul élève, centrées désormais comme les autres cellules).
+
+Tests : `tests/test_matieres.py` ; l'aide de connexion des tests (`TestAvecDonnees.connecter`)
+remet p.martin en maths.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |
 |---|---|---|
+| `0038_colleur_derniere_matiere` | `Colleur.derniere_matiere` (dernière matière choisie, reprise à la connexion) | aucune (ajout d'une colonne vide) |
 | `0037_colleur_preferences` | `Colleur` : `afficher_commentaires`, `afficher_ramassage`, `confirmer_suppression`, `note_par_defaut` (préférences du tableau des notes) | aucune (ajout de colonnes avec valeur par défaut) |
 | `0036_colleprevue_decalagegroupes` | tables `accueil_colleprevue` (+ `accueil_colleprevue_eleves`) et `accueil_decalagegroupes` | aucune (création de tables, rien d'existant modifié) |
 | `0034_user_theme` | `User.css` : choix `auto/clair/sombre` | les anciennes valeurs (noms de feuilles de style) deviennent `auto` |

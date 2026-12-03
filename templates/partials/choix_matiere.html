@@ -1,0 +1,23 @@
+{% load customfilter %}{% comment %}
+Bouton de choix de la matière courante d'un colleur (barre du haut, tableau des notes, résultats).
+Paramètres : matieres (choix proposés), matiere (matière courante), formulaire (id du formulaire POST
+de partials/choix_matiere_formulaire.html, à inclure dans la page HORS de tout autre formulaire : les
+boutons s'y rattachent par l'attribut form), classe_bouton (classes CSS du bouton), titre (en-tête du
+menu, facultatif). Avec une seule matière possible : simple étiquette, sans menu.
+{% endcomment %}{% if matieres|length > 1 %}
+<div class="dropdown ec-choix-matiere">
+	<button type="button" class="btn {{ classe_bouton|default:'btn-outline-secondary' }} dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Matière : {{ matiere|matiere_duree }} (changer)">
+		<span class="ec-puce" style="background:{{ matiere.couleur }}"></span><span class="ec-matiere-nom">{{ matiere|nom_matiere }} ({{ matiere.temps }} min)</span>
+	</button>
+	<ul class="dropdown-menu dropdown-menu-end shadow">
+		<li><h6 class="dropdown-header">{{ titre|default:"Matière" }}</h6></li>
+		{% for m in matieres %}
+		<li><button type="submit" form="{{ formulaire }}" name="matiere" value="{{ m.pk }}" class="dropdown-item d-flex align-items-center gap-2{% if m.pk == matiere.pk %} active{% endif %}"{% if m.pk == matiere.pk %} aria-current="true"{% endif %}>
+			<span class="ec-puce" style="background:{{ m.couleur }}"></span>{{ m|nom_matiere }}<span class="ms-auto ps-3 small opacity-75">{{ m.temps }} min</span>
+		</button></li>
+		{% endfor %}
+	</ul>
+</div>
+{% elif matiere %}
+<span class="btn {{ classe_bouton|default:'btn-outline-secondary' }} ec-choix-matiere-seule" title="Matière : {{ matiere|matiere_duree }}"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span><span class="ec-matiere-nom">{{ matiere|nom_matiere }} ({{ matiere.temps }} min)</span></span>
+{% endif %}

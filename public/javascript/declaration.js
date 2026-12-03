@@ -3,14 +3,15 @@
    1. Compteurs ▲▼ et flèches du clavier (jour, heure, minutes par quarts d'heure, note) ; celui de
       la semaine est le sélecteur commun (ecolle.js, section 8 : flèches et dates affichées)
    2. Semaine : « Semaine en cours », calendrier (semaine et jour), changement de semestre
-   3. Groupe -> élèves ; changer un élève vide le groupe ; groupe prévu au colloscope
+   3. Groupe -> élèves ; changer un élève vide le groupe ; groupe (ou élève, colle individuelle :
+      pas de groupe, un seul élève) prévu au colloscope
    4. Notes : touches « n » (non noté) et « a » (absent), boutons n.n / Abs
    5. Colle rattrapée, Ctrl+Entrée, initialisation */
 (function () {
 	'use strict';
 
 	var donnees = JSON.parse(document.getElementById('declaration-donnees').textContent);
-	var NB_ELEVES = 3;
+	var NB_ELEVES = 3;  // blocs élèves affichés : recomptés à l'initialisation (1 pour une colle individuelle)
 	var suggestionAppliquee = false;  // élèves remplis d'après le colloscope, pas encore retouchés
 	var semestreAffiche = null;
 
@@ -119,6 +120,9 @@
 	function changerSemestre(numero) {
 		// libellés et élèves des groupes du nouveau semestre (classes qui changent de groupes)
 		var select = champ('groupe');
+		if (!select) {
+			return;  // colle individuelle : pas de groupe
+		}
 		var valeur = select.value;
 		var liste = donnees.groupes[numero] || [];
 		select.textContent = '';
@@ -196,7 +200,27 @@
 	}
 
 	function afficherSuggestion(visible) {
-		document.getElementById('groupe-suggestion').hidden = !visible;
+		document.getElementById('colloscope-suggestion').hidden = !visible;
+	}
+
+	function eleveConnu(id) {
+		return Array.prototype.some.call(selectEleve(0).options, function (o) { return o.value === String(id); });
+	}
+
+	// colle individuelle : l'élève prévu au colloscope, s'il n'a pas été remplacé à la main
+	function suggererEleve(id) {
+		if (!suggestionAppliquee && !elevesVides()) {
+			return;
+		}
+		if (id && eleveConnu(id)) {
+			remplirEleves([id]);
+			suggestionAppliquee = true;
+			afficherSuggestion(true);
+		} else if (suggestionAppliquee) {
+			remplirEleves([]);
+			suggestionAppliquee = false;
+			afficherSuggestion(false);
+		}
 	}
 
 	function elevesVides() {
@@ -213,6 +237,10 @@
 		var h = entier(champ('heures').value), m = entier(champ('minutes').value) || 0;
 		var cle = [entier(champ('semaine').value), champ('jour').value, h === null ? '' : h * 60 + m].join('-');
 		var id = h === null ? null : donnees.colloscope[cle];
+		if (donnees.individuelle) {
+			suggererEleve(id);
+			return;
+		}
 		var libre = suggestionAppliquee || (!champ('groupe').value && elevesVides());
 		if (!libre) {
 			return;
@@ -280,7 +308,7 @@
 			suggestionAppliquee = false;
 			afficherSuggestion(false);
 			var groupe = champ('groupe');
-			if (groupe.value) {
+			if (groupe && groupe.value) {
 				var attendus = elevesDuGroupe(groupe.value).map(String);
 				var choisis = [];
 				for (var i = 0; i < NB_ELEVES; i++) {
@@ -329,6 +357,7 @@
 	/* ---------- 5. Initialisation (page, puis formulaire renvoyé par htmx avec ses erreurs) ---------- */
 
 	function initialiser() {
+		NB_ELEVES = formulaire().querySelectorAll('[data-ec-eleve]').length;
 		semestreAffiche = null;
 		majSemaine();
 		suggestionAppliquee = formulaire().dataset.suggestion === '1';
@@ -345,9 +374,10 @@
 			}
 			cible.focus();
 		} else if (!formulaire().querySelector('input[name="eleves-0-id"]').value) {
-			// nouvelle colle : on commence par le groupe, ou par la première note si les élèves sont là
+			// nouvelle colle : on commence par le groupe (colle individuelle : l'élève), ou par la
+			// première note si les élèves sont là
 			if (elevesVides()) {
-				var groupe = ecolle.listeChamp(champ('groupe'));
+				var groupe = ecolle.listeChamp(champ('groupe') || selectEleve(0));
 				groupe.dataset.ecSansOuvrir = '1';  // sans dérouler la liste tout de suite
 				groupe.focus();
 			} else {

@@ -6,7 +6,8 @@
    5. htmx : notifications des réponses, erreurs du serveur
    6. Confirmation des actions dangereuses : attribut data-ec-confirmer
    7. Listes filtrables : <select data-ec-liste>
-   8. Sélecteur de semaine : .ec-semaine (partials/semaine.html) */
+   8. Sélecteur de semaine : .ec-semaine (partials/semaine.html)
+   9. Choix de la matière courante d'un colleur (partials/choix_matiere.html) */
 (function () {
 	'use strict';
 
@@ -544,6 +545,16 @@
 			changerSemaine(bloc, semaine.numero);
 		} else {
 			notifier('Aucune semaine de colle ne contient le ' + d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + '.', 'alerte');
+		}
+	});
+
+	/* ---------- 9. Choix de la matière courante ---------- */
+
+	// revenir à l'adresse affichée au moment du choix : les filtres htmx (hx-push-url) ont pu la
+	// changer depuis le chargement de la page
+	document.addEventListener('submit', function (e) {
+		if (e.target.matches && e.target.matches('form[data-ec-choix-matiere]')) {
+			e.target.elements.suivant.value = window.location.pathname + window.location.search;
 		}
 	});
 })();

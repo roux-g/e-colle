@@ -14,7 +14,7 @@ from django.db import transaction
 from accueil.models import CollePrevue, Decompte, Eleve, Groupe, Note, Programme, Ramassage, Semaine
 
 from .prevues import eleves_prevue
-from .declaration import (FICTIF, NB_ELEVES, NN, eleves_classe, groupes_par_semestre, lire_note, nom_eleve,
+from .declaration import (FICTIF, NB_ELEVES, NN, individuelle, eleves_classe, groupes_par_semestre, lire_note, nom_eleve,
                           numero_semestre2, semestre, texte_note)
 
 SANS_GROUPE = 1000  # rang des élèves sans groupe (et des élèves fictifs) dans une colle
@@ -81,7 +81,8 @@ def tableau(colleur, classe, matiere, avec_ramassage=False):
     for programme in Programme.objects.filter(classe=classe, matiere=matiere).prefetch_related("semaine"):
         for semaine in programme.semaine.all():
             programmes.setdefault(semaine.pk, programme)
-    avec_groupes = Groupe.objects.filter(classe=classe).exists()
+    # colonne « Groupe » : seulement pour les colles de groupe (20 min), si la classe a des groupes
+    avec_groupes = not individuelle(matiere) and Groupe.objects.filter(classe=classe).exists()
 
     def nom(eleve):
         return (eleve.user.last_name.lower(), eleve.user.first_name.lower()) if eleve else ("~", "")

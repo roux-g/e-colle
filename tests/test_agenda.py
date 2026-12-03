@@ -97,7 +97,7 @@ class AgendaTests(TestAvecDonnees):
         reponse = self.post_htmx(NOTER, self.donnees())
         self.assertFragment(reponse, 'id="agenda-c{}"'.format(self.colle.pk), 'name="contexte" value="agenda"')
         self.assertNotification(reponse, "3 notes enregistrées")
-        notes = {n.eleve_id: n for n in Note.objects.filter(semaine=self.passee, colleur=self.martin,
+        notes = {n.eleve_id: n for n in Note.objects.filter(semaine=self.passee, colleur=self.martin, matiere=self.maths,
                                                             eleve__in=self.eleves)}
         self.assertEqual([notes[e.pk].note for e in self.eleves], [12, ABS, NN])
         for note in notes.values():
@@ -106,7 +106,7 @@ class AgendaTests(TestAvecDonnees):
         # la ligne est désormais notée : nouvelle saisie refusée
         reponse = self.post_htmx(NOTER, self.donnees())
         self.assertNotification(reponse, "Cette colle a déjà des notes")
-        self.assertEqual(Note.objects.filter(semaine=self.passee, colleur=self.martin, eleve__in=self.eleves).count(), 3)
+        self.assertEqual(Note.objects.filter(semaine=self.passee, colleur=self.martin, matiere=self.maths, eleve__in=self.eleves).count(), 3)
         # page : notes modifiables sur place
         contenu = self.client.get(AGENDA).content.decode()
         self.assertIn(reverse("notevaleur_colleur", args=(notes[self.eleves[0].pk].pk,)), contenu)
@@ -115,7 +115,7 @@ class AgendaTests(TestAvecDonnees):
     def test_saisie_sans_javascript(self):
         reponse = self.client.post(NOTER, self.donnees())
         self.assertRedirects(reponse, AGENDA, fetch_redirect_response=False)
-        self.assertEqual(Note.objects.filter(semaine=self.passee, colleur=self.martin, eleve__in=self.eleves).count(), 3)
+        self.assertEqual(Note.objects.filter(semaine=self.passee, colleur=self.martin, matiere=self.maths, eleve__in=self.eleves).count(), 3)
 
     def test_saisie_refusee(self):
         # note invalide : rien n'est enregistré, les valeurs saisies sont gardées
@@ -125,7 +125,7 @@ class AgendaTests(TestAvecDonnees):
         # colle à venir
         reponse = self.post_htmx(NOTER, self.donnees(colle=self.colle_future))
         self.assertNotification(reponse, "pas encore eu lieu")
-        self.assertFalse(Note.objects.filter(semaine__in=(self.passee, self.future), colleur=self.martin,
+        self.assertFalse(Note.objects.filter(semaine__in=(self.passee, self.future), colleur=self.martin, matiere=self.maths,
                                              eleve__in=self.eleves).exists())
 
     def test_droits(self):

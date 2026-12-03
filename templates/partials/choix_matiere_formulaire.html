@@ -1,0 +1,5 @@
+{% comment %}
+Formulaire (vide) du choix de la matière courante : les boutons de partials/choix_matiere.html s'y
+rattachent par leur attribut form. `suivant` : page où revenir ; ecolle.js (section 9) y met l'adresse
+affichée au moment de l'envoi (les filtres htmx changent l'adresse sans recharger la page).
+{% endcomment %}<form id="{{ formulaire }}" method="post" action="{% url 'matiere_colleur' %}" data-ec-choix-matiere hidden>{% csrf_token %}<input type="hidden" name="suivant" value="{{ request.get_full_path }}"></form>

@@ -59,7 +59,7 @@ def home(request):
 		if autorise:
 			login(request, user)
 			if user.colleur:
-				request.session['matiere'] = user.colleur.matieres.all()[0].pk
+				request.session['matiere'] = user.colleur.matiere_par_defaut().pk  # la dernière utilisée
 			reponse = redirection_role(request, user)
 			if reponse:
 				return reponse

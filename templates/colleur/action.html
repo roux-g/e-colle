@@ -6,7 +6,7 @@
 	<div>
 		<h1>Bonjour {{ user.first_name|title }}</h1>
 		{% with request.session.matiere|get_matiere as matiere %}{% if matiere %}
-		<p class="ec-sous-titre">Matière courante : <span class="ec-puce" style="background:{{ matiere.couleur }}"></span> {{ matiere.nomcomplet|default:matiere.nom|title }}{% if user.colleur.matieres.count > 1 %} · <span class="text-body-secondary">changez-la depuis le menu de votre compte</span>{% endif %}</p>
+		<p class="ec-sous-titre">Matière courante : <span class="ec-puce" style="background:{{ matiere.couleur }}"></span> {{ matiere|nom_matiere }}{% if user.colleur.matieres.count > 1 %} · <span class="text-body-secondary">changez-la par le bouton de la barre du haut</span>{% endif %}</p>
 		{% endif %}{% endwith %}
 	</div>
 	<div class="ec-actions">

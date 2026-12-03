@@ -1,6 +1,7 @@
 {% load customfilter %}{% comment %}
-Marge de la page des résultats (colleur et secrétariat) : choix de la classe et de la matière
-(secrétariat seulement : champs classe et matière du formulaire), période, ordre des élèves, exports.
+Marge de la page des résultats (colleur et secrétariat) : choix de la matière (colleur : bouton
+partials/choix_matiere.html, rattaché à un formulaire POST placé hors de celui-ci par la page ;
+secrétariat : champs classe et matière du formulaire), période, ordre des élèves, exports.
 Le formulaire (GET) ne recharge que les résultats (#resultats-zone) : le champ en cours de saisie
 garde le focus ; les blocs qui en dépendent (exports, liste des matières) reviennent « hors
 bande » avec les résultats. Le calendrier caché du sélecteur de semaine est exclu du déclencheur :
@@ -11,6 +12,12 @@ autre bouton envoie le formulaire avec annee=1, que la vue traite).
 		hx-get="{{ url_page }}" hx-target="#resultats-zone" hx-push-url="true" hx-sync="this:replace"
 		hx-trigger="change[!target.matches('.ec-calendrier-champ')], submit">
 		<div class="card-body">
+			{% if matieres_classe %}
+			<div class="mb-3">
+				<span class="ec-bloc-titre"><i class="bi bi-book"></i>Matière</span>
+				{% include 'partials/choix_matiere.html' with matieres=matieres_classe formulaire='ec-matiere-page' classe_bouton='btn-outline-secondary w-100' %}
+			</div>
+			{% endif %}
 			{% if form.classe %}
 			<div class="mb-3">
 				<label class="ec-bloc-titre" for="{{ form.classe.id_for_label }}"><i class="bi bi-people"></i>Classe</label>

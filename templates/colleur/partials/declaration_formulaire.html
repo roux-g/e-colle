@@ -2,7 +2,8 @@
 Formulaire de déclaration d'une colle : inclus dans declaration.html et renvoyé seul par htmx quand
 il contient des erreurs (après un enregistrement réussi, la vue redirige). Le comportement de saisie
 est dans public/javascript/declaration.js ; les éléments [data-ec-js] ne s'affichent qu'avec
-JavaScript, les éléments [data-ec-sans-js] seulement sans.
+JavaScript, les éléments [data-ec-sans-js] seulement sans. Colle individuelle (matière d'une autre
+durée que 20 min, declaration.individuelle) : pas de bloc « groupe », un seul élève.
 {% endcomment %}<form id="declaration" class="ec-declaration" method="post" action="{{ action }}"
 	hx-post="{{ action }}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']"
 	{% if declaration.suggere %}data-suggestion="1"{% endif %} novalidate>
@@ -83,6 +84,9 @@ JavaScript, les éléments [data-ec-sans-js] seulement sans.
 		</div>
 	</section>
 
+	{% if declaration.individuelle %}
+	<p class="form-text mb-2" id="colloscope-suggestion"{% if not declaration.suggere %} hidden{% endif %}><i class="bi bi-calendar-check me-1"></i>Élève prévu au colloscope à cet horaire.</p>
+	{% else %}
 	<section class="card ec-bloc" aria-label="Groupe de colle">
 		<div class="card-body">
 			<div class="ec-groupe">
@@ -90,18 +94,19 @@ JavaScript, les éléments [data-ec-sans-js] seulement sans.
 				<div class="ec-groupe-champ">{{ form.groupe|widget_bootstrap }}</div>
 				<button type="submit" name="charger" value="1" class="btn btn-outline-secondary" data-ec-sans-js>Charger les élèves du groupe</button>
 			</div>
-			<p class="form-text mb-0 mt-2" id="groupe-suggestion"{% if not declaration.suggere %} hidden{% endif %}><i class="bi bi-calendar-check me-1"></i>Groupe prévu au colloscope à cet horaire.</p>
+			<p class="form-text mb-0 mt-2" id="colloscope-suggestion"{% if not declaration.suggere %} hidden{% endif %}><i class="bi bi-calendar-check me-1"></i>Groupe prévu au colloscope à cet horaire.</p>
 			{% for erreur in form.groupe.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
 		</div>
 	</section>
+	{% endif %}
 
-	<div class="row g-3 row-cols-1 row-cols-md-3 mb-3">
+	<div class="row g-3 row-cols-1 {% if declaration.individuelle %}row-cols-md-2 justify-content-center{% else %}row-cols-md-3{% endif %} mb-3">
 		{% for f in formset %}
 		<div class="col">
 			<section class="card ec-bloc h-100 mb-0" aria-labelledby="bloc-eleve-{{ forloop.counter }}" data-ec-eleve>
 				<div class="card-body">
 					{{ f.id }}
-					<h2 class="ec-bloc-titre" id="bloc-eleve-{{ forloop.counter }}"><i class="bi bi-person"></i><label for="{{ f.eleve.id_for_label }}">Élève {{ forloop.counter }}</label></h2>
+					<h2 class="ec-bloc-titre" id="bloc-eleve-{{ forloop.counter }}"><i class="bi bi-person"></i><label for="{{ f.eleve.id_for_label }}">Élève{% if formset|length > 1 %} {{ forloop.counter }}{% endif %}</label></h2>
 					<div class="mb-3">
 						{{ f.eleve|widget_bootstrap }}
 						{% for erreur in f.eleve.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}

@@ -1,6 +1,10 @@
 """Déclaration d'une colle par un colleur (lot 1a du chantier « interface ») : une seule page pour
 l'horaire, le groupe et les notes des (au plus) trois élèves d'un créneau.
 
+Colles de groupe et colles individuelles : une matière de 20 min par élève se colle par groupes
+(choix d'un groupe, trois élèves) ; toute autre durée (informatique d'une heure…), élève par élève
+(pas de groupe, un seul élève par colle, comme le colloscope qui y place un élève et non un groupe).
+
 Une « colle » n'existe pas en base : c'est l'ensemble des notes (`Note`) d'un colleur, dans une
 classe et une matière, à un même créneau (semaine, date, heure). Ce module regroupe :
 - les données utiles à la page (groupes et leurs élèves concernés par la matière, colloscope,
@@ -23,6 +27,18 @@ NN, ABS = 21, 22  # valeurs de Note.note pour « non noté » et « absent »
 NB_ELEVES = 3  # nombre maximal d'élèves sur un créneau
 FICTIF = "0"  # valeur du choix « Élève fictif » (note sans élève, eleve=None)
 UNE_HEURE = 60
+DUREE_GROUPE = 20  # minutes par élève des colles de groupe ; toute autre durée : colle individuelle
+
+
+def individuelle(matiere):
+    """La matière se colle-t-elle élève par élève (et non par groupes de trois) ?"""
+    return matiere.temps != DUREE_GROUPE
+
+
+def decalage_suivante(matiere):
+    """Écart entre une colle et la suivante proposée (« Enregistrer et saisir la suivante ») :
+    la durée de la colle pour les colles de 15, 30 ou 45 min, sinon une heure."""
+    return matiere.temps if matiere.temps in (15, 30, 45) else UNE_HEURE
 
 
 # ---------- notes : texte <-> valeur ----------
@@ -118,14 +134,31 @@ def colloscope_du_colleur(colleur, classe, matiere):
     return {cle_creneau(s, j, h): g for s, j, h, g in colles}
 
 
+def colloscope_eleves_du_colleur(colleur, classe, matiere):
+    """{"semaine-jour-heure": id de l'élève} : colles individuelles prévues au colloscope pour ce
+    colleur, dans cette classe et cette matière (suggestion de l'élève selon l'horaire)."""
+    colles = (Colle.objects.filter(colleur=colleur, matiere=matiere, creneau__classe=classe, eleve__isnull=False)
+              .values_list("semaine__numero", "creneau__jour", "creneau__heure", "eleve_id"))
+    return {cle_creneau(s, j, h): e for s, j, h, e in colles}
+
+
+def colloscope_de(colleur, classe, matiere):
+    """Colles prévues au colloscope, par horaire : groupes (colles de groupe) ou élèves (colles
+    individuelles)."""
+    if individuelle(matiere):
+        return colloscope_eleves_du_colleur(colleur, classe, matiere)
+    return colloscope_du_colleur(colleur, classe, matiere)
+
+
 def horaire_initial(colleur, classe, matiere):
     """Pré-remplissage d'une nouvelle colle : même semaine et même jour que la dernière colle
-    déclarée par ce colleur dans cette classe et cette matière, une heure plus tard ; sans colle
-    précédente, la semaine en cours (et le jour d'aujourd'hui), sans heure."""
+    déclarée par ce colleur dans cette classe et cette matière, une heure plus tard (15, 30 ou
+    45 min pour les colles de cette durée : decalage_suivante) ; sans colle précédente, la semaine
+    en cours (et le jour d'aujourd'hui), sans heure."""
     derniere = (Note.objects.filter(colleur=colleur, classe=classe, matiere=matiere)
                 .select_related("semaine").order_by("-pk").first())
     if derniere is not None:
-        heure = min(derniere.heure + UNE_HEURE, 23 * 60 + 45)
+        heure = min(derniere.heure + decalage_suivante(matiere), 23 * 60 + 45)
         return {"semaine": derniere.semaine.numero, "jour": derniere.jour,
                 "heures": heure // 60, "minutes": "{:02d}".format(heure % 60)}
     courante = semaine_courante()
@@ -225,8 +258,12 @@ class BaseElevesColleFormSet(forms.BaseFormSet):
     pass
 
 
-ElevesColleFormSet = formset_factory(EleveColleForm, formset=BaseElevesColleFormSet,
-                                     extra=NB_ELEVES, max_num=NB_ELEVES, validate_max=True)
+def formset_eleves(nb_blocs, nb_initiaux):
+    """Formulaires des élèves : nb_blocs affichés (3 pour une colle de groupe, 1 pour une colle
+    individuelle) ; à l'envoi, jusqu'à NB_ELEVES formulaires sont acceptés (saisie rapide de
+    l'agenda), le nombre d'élèves étant contrôlé par Declaration.valider_creneau."""
+    return formset_factory(EleveColleForm, formset=BaseElevesColleFormSet, extra=max(nb_blocs - nb_initiaux, 0),
+                           max_num=NB_ELEVES, validate_max=True)
 
 
 # ---------- la déclaration complète ----------
@@ -237,6 +274,7 @@ class Declaration:
 
     def __init__(self, colleur, classe, matiere, data=None, notes=(), initial=None, initial_eleves=None, prevue=None):
         self.colleur, self.classe, self.matiere = colleur, classe, matiere
+        self.individuelle = individuelle(matiere)
         self.prevue = prevue  # colle prévue (lot 1d) que cette déclaration note : supprimée à l'enregistrement
         self.notes = list(notes)
         self.eleves = eleves_classe(classe)
@@ -252,17 +290,26 @@ class Declaration:
         initial = initial or {}
         if initial_eleves is None and self.notes:
             initial_eleves = self.initial_eleves_depuis_notes()
+        # élèves affichés : 3 pour une colle de groupe ; 1 pour une colle individuelle (ou autant
+        # que de notes déjà enregistrées sur ce créneau, pour n'en perdre aucune)
+        self.nb_blocs = max(1, len(self.notes)) if self.individuelle else NB_ELEVES
         semaine = Semaine.objects.filter(numero=initial.get("semaine")).first() if initial.get("semaine") else None
         self.semestre_initial = semestre(classe, semaine, self.semestre2)
-        self.suggere = False  # groupe proposé d'après le colloscope
-        if data is None and not self.notes and not initial.get("groupe") and not initial_eleves and semaine:
+        self.suggere = False  # groupe (ou élève) proposé d'après le colloscope
+        if data is None and not self.notes and not initial_eleves and semaine and self.individuelle:
+            # suggestion : l'élève prévu au colloscope à cet horaire
+            eleve = self.suggestion(semaine.numero, initial.get("jour"), initial.get("heures"), initial.get("minutes"))
+            if eleve in connus:
+                initial_eleves = [{"eleve": str(eleve)}]
+                self.suggere = True
+        elif data is None and not self.notes and not initial.get("groupe") and not initial_eleves and semaine:
             # suggestion : le groupe prévu au colloscope à cet horaire
             groupe = self.suggestion(semaine.numero, initial.get("jour"), initial.get("heures"), initial.get("minutes"))
             if groupe and self.eleves_du_groupe(groupe, self.semestre_initial):
                 initial["groupe"] = groupe
                 initial_eleves = None
                 self.suggere = True
-        if data is None and initial.get("groupe") and not initial_eleves:
+        if data is None and initial.get("groupe") and not initial_eleves and not self.individuelle:
             initial_eleves = [{"eleve": str(pk)} for pk in self.eleves_du_groupe(initial["groupe"], self.semestre_initial)]
         if data is not None:
             semaine = Semaine.objects.filter(numero=data.get("semaine")).first() if str(data.get("semaine", "")).isdigit() else None
@@ -272,8 +319,10 @@ class Declaration:
         ids = {g["id"] for g in groupes}
         groupes += [g for liste in self.groupes.values() for g in liste if g["id"] not in ids]
         self.form = DeclarationColleForm(data, initial=initial, groupes=groupes)
-        self.formset = ElevesColleFormSet(data, initial=initial_eleves, prefix="eleves",
-                                          form_kwargs={"choix_eleves": self.choix_eleves})
+        if initial_eleves:
+            initial_eleves = initial_eleves[:self.nb_blocs]
+        self.formset = formset_eleves(self.nb_blocs, len(initial_eleves or []))(
+            data, initial=initial_eleves, prefix="eleves", form_kwargs={"choix_eleves": self.choix_eleves})
         self.resultat = None
 
     # --- pré-remplissage ---
@@ -301,12 +350,12 @@ class Declaration:
         return []
 
     def suggestion(self, numero_semaine, jour, heures, minutes):
-        """Groupe prévu au colloscope à cet horaire (id) ou None."""
+        """Groupe (ou, colle individuelle, élève) prévu au colloscope à cet horaire (id) ou None."""
         try:
             heure = int(heures) * 60 + int(minutes or 0)
         except (TypeError, ValueError):
             return None
-        return colloscope_du_colleur(self.colleur, self.classe, self.matiere).get(
+        return colloscope_de(self.colleur, self.classe, self.matiere).get(
             cle_creneau(numero_semaine, jour, heure))
 
     def recharger_groupe(self, data):
@@ -343,6 +392,9 @@ class Declaration:
         utilises = [f for f in self.formset if f.utilise]
         if not utilises:
             raise ValidationError("Indiquez au moins un élève.")
+        if len(utilises) > self.nb_blocs:
+            raise ValidationError("Un seul élève par colle en {} (colle individuelle de {} min).".format(
+                (self.matiere.nomcomplet or self.matiere.nom).title(), self.matiere.temps))
         existants = {n.pk for n in self.notes}
         for f in utilises:
             if f.cleaned_data.get("id") and f.cleaned_data["id"] not in existants:
@@ -357,7 +409,7 @@ class Declaration:
                 "Vous avez déjà {} note(s) sur ce créneau ({} à {}h{:02d}) : au plus {} élèves par créneau.".format(
                     deja, donnees["date_colle"].strftime("%d/%m/%Y"), donnees["heure"] // 60, donnees["heure"] % 60,
                     NB_ELEVES))
-        if self.matiere.temps == 20 and eleves:
+        if not self.individuelle and eleves:
             notes = (autres.filter(semaine=donnees["semaine"], matiere=self.matiere, colleur=self.colleur, eleve__in=eleves)
                      .select_related("eleve__user"))
             noms = sorted({nom_eleve(n.eleve) for n in notes})
@@ -426,6 +478,7 @@ class Declaration:
         return dict(donnees_semaines(), **{
             "semestre2": self.semestre2,
             "groupes": {str(k): v for k, v in self.groupes.items()},
-            "colloscope": colloscope_du_colleur(self.colleur, self.classe, self.matiere),
+            "individuelle": self.individuelle,  # pas de groupe, un seul élève
+            "colloscope": colloscope_de(self.colleur, self.classe, self.matiere),
             "note_par_defaut": self.colleur.note_par_defaut,  # préférence du colleur (flèches ▲▼)
         })
