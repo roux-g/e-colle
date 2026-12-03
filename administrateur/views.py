@@ -8,10 +8,11 @@ from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
 from accueil.models import *
 from django.utils.formats import date_format
+from mixte import informations
 from accueil.htmx import est_htmx, rendre, rediriger
 from django.forms.formsets import formset_factory
 from django.db import transaction
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Max, Prefetch, Q
 from datetime import date, timedelta
 from administrateur import gestion
 from administrateur.gestion import page_gestion, suppression
@@ -108,33 +109,18 @@ def configconfirm(request):
 
 @ip_filter
 def information(request):
-    """Renvoie la vue de la page où l'on déterminer l'éventuel message d'Accueil des colleurs et/ou élèves"""
-    infos = Information.objects.filter(expediteur = 1)
-    form = InformationForm(request.POST or None, instance = Information(expediteur=1))
-    if form.is_valid():
-        form.save()
-        return redirect('information_admin')
-    return render(request,'mixte/information.html', {'form':form, 'infos': infos, 'expe':{1:"Colleurs", 2:"Élèves", 3:"Tout le monde"} , 'isadmin':True})
+    """Informations de la page d'accueil écrites par l'administrateur (mixte/informations.py)"""
+    return informations.liste(request, 1)
 
 @ip_filter
 def informationSuppr(request, id_info):
-    """Supprime l'info dont l"id est id_info"""
-    info = get_object_or_404(Information, pk=id_info)
-    info.delete()
-    return redirect('information_admin')
+    """Supprime (POST) une information de l'administrateur"""
+    return informations.supprimer(request, 1, id_info)
 
 @ip_filter
 def informationModif(request, id_info):
-    """Modifie l'info dont l"id est id_info"""
-    if id_info != "0":
-        info = get_object_or_404(Information, pk=id_info)
-    else:
-        info = Information(expediteur = 1, destinataire = 3)
-    form = InformationForm(request.POST or None, instance = info)
-    if form.is_valid():
-        form.save()
-        return redirect('information_admin')
-    return render(request, 'mixte/informationmodif.html', {'form':form, 'isadmin': True, "modif": id_info != "0"})
+    """Ajoute (id_info = 0) ou modifie une information de l'administrateur"""
+    return informations.modifier(request, 1, id_info)
 
 @ip_filter
 def photoimport(request, id_classe):
@@ -439,27 +425,47 @@ def eleveajout(request):
         formset = Formset(initial=initial)
     return _page_comptes(request, 'eleve', formset, True)
 
+def _profs_des_classes(classes):
+    """Ajoute à chaque classe ses lignes « matière → professeurs » (cartes de la page Professeurs)."""
+    classes = list(classes)
+    profs = {}
+    for p in Prof.objects.filter(classe__in=classes).select_related('colleur__user').order_by('colleur__user__last_name'):
+        profs.setdefault((p.classe_id, p.matiere_id), []).append(p.colleur)
+    for classe in classes:
+        classe.lignes = [(m, profs.get((classe.pk, m.pk), [])) for m in classe.matieres.all()]
+    return classes
+
+def _classes_profs():
+    return Classe.objects.prefetch_related(Prefetch('matieres', queryset=Matiere.objects.order_by('nom', 'lv', 'temps'))) \
+        .select_related('profprincipal__user').order_by('annee', 'nom')
+
 @ip_filter
 def prof(request):
-    """Renvoie la vue de la page de gestion des profs"""
-    return render(request,"administrateur/prof.html",{'profs':Prof.objects.listeprofs()})
+    """Professeurs des classes : une carte par classe, modifiable sur place (profmodif).
+    Avec htmx et ?classe=<id> (bouton Annuler de la modification) : la carte de cette classe."""
+    if est_htmx(request) and request.GET.get('classe'):
+        classe = get_object_or_404(_classes_profs(), pk=request.GET['classe'])
+        return render(request, "administrateur/partials/prof_carte.html", {'classe': _profs_des_classes([classe])[0]})
+    return render(request, "administrateur/prof.html", {'classes': _profs_des_classes(_classes_profs())})
 
 @ip_filter
 def profmodif(request, id_classe):
-    """Renvoie la vue de la page de modification des profs de la classe dont l'id est id_classe"""
-    classe=get_object_or_404(Classe,pk=id_classe)
-    matieres = classe.matieres.all()
-    initial=dict()
-    initial['profprincipal'] = classe.profprincipal
-    for matiere in matieres:
-        colleur=Prof.objects.filter(matiere=matiere,classe=classe)
-        if colleur.exists():
-            initial[str(matiere.pk)]=[prof.colleur for prof in colleur]
-    form=ProfForm(classe,request.POST or None,initial=initial)
+    """Modification des professeurs de la classe dont l'id est id_classe : dans la carte (htmx),
+    ou sur une page à part sans JavaScript."""
+    classe = get_object_or_404(Classe, pk=id_classe)
+    initial = {'profprincipal': classe.profprincipal}
+    for p in Prof.objects.filter(classe=classe):
+        initial.setdefault(str(p.matiere_id), []).append(p.colleur)
+    form = ProfForm(classe, request.POST or None, initial=initial)
     if form.is_valid():
         form.save()
-        return redirect('gestion_prof')
-    return render(request,"administrateur/profmodif.html",{'classe':classe,'matieres':matieres,'form':form})
+        messages.success(request, "Professeurs de {} enregistrés.".format(classe.nom))
+        if not est_htmx(request):
+            return redirect('gestion_prof')
+        classe = get_object_or_404(_classes_profs(), pk=classe.pk)
+        return render(request, "administrateur/partials/prof_carte.html", {'classe': _profs_des_classes([classe])[0], 'mis_a_jour': True})
+    return rendre(request, "administrateur/profmodif.html", {'classe': classe, 'form': form},
+                  fragment="administrateur/partials/prof_formulaire.html")
 
 @ip_filter
 def rgpd_eleve(request, eleve_id):

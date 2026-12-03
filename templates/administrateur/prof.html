@@ -1,25 +1,28 @@
-{% extends 'administrateur/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
+{% load customfilter %}
+{% comment %}Professeurs des classes (administrateur.views.prof) : une carte par classe, modifiable sur place (htmx).{% endcomment %}
+{% block title %}Professeurs des classes · e-colle{% endblock %}
 {% block body %}
-	<table class="accueil"><tr><td>Liste des professeurs des classes</td></tr></table>
-	{% for classe, prof in profs %}
-	<table class="accueil"><tr></tr></table>
-	<table class="tableausimple">
-		<tr class="entete">
-			<td rowspan="2">{{classe.nom|upper}}</td>
-			{% for dic in prof %}
-				<td>{{dic.matiere|title}}</td>
-			{% endfor %}
-			<td>Professeur principal</td>
-			<td>Modifier</td>
-		</tr>
-		<tr>
-			{% for dic in prof %}
-			<td>{% if dic.colleur != None %}{{dic.colleur}}{% endif %}</td>
-			{% endfor %}
-			<td>{% with classe.profprincipal as profprincipal %}{% if profprincipal %}{{profprincipal}}{% endif%}{% endwith %} </td>
-			<td><a href="{% url 'modif_prof' classe.pk %}">Modifier</a></td>
-		</tr>
-		{% endfor %}
-	</table>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_admin' %}">Administration</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Professeurs des classes</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Professeurs des classes</h1>
+		<p class="ec-sous-titre">Le professeur d'une matière gère les groupes, le colloscope et les programmes de sa classe (selon la configuration).</p>
+	</div>
+</div>
+{% if classes %}
+<div class="ec-grille ec-grille-profs">
+	{% for classe in classes %}{% include 'administrateur/partials/prof_carte.html' %}{% endfor %}
+</div>
+{% else %}
+<p class="text-body-secondary">Aucune classe pour l'instant.</p>
+{% endif %}
+{% endblock %}
+{% block javascript %}
+<script src="{% static_v 'javascript/administrateur.js' %}"></script>
 {% endblock %}

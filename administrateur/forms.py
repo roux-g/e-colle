@@ -31,14 +31,17 @@ class InformationForm(forms.ModelForm):
     class Meta:
         model = Information
         fields = ["destinataire","message"]
+        labels = {"destinataire": "Destinataires", "message": "Message"}
         widgets = {"message": EditeurRiche(barre="complete")}
 
     def clean(self):
-        query = Information.objects.filter(expediteur = self.instance.expediteur, destinataire = self.cleaned_data['destinataire'])
+        donnees = super().clean()
+        query = Information.objects.filter(expediteur = self.instance.expediteur, destinataire = donnees.get('destinataire'))
         if self.instance.pk:
             query = query.exclude(pk = self.instance.pk)
         if query.exists():
-            raise ValidationError("Il y a déjà un message d'information avec ce destinataire. Effacez-le ou modifiez-le")
+            self.add_error('destinataire', "Il y a déjà une information pour ces destinataires : modifiez-la ou supprimez-la.")
+        return donnees
 
 
 class AdminConnexionForm(forms.Form):
@@ -514,20 +517,25 @@ def comptes_formset(formulaire):
 
 
 class ProfForm(forms.Form):
-    def __init__(self,classe, *args, **kwargs):
+    """Professeurs d'une classe : pour chaque matière de la classe, les colleurs (actifs, de cette
+    matière et de cette classe) qui en sont professeurs, et le professeur principal."""
+    def __init__(self, classe, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.classe=classe
-        for matiere in classe.matieres.all():
-            query=Colleur.objects.filter(matieres=matiere,classes=classe,user__is_active=True).order_by('user__last_name','user__last_name')
-            self.fields[str(matiere.pk)] = forms.ModelMultipleChoiceField(label=str(matiere),queryset=query,required=False)
-        query2 = Colleur.objects.filter(classes=classe,user__is_active=True)
-        self.fields['profprincipal'] = forms.ModelChoiceField(label="prof principal",queryset=query2,required=False)
+        self.classe = classe
+        for matiere in classe.matieres.order_by('nom', 'lv', 'temps'):
+            query = Colleur.objects.filter(matieres=matiere, classes=classe, user__is_active=True).select_related('user').order_by('user__last_name', 'user__first_name')
+            self.fields[str(matiere.pk)] = forms.ModelMultipleChoiceField(label=libelle_matiere(matiere), queryset=query, required=False,
+                                                                         widget=forms.CheckboxSelectMultiple)
+            self.fields[str(matiere.pk)].matiere = matiere
+        query2 = Colleur.objects.filter(classes=classe, user__is_active=True).select_related('user').order_by('user__last_name', 'user__first_name')
+        self.fields['profprincipal'] = forms.ModelChoiceField(label="Professeur principal", queryset=query2, required=False,
+                                                              empty_label="Aucun", help_text="Choisi parmi les professeurs cochés.")
 
     def clean(self):
         """Vérifie que le prof principal est bien choisi parmi les profs de la classe"""
-        profprinc = self.cleaned_data['profprincipal']
-        if profprinc is not None and profprinc not in [colleur for matiere in self.classe.matieres.all() for colleur in self.cleaned_data[str(matiere.pk)]]:
-            raise ValidationError("le professeur principal doit faire partie des professeurs de la classe")
+        profprinc = self.cleaned_data.get('profprincipal')
+        if profprinc is not None and profprinc not in [colleur for matiere in self.classe.matieres.all() for colleur in self.cleaned_data.get(str(matiere.pk), [])]:
+            self.add_error('profprincipal', "Le professeur principal doit faire partie des professeurs cochés.")
 
     def save(self):
         """Sauvegarde en base de données les données du formulaire"""

@@ -632,6 +632,18 @@ html:not(.ec-js) .ec-action-choix { display: flex; }
 .ec-colonnes-import .form-label { font-size: .85rem; margin-bottom: .15rem; }
 .ec-tableau-gestion > tbody > tr.ec-ligne-erreur > * { --bs-table-bg: var(--bs-danger-bg-subtle); }
 
+.ec-infos-gestion .ec-info-entete { font-size: .85rem; }
+.ec-infos-gestion .ec-info-entete form { display: inline; }
+
+/* professeurs des classes (prof.html) : une carte par classe, formulaire dans la carte */
+.ec-grille-profs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); align-items: start; }
+.ec-carte-profs .ec-ligne-prof { justify-content: space-between; gap: .75rem; align-items: flex-start; }
+.ec-prof-matiere { display: inline-flex; align-items: center; white-space: nowrap; }
+.ec-prof-noms { text-align: right; }
+.ec-prof-principal { background: var(--ec-surface-2); }
+.ec-profs-matiere { margin-bottom: .85rem; }
+.ec-profs-matiere legend { float: none; width: auto; font-size: .9rem; font-weight: 600; margin-bottom: .25rem; display: flex; align-items: center; }
+
 /* ---------- 4. Connexion ---------- */
 
 .ec-page-connexion .ec-main { display: flex; align-items: flex-start; justify-content: center; padding-top: clamp(1.5rem, 8vh, 5rem); }

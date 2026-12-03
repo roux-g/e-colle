@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import user_passes_test
 from administrateur.forms import AdminConnexionForm, InformationForm
 from colleur.forms import ECTSForm, MatiereECTSForm
 from secretariat.forms import MoisForm, RamassageForm, ColleurSelectForm, FiltreResultatsSecretariatForm
+from mixte import informations
 from accueil.htmx import rendre, est_htmx
 from accueil.resultats import TRI_ALPHABETIQUE, resultats_classe, exporter
 from accueil.exports import reponse_csv
@@ -134,33 +135,18 @@ def resultatcsv(request, id_classe, id_matiere, id_semin, id_semax):
 
 @user_passes_test(is_secret, login_url='login_secret')
 def information(request):
-    """Renvoie la vue de la page où l'on déterminer l'éventuel message d'Accueil des colleurs et/ou élèves"""
-    infos = Information.objects.filter(expediteur = 2)
-    form = InformationForm(request.POST or None, instance = Information(expediteur=2))
-    if form.is_valid():
-        form.save()
-        return redirect('information_secret')
-    return render(request,'mixte/information.html', {'form':form, 'infos': infos, 'expe':{1:"Colleurs", 2:"Élèves", 3:"Tout le monde"} , 'isadmin':False})
+    """Informations de la page d'accueil écrites par le secrétariat (mixte/informations.py)"""
+    return informations.liste(request, 2)
 
 @user_passes_test(is_secret, login_url='login_secret')
 def informationSuppr(request, id_info):
-    """Supprime l'info dont l"id est id_info"""
-    info = get_object_or_404(Information, pk=id_info)
-    info.delete()
-    return redirect('information_secret')
+    """Supprime (POST) une information de le secrétariat"""
+    return informations.supprimer(request, 2, id_info)
 
 @user_passes_test(is_secret, login_url='login_secret')
 def informationModif(request, id_info):
-    """Modifie l'info dont l"id est id_info"""
-    if id_info != "0":
-        info = get_object_or_404(Information, pk=id_info)
-    else:
-        info = Information(expediteur = 2, destinataire = 3)
-    form = InformationForm(request.POST or None, instance = info)
-    if form.is_valid():
-        form.save()
-        return redirect('information_secret')
-    return render(request, 'mixte/informationmodif.html', {'form':form, 'isadmin': False, "modif": id_info != "0"})
+    """Ajoute (id_info = 0) ou modifie une information de le secrétariat"""
+    return informations.modifier(request, 2, id_info)
 
 @user_passes_test(is_secret, login_url='login_secret')
 def notes(request):

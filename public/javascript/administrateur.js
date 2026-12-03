@@ -8,7 +8,9 @@
       « tout cocher » ([data-ec-tout]), nombre de cases cochées ([data-ec-compte]), barre d'actions
       ([data-ec-barre-selection]) visible seulement s'il y a une sélection, lignes cochées mises en
       évidence ; bouton E-mail ([data-ec-courriel]) : message aux adresses des personnes cochées
-      (en copie cachée), dans le logiciel de messagerie. */
+      (en copie cachée), dans le logiciel de messagerie.
+   4. Professeurs d'une classe ([data-ec-profs]) : la liste « Professeur principal » ne propose que
+      les professeurs cochés (remplace profprincipal.js). */
 (function () {
 	'use strict';
 
@@ -124,5 +126,37 @@
 			return;
 		}
 		window.location.href = 'mailto:?bcc=' + adresses.map(encodeURIComponent).join(',');
+	});
+
+	/* ---------- 4. Professeur principal parmi les professeurs cochés ---------- */
+	function majProfPrincipal(formulaire) {
+		var liste = formulaire.querySelector('select[name="profprincipal"]');
+		if (!liste) {
+			return;
+		}
+		var coches = new Set(Array.prototype.filter.call(formulaire.querySelectorAll('input[type="checkbox"]'), function (c) { return c.checked; })
+			.map(function (c) { return c.value; }));
+		Array.prototype.forEach.call(liste.options, function (option) {
+			var permise = !option.value || coches.has(option.value);
+			option.hidden = !permise;
+			option.disabled = !permise;
+		});
+		if (liste.selectedOptions.length && liste.selectedOptions[0].disabled) {
+			liste.value = '';
+		}
+	}
+	function initProfs(racine) {
+		if (!racine.querySelectorAll) {
+			return;
+		}
+		racine.querySelectorAll('[data-ec-profs]').forEach(majProfPrincipal);
+	}
+	initProfs(document);
+	document.addEventListener('htmx:load', function (e) { initProfs(e.target); });
+	document.addEventListener('change', function (e) {
+		var formulaire = e.target.closest && e.target.closest('[data-ec-profs]');
+		if (formulaire && e.target.type === 'checkbox') {
+			majProfPrincipal(formulaire);
+		}
 	});
 })();

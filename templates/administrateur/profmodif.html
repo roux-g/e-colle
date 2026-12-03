@@ -1,15 +1,18 @@
-{% extends 'administrateur/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
+{% load customfilter %}
+{% comment %}Modification des professeurs d'une classe, sans JavaScript (la page Professeurs la fait dans la carte).{% endcomment %}
+{% block title %}Professeurs de {{ classe.nom }} · e-colle{% endblock %}
 {% block body %}
-	<table class="accueil"><tr><td>Modifier les professeurs de la {{classe.nom}}</td></tr></table>
-	<form method="POST">
-	{% csrf_token %}
-	<table class="tableausimple">
-		{{ form.as_table }}
-		<tr><td colspan="2"><input type="submit"/></td></tr>
-	</table>
-	</form>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_admin' %}">Administration</a></li>
+		<li class="breadcrumb-item"><a href="{% url 'gestion_prof' %}">Professeurs des classes</a></li>
+		<li class="breadcrumb-item active" aria-current="page">{{ classe.nom }}</li>
+	</ol>
+</nav>
+<div class="ec-titre"><div><h1>Professeurs de {{ classe.nom }}</h1></div></div>
+<div class="row"><div class="col-md-8 col-lg-6 col-xl-4">{% include 'administrateur/partials/prof_formulaire.html' %}</div></div>
 {% endblock %}
 {% block javascript %}
-<script type="text/javascript" src="{% static 'javascript/profprincipal.js' %}"></script>
+<script src="{% static_v 'javascript/administrateur.js' %}"></script>
 {% endblock %}

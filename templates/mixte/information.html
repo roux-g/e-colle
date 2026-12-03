@@ -1,41 +1,46 @@
-{% extends isadmin|yesno:'administrateur/action.html,secretariat/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
 {% load customfilter %}
+{% comment %}
+Informations de la page d'accueil de l'administrateur ou du secrétariat (mixte/informations.py) :
+une carte par information (une par public au plus), crayon et poubelle (POST, confirmation).
+{% endcomment %}
+{% block title %}Informations d'accueil · e-colle{% endblock %}
 {% block body %}
-
-<table class="accueil">
-	<tr>
-		<td>Informations page d'accueil</td>
-	</tr>
-</table>
-
-<table class="accueil">
-	<tr>
-		<td><a href="{% url isadmin|yesno:'informationmodif_admin,informationmodif_secret' 0 %}">Nouvelle information</a></td>
-	</tr>
-</table>
-
-<table class="tableausimple" id="suppr">
-	<tr class="entete">
-		<td colspan="5">Informations actuelles</td>
-	</tr>
-	<tr class="entete">
-		<td>Date</td>
-		<td>destinataires</td>
-		<td>Message</td>
-		<td>Modifier</td>
-		<td>Supprimer</td>	
-	</tr>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url r.accueil %}">{{ r.accueil_nom }}</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Informations d'accueil</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Informations d'accueil</h1>
+		<p class="ec-sous-titre">Messages affichés sur la page d'accueil des colleurs, des élèves, ou de tous ; un par public au plus.</p>
+	</div>
+	<div class="ec-actions">
+		{% if complet %}<span class="text-body-secondary small align-self-center">Une information existe déjà pour chaque public.</span>
+		{% else %}<a class="btn btn-primary" href="{% url r.modif 0 %}"><i class="bi bi-plus-lg"></i>Nouvelle information</a>{% endif %}
+	</div>
+</div>
+{% if infos %}
+<div class="ec-infos ec-infos-gestion">
 	{% for info in infos %}
-	<tr><td>{{info.date|date:"D d M Y"}}</td>
-		<td>{{expe|lookup:info.destinataire}}</td>
-		<td class="ec-texte-riche">{{info.message|texte_riche}}</td>
-		<td><a href="{% url isadmin|yesno:'informationmodif_admin,informationmodif_secret' info.pk%}">Modifier</td>
-		<td><a href="{% url isadmin|yesno:'informationsuppr_admin,informationsuppr_secret' info.pk%}">Supprimer</td>
-	</tr>
+	<article class="ec-info">
+		<div class="ec-info-entete">
+			<i class="bi bi-megaphone"></i><strong>Pour : {{ info.get_destinataire_display|lower }}</strong> · publiée le {{ info.date|date:"l j F Y" }}
+			<span class="ms-auto ec-cellule-actions">
+				<a class="btn btn-sm ec-bouton-icone" href="{% url r.modif info.pk %}" title="Modifier"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Modifier l'information</span></a>
+				<form method="post" action="{% url r.suppr info.pk %}" data-ec-confirmer="Supprimer l'information destinée à : {{ info.get_destinataire_display|lower }} ?" data-ec-confirmer-bouton="Supprimer">
+					{% csrf_token %}
+					<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-danger" title="Supprimer"><i class="bi bi-trash me-0"></i><span class="visually-hidden">Supprimer l'information</span></button>
+				</form>
+			</span>
+		</div>
+		<div class="ec-info-corps ec-texte-riche">{{ info.message|texte_riche }}</div>
+	</article>
 	{% endfor %}
-</table>
-{% endblock %}
-{% block javascript %}
-<script type="text/javascript" src="{% static 'javascript/suppression.js' %}"></script>
+</div>
+{% else %}
+<p class="text-body-secondary">Aucune information pour l'instant.</p>
+{% endif %}
 {% endblock %}

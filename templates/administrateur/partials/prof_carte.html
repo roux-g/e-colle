@@ -1,0 +1,22 @@
+{% comment %}Carte des professeurs d'une classe (prof.html) ; le crayon la remplace par le formulaire (prof_formulaire.html).{% endcomment %}<section class="card ec-carte-classe ec-carte-profs{% if mis_a_jour %} ec-mis-a-jour{% endif %}" id="profs-{{ classe.pk }}" aria-label="Professeurs de {{ classe.nom }}">
+	<div class="card-header">
+		<i class="bi bi-people"></i><span>{{ classe.nom }}</span>
+		<a class="btn btn-sm ec-bouton-icone ms-auto" href="{% url 'modif_prof' classe.pk %}"
+			hx-get="{% url 'modif_prof' classe.pk %}" hx-target="#profs-{{ classe.pk }}" hx-swap="outerHTML"
+			title="Modifier les professeurs de {{ classe.nom }}"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Modifier les professeurs de {{ classe.nom }}</span></a>
+	</div>
+	<ul class="list-group list-group-flush">
+		<li class="list-group-item ec-ligne-prof ec-prof-principal">
+			<span class="ec-prof-matiere"><i class="bi bi-star"></i>Professeur principal</span>
+			<span class="ec-prof-noms">{% if classe.profprincipal %}<strong>{{ classe.profprincipal }}</strong>{% else %}<span class="text-body-secondary">—</span>{% endif %}</span>
+		</li>
+		{% for matiere, colleurs in classe.lignes %}
+		<li class="list-group-item ec-ligne-prof">
+			<span class="ec-prof-matiere"><span class="ec-puce me-2" style="background:{{ matiere.couleur }}"></span>{{ matiere.nom|title }}{% if matiere.lv %}<span class="text-body-secondary small ms-1">LV{{ matiere.lv }}</span>{% endif %}</span>
+			<span class="ec-prof-noms">{% for c in colleurs %}{{ c }}{% if not forloop.last %}<br>{% endif %}{% empty %}<span class="text-body-secondary">—</span>{% endfor %}</span>
+		</li>
+		{% empty %}
+		<li class="list-group-item text-body-secondary">Aucune matière dans cette classe.</li>
+		{% endfor %}
+	</ul>
+</section>

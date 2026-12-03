@@ -13,7 +13,7 @@ from django.test import TestCase, override_settings
 from PIL import Image
 from django.urls import reverse
 
-from accueil.models import Classe, Colleur, Config, Eleve, Etablissement, Matiere, Note, Semaine, User
+from accueil.models import Classe, Colleur, Config, Eleve, Etablissement, Matiere, Note, Prof, Semaine, User
 
 from .outils import ADMIN, COLLEUR, TestAvecDonnees
 
@@ -275,3 +275,72 @@ class GenerationSemainesTests(TestCase):
         reponse = self.client.post(self.url, {"premiere_semaine": "", "nb_semaines": 50})
         self.assertContains(reponse, "is-invalid")
         self.assertFalse(Semaine.objects.exists())
+
+
+class ProfesseursTests(TestAvecDonnees):
+    """Page « Professeurs des classes » (lot 5d) : cartes, modification sur place."""
+
+    def setUp(self):
+        self.connecter(ADMIN)
+        self.mpsi = Classe.objects.get(nom="MPSI")
+        self.url = reverse("modif_prof", args=(self.mpsi.pk,))
+
+    def test_affichage(self):
+        contenu = self.client.get(reverse("gestion_prof")).content.decode()
+        for texte in ('id="profs-{}"'.format(self.mpsi.pk), "Professeur principal", "Pierre MARTIN", "administrateur.js"):
+            self.assertIn(texte, contenu)
+        self.assertNotIn("tableausimple", contenu)
+        self.assertNotIn("profprincipal.js", contenu)
+
+    def test_modification_sur_place(self):
+        self.assertFragment(self.get_htmx(self.url), "data-ec-profs", 'type="checkbox"', "Annuler")
+        self.assertPageEntiere(self.client.get(self.url), "Professeurs de MPSI")
+        maths = Matiere.objects.get(nom="mathématiques")
+        durand = Colleur.objects.get(user__username="c.durand")
+        reponse = self.post_htmx(self.url, {str(maths.pk): [durand.pk], "profprincipal": durand.pk})
+        self.assertFragment(reponse, 'id="profs-{}"'.format(self.mpsi.pk), "ec-mis-a-jour", "Claire DURAND")
+        self.assertNotification(reponse, "Professeurs de MPSI enregistrés.")
+        self.mpsi.refresh_from_db()
+        self.assertEqual(self.mpsi.profprincipal, durand)
+        self.assertEqual(list(Prof.objects.filter(classe=self.mpsi).values_list("colleur__user__username", flat=True)), ["c.durand"])
+        # professeur principal qui n'est pas coché : refusé sous la liste
+        reponse = self.post_htmx(self.url, {str(maths.pk): [durand.pk], "profprincipal": Colleur.objects.get(user__username=COLLEUR).pk})
+        self.assertFragment(reponse, "Le professeur principal doit faire partie des professeurs cochés.")
+        # Annuler : la carte revient
+        self.assertFragment(self.get_htmx(reverse("gestion_prof"), {"classe": self.mpsi.pk}), "bi-pencil", "Claire DURAND")
+
+
+class InformationsTests(TestAvecDonnees):
+    """Informations d'accueil (lot 5d, mixte/informations.py) : chacun ne gère que les siennes."""
+
+    def setUp(self):
+        self.connecter(ADMIN)
+
+    def test_ajout_modification_suppression(self):
+        from accueil.models import Information
+        contenu = self.client.get(reverse("information_admin")).content.decode()
+        self.assertNotIn("tableausimple", contenu)
+        reponse = self.client.post(reverse("informationmodif_admin", args=(0,)), {"destinataire": 1, "message": "<p>Bonjour</p>"})
+        self.assertRedirects(reponse, reverse("information_admin"), fetch_redirect_response=False)
+        info = Information.objects.get(expediteur=1, destinataire=1)
+        self.assertContains(self.client.get(reverse("information_admin")), "Information publiée : colleurs.")
+        # un seul message par public : erreur sous le champ
+        reponse = self.client.post(reverse("informationmodif_admin", args=(0,)), {"destinataire": 1, "message": "x"})
+        self.assertContains(reponse, "Il y a déjà une information pour ces destinataires")
+        # suppression : plus par lien
+        self.client.get(reverse("informationsuppr_admin", args=(info.pk,)))
+        self.assertTrue(Information.objects.filter(pk=info.pk).exists())
+        self.client.post(reverse("informationsuppr_admin", args=(info.pk,)))
+        self.assertFalse(Information.objects.filter(pk=info.pk).exists())
+
+    def test_informations_de_l_autre(self):
+        """Le secrétariat ne modifie ni ne supprime une information de l'administrateur."""
+        from accueil.models import Information
+        from .outils import SECRETARIAT
+        info = Information.objects.create(expediteur=1, destinataire=2, message="admin")
+        self.client.logout()
+        self.connecter(SECRETARIAT)
+        self.assertNotContains(self.client.get(reverse("information_secret")), "admin</p>")
+        self.assertEqual(self.client.get(reverse("informationmodif_secret", args=(info.pk,))).status_code, 404)
+        self.client.post(reverse("informationsuppr_secret", args=(info.pk,)))
+        self.assertTrue(Information.objects.filter(pk=info.pk).exists())

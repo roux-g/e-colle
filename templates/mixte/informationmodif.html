@@ -1,22 +1,32 @@
-{% extends isadmin|yesno:'administrateur/action.html,secretariat/action.html' %}
-{% load static %}
-{% load customfilter %}
+{% extends 'base.html' %}
+{% comment %}Ajout ou modification d'une information d'accueil (mixte/informations.py).{% endcomment %}
+{% block title %}{% if modif %}Modifier{% else %}Nouvelle{% endif %} information · e-colle{% endblock %}
 {% block body %}
-
-
-<form method="POST">
-{% csrf_token %}
-{{form.media}}
-<table class="tableausimple">
-	<tr class="entete">
-		<td colspan="2">{% if modif %}Modification de l'information{% else %}Nouvelle information{% endif %}</td>
-	{{form.as_table}}
-	</tr>
-	<tr><td colspan="2"><input type="submit" /></td></tr>
-</table>
-</form>
-
-{% endblock %}
-{% block javascript %}
-<script type="text/javascript" src="{% static 'javascript/suppression.js' %}"></script>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url r.accueil %}">{{ r.accueil_nom }}</a></li>
+		<li class="breadcrumb-item"><a href="{% url r.liste %}">Informations d'accueil</a></li>
+		<li class="breadcrumb-item active" aria-current="page">{% if modif %}Modifier{% else %}Nouvelle{% endif %}</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div><h1>{% if modif %}Modifier l'information{% else %}Nouvelle information{% endif %}</h1></div>
+</div>
+<div class="row">
+	<div class="col-xl-9">
+		<section class="card ec-carte-formulaire">
+			<div class="card-body">
+				<form method="post">
+					{% csrf_token %}
+					{{ form.media }}
+					{{ form }}
+					<div class="d-flex flex-wrap gap-2">
+						<button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i>{% if modif %}Enregistrer{% else %}Publier{% endif %}</button>
+						<a class="btn btn-outline-secondary" href="{% url r.liste %}">Annuler</a>
+					</div>
+				</form>
+			</div>
+		</section>
+	</div>
+</div>
 {% endblock %}

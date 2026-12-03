@@ -1,0 +1,30 @@
+{% load customfilter %}{% comment %}
+Modification des professeurs d'une classe (administrateur.views.profmodif) : à la place de sa carte
+(htmx), ou sur la page profmodif.html sans JavaScript. Le professeur principal ne se choisit que
+parmi les professeurs cochés (administrateur.js, section 4).
+{% endcomment %}<section class="card ec-carte-classe ec-carte-profs ec-carte-modification" id="profs-{{ classe.pk }}" aria-label="Professeurs de {{ classe.nom }}">
+	<div class="card-header"><i class="bi bi-pencil"></i><span>{{ classe.nom }}</span></div>
+	<div class="card-body">
+		<form method="post" action="{% url 'modif_prof' classe.pk %}" data-ec-profs
+			hx-post="{% url 'modif_prof' classe.pk %}" hx-target="#profs-{{ classe.pk }}" hx-swap="outerHTML"
+			hx-disabled-elt="find button[type='submit']">
+			{% csrf_token %}
+			{% include "partials/formulaire/erreurs.html" with errors=form.non_field_errors %}
+			{% for champ in form %}{% if champ.name != 'profprincipal' %}
+			<fieldset class="ec-profs-matiere">
+				<legend><span class="ec-puce me-2" style="background:{{ champ.field.matiere.couleur }}"></span>{{ champ.label }}</legend>
+				{% for option in champ|options_bootstrap %}
+				<div class="form-check">{{ option.tag }}<label class="form-check-label" for="{{ option.id_for_label }}">{{ option.choice_label }}</label></div>
+				{% empty %}<p class="small text-body-secondary mb-0">Aucun colleur de cette matière dans cette classe.</p>
+				{% endfor %}
+			</fieldset>
+			{% endif %}{% endfor %}
+			{{ form.profprincipal.as_field_group }}
+			<div class="d-flex flex-wrap gap-2">
+				<button type="submit" class="btn btn-primary btn-sm"><span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-check-lg"></i>Enregistrer</button>
+				<a class="btn btn-outline-secondary btn-sm" href="{% url 'gestion_prof' %}"
+					hx-get="{% url 'gestion_prof' %}?classe={{ classe.pk }}" hx-target="#profs-{{ classe.pk }}" hx-swap="outerHTML">Annuler</a>
+			</div>
+		</form>
+	</div>
+</section>
