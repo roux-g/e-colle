@@ -1,0 +1,79 @@
+{% comment %}
+Zone de la liste des élèves (administrateur/comptes.py), rechargée par htmx (filtres, pagination,
+actions). Un seul formulaire POST : cases des élèves, filtres en champs cachés, barre d'actions de
+la sélection (fixée en bas de l'écran, visible dès qu'un élève est coché : administrateur.js) ; la
+poubelle d'une ligne envoie ce formulaire vers la suppression de cet élève.
+{% endcomment %}<form method="post" action="{% url 'actions_eleve' %}" id="eleves-selection" data-ec-selection
+	hx-post="{% url 'actions_eleve' %}" hx-target="#eleves-zone" hx-disabled-elt="find .ec-barre-selection button">
+	{% csrf_token %}
+	{% for cle, valeur in filtres.items %}<input type="hidden" name="{{ cle }}" value="{{ valeur }}">{% endfor %}
+	<input type="hidden" name="page" value="{{ page.number }}">
+	<p class="ec-liste-resume">
+		<strong>{{ page.paginator.count }} élève{{ page.paginator.count|pluralize }}</strong>{% if classe %} en {{ classe.nom }}{% endif %}{% if q %} pour « {{ q }} »{% endif %}{% if page.paginator.num_pages > 1 %} · page {{ page.number }} sur {{ page.paginator.num_pages }}{% endif %}
+	</p>
+	{% if eleves %}
+	<div class="ec-notes-cadre ec-cadre-ajuste">
+		<table class="table table-hover align-middle mb-0 ec-tableau-notes ec-tableau-gestion ec-tableau-comptes">
+			<thead>
+				<tr>
+					<th scope="col" class="ec-cellule-case"><input type="checkbox" class="form-check-input" data-ec-tout data-ec-js aria-label="Cocher tous les élèves de cette page"></th>
+					<th scope="col">Élève</th>
+					<th scope="col">Identifiant</th>
+					<th scope="col">E-mail</th>
+					{% if not classe %}<th scope="col">Classe</th>{% endif %}
+					<th scope="col">LV1</th>
+					<th scope="col">LV2</th>
+					<th scope="col">Option</th>
+					<th scope="col" class="text-center">Redoublant</th>
+					{% if ects %}<th scope="col">Naissance</th><th scope="col">INE</th>{% endif %}
+					<th scope="col"><span class="visually-hidden">Actions</span></th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for e in eleves %}
+				<tr>
+					<td class="ec-cellule-case"><input type="checkbox" class="form-check-input" name="eleve" value="{{ e.pk }}" id="eleve-{{ e.pk }}" data-email="{{ e.user.email }}"></td>
+					<th scope="row" class="fw-normal text-nowrap">
+						<label for="eleve-{{ e.pk }}" class="ec-personne">{% if e.photo %}<img src="{{ e.photo.url }}" alt="" class="ec-photo-mini" loading="lazy">{% else %}<span class="ec-avatar ec-avatar-mini" aria-hidden="true">{{ e.user.first_name|first|upper }}{{ e.user.last_name|first|upper }}</span>{% endif %}<span><span class="fw-semibold">{{ e.user.last_name|upper }}</span> {{ e.user.first_name|title }}</span></label>
+					</th>
+					<td class="small">{{ e.user.username }}</td>
+					<td class="small">{% if e.user.email %}<a href="mailto:{{ e.user.email }}">{{ e.user.email }}</a>{% endif %}</td>
+					{% if not classe %}<td class="text-nowrap">{{ e.classe.nom }}</td>{% endif %}
+					<td>{% if e.lv1 %}{{ e.lv1.nom|title }}{% endif %}</td>
+					<td>{% if e.lv2 %}{{ e.lv2.nom|title }}{% endif %}</td>
+					<td>{% if e.option %}{{ e.option.nom|title }}{% endif %}</td>
+					<td class="text-center">{% if e.cube %}<i class="bi bi-check-lg" title="Redoublant"></i><span class="visually-hidden">oui</span>{% endif %}</td>
+					{% if ects %}
+					<td class="small text-nowrap">{% if e.ddn %}{{ e.ddn|date:"d/m/Y" }}{% endif %}{% if e.ldn %}{% if e.ddn %} · {% endif %}{{ e.ldn|title }}{% endif %}</td>
+					<td class="small">{{ e.ine|default_if_none:"" }}</td>
+					{% endif %}
+					<td class="ec-cellule-actions">
+						<a class="btn btn-sm ec-bouton-icone" href="{% url 'rgpd_eleve' e.pk %}" title="Données personnelles (RGPD)"><i class="bi bi-shield-lock me-0"></i><span class="visually-hidden">Données personnelles de {{ e }}</span></a>
+						<a class="btn btn-sm ec-bouton-icone" href="{% url 'modif_eleve' e.pk %}" title="Modifier"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Modifier {{ e }}</span></a>
+						<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-danger" title="Supprimer"
+							formaction="{% url 'suppr_eleve' e.pk %}" hx-post="{% url 'suppr_eleve' e.pk %}"
+							data-ec-confirmer="Supprimer l'élève {{ e }} ? Impossible s'il a des notes ou des colles." data-ec-confirmer-bouton="Supprimer"><i class="bi bi-trash me-0"></i><span class="visually-hidden">Supprimer {{ e }}</span></button>
+					</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% include 'administrateur/partials/pagination.html' with url_liste='gestion_eleve' cible='#eleves-zone' %}
+
+	<div class="ec-barre-actions ec-barre-selection" data-ec-barre-selection role="toolbar" aria-label="Actions sur les élèves cochés">
+		<span class="ec-selection-compte"><span data-ec-js><strong data-ec-compte>0</strong> coché<span data-ec-pluriel>s</span> :</span><span data-ec-sans-js>Élèves cochés :</span></span>
+		<button type="submit" name="action" value="modifier" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i>Modifier</button>
+		<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-courriel data-ec-js><i class="bi bi-envelope"></i>E-mail</button>
+		{% include 'administrateur/partials/action_choix.html' with action='classe' libelle='Classe' icone='bi-arrow-left-right' question='Passer les élèves cochés en' choix=classes %}
+		{% include 'administrateur/partials/action_choix.html' with action='lv1' libelle='LV1' icone='bi-translate' question='LV1 des élèves cochés' choix=lv1 vide='Aucune LV1' %}
+		{% include 'administrateur/partials/action_choix.html' with action='lv2' libelle='LV2' icone='bi-translate' question='LV2 des élèves cochés' choix=lv2 vide='Aucune LV2' %}
+		{% include 'administrateur/partials/action_choix.html' with action='option' libelle='Option' icone='bi-signpost' question='Option des élèves cochés' choix=options vide='Aucune option' %}
+		{% include 'administrateur/partials/action_choix.html' with action='redoublant' libelle='Redoublant' icone='bi-arrow-repeat' question='Les élèves cochés sont' redoublant=True %}
+		<button type="submit" name="action" value="supprimer" class="btn btn-sm btn-outline-danger ms-sm-auto"
+			data-ec-confirmer="Supprimer les élèves cochés ? Ceux qui ont des notes ou des colles ne pourront pas l'être." data-ec-confirmer-bouton="Supprimer"><i class="bi bi-trash"></i>Supprimer</button>
+	</div>
+	{% else %}
+	<p class="text-body-secondary text-center">Aucun élève ne correspond à ces critères.</p>
+	{% endif %}
+</form>

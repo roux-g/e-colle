@@ -1,0 +1,16 @@
+{% comment %}
+Action de la barre de sélection qui demande une valeur (administrateur/comptes.py) : menu qui
+s'ouvre vers le haut, avec une liste et un bouton Appliquer (sans JavaScript : affiché directement).
+Variables : action, libelle, icone, question, choix (objets à attribut nom) et vide (libellé du
+choix « aucun »), ou redoublant=True (oui / non).
+{% endcomment %}<div class="dropup ec-action-choix">
+	<button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-ec-js><i class="bi {{ icone }}"></i>{{ libelle }}</button>
+	<div class="dropdown-menu ec-menu-action">
+		<label class="form-label small mb-1" for="action-{{ action }}">{{ question }}</label>
+		<select name="{{ action }}_cible" id="action-{{ action }}" class="form-select form-select-sm">
+			{% if redoublant %}<option value="1">redoublants</option><option value="0">non redoublants</option>
+			{% else %}{% if vide %}<option value="">{{ vide }}</option>{% endif %}{% for c in choix %}<option value="{{ c.pk }}">{% if action == 'classe' %}{{ c.nom }}{% else %}{{ c.nom|title }}{% endif %}</option>{% endfor %}{% endif %}
+		</select>
+		<button type="submit" name="action" value="{{ action }}" class="btn btn-sm btn-primary w-100 mt-2"><i class="bi bi-check-lg"></i>Appliquer</button>
+	</div>
+</div>

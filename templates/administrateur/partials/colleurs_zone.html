@@ -1,0 +1,67 @@
+{% comment %}
+Zone de la liste des colleurs (administrateur/comptes.py), rechargée par htmx ; même principe que
+partials/eleves_zone.html.
+{% endcomment %}<form method="post" action="{% url 'actions_colleur' %}" id="colleurs-selection" data-ec-selection
+	hx-post="{% url 'actions_colleur' %}" hx-target="#colleurs-zone" hx-disabled-elt="find .ec-barre-selection button">
+	{% csrf_token %}
+	{% for cle, valeur in filtres.items %}<input type="hidden" name="{{ cle }}" value="{{ valeur }}">{% endfor %}
+	<input type="hidden" name="page" value="{{ page.number }}">
+	<p class="ec-liste-resume">
+		<strong>{{ page.paginator.count }} colleur{{ page.paginator.count|pluralize }}</strong>{% if matiere %} en {{ matiere.nom|title }}{% endif %}{% if classe %} en {{ classe.nom }}{% endif %}{% if page.paginator.num_pages > 1 %} · page {{ page.number }} sur {{ page.paginator.num_pages }}{% endif %}
+	</p>
+	{% if colleurs %}
+	<div class="ec-notes-cadre ec-cadre-ajuste">
+		<table class="table table-hover align-middle mb-0 ec-tableau-notes ec-tableau-gestion ec-tableau-comptes">
+			<thead>
+				<tr>
+					<th scope="col" class="ec-cellule-case"><input type="checkbox" class="form-check-input" data-ec-tout data-ec-js aria-label="Cocher tous les colleurs de cette page"></th>
+					<th scope="col">Colleur</th>
+					<th scope="col">Identifiant</th>
+					<th scope="col">E-mail</th>
+					<th scope="col">Grade</th>
+					<th scope="col">Établissement</th>
+					<th scope="col">Matières</th>
+					<th scope="col">Classes</th>
+					<th scope="col"><span class="visually-hidden">Actions</span></th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for c in colleurs %}
+				<tr{% if not c.user.is_active %} class="ec-inactif"{% endif %}>
+					<td class="ec-cellule-case"><input type="checkbox" class="form-check-input" name="colleur" value="{{ c.pk }}" id="colleur-{{ c.pk }}" data-email="{{ c.user.email }}"></td>
+					<th scope="row" class="fw-normal text-nowrap">
+						<label for="colleur-{{ c.pk }}" class="ec-personne"><span class="ec-avatar ec-avatar-mini" aria-hidden="true">{{ c.user.first_name|first|upper }}{{ c.user.last_name|first|upper }}</span><span><span class="fw-semibold">{{ c.user.last_name|upper }}</span> {{ c.user.first_name|title }}{% if not c.user.is_active %} <span class="badge text-bg-secondary">inactif</span>{% endif %}</span></label>
+					</th>
+					<td class="small">{{ c.user.username }}</td>
+					<td class="small">{% if c.user.email %}<a href="mailto:{{ c.user.email }}">{{ c.user.email }}</a>{% endif %}</td>
+					<td class="small">{{ c.nom_grade }}</td>
+					<td class="small">{% if c.etablissement %}{{ c.etablissement.nom }}{% endif %}</td>
+					<td><ul class="ec-matieres-classe">{% for m in c.matieres.all %}<li title="{{ m.nomcomplet|default:m }}"><span class="ec-puce" style="background:{{ m.couleur }}"></span>{{ m.nom|title }}</li>{% endfor %}</ul></td>
+					<td class="small">{% for cl in c.classes.all %}{{ cl.nom }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+					<td class="ec-cellule-actions">
+						<a class="btn btn-sm ec-bouton-icone" href="{% url 'rgpd_colleur' c.pk %}" title="Données personnelles (RGPD)"><i class="bi bi-shield-lock me-0"></i><span class="visually-hidden">Données personnelles de {{ c }}</span></a>
+						<a class="btn btn-sm ec-bouton-icone" href="{% url 'modif_colleur' c.pk %}" title="Modifier"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Modifier {{ c }}</span></a>
+						<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-danger" title="Supprimer"
+							formaction="{% url 'suppr_colleur' c.pk %}" hx-post="{% url 'suppr_colleur' c.pk %}"
+							data-ec-confirmer="Supprimer le colleur {{ c }} ? Impossible s'il a des notes ou des colles." data-ec-confirmer-bouton="Supprimer"><i class="bi bi-trash me-0"></i><span class="visually-hidden">Supprimer {{ c }}</span></button>
+					</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% include 'administrateur/partials/pagination.html' with url_liste='gestion_colleur' cible='#colleurs-zone' %}
+
+	<div class="ec-barre-actions ec-barre-selection" data-ec-barre-selection role="toolbar" aria-label="Actions sur les colleurs cochés">
+		<span class="ec-selection-compte"><span data-ec-js><strong data-ec-compte>0</strong> coché<span data-ec-pluriel>s</span> :</span><span data-ec-sans-js>Colleurs cochés :</span></span>
+		<button type="submit" name="action" value="modifier" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i>Modifier</button>
+		<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-courriel data-ec-js><i class="bi bi-envelope"></i>E-mail</button>
+		<button type="submit" name="action" value="activer" class="btn btn-sm btn-outline-secondary"><i class="bi bi-toggle-on"></i>Activer</button>
+		<button type="submit" name="action" value="desactiver" class="btn btn-sm btn-outline-secondary"><i class="bi bi-toggle-off"></i>Désactiver</button>
+		<button type="submit" name="action" value="supprimer" class="btn btn-sm btn-outline-danger ms-sm-auto"
+			data-ec-confirmer="Supprimer les colleurs cochés ? Ceux qui ont des notes ou des colles ne pourront pas l'être." data-ec-confirmer-bouton="Supprimer"><i class="bi bi-trash"></i>Supprimer</button>
+	</div>
+	{% else %}
+	<p class="text-body-secondary text-center">Aucun colleur ne correspond à ces critères.</p>
+	{% endif %}
+</form>

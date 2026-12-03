@@ -1,0 +1,12 @@
+{% comment %}Pagination d'une liste de comptes (administrateur/comptes.py). Variables : page, filtres_url, url_liste, cible (zone rechargée par htmx).{% endcomment %}{% if page.paginator.num_pages > 1 %}{% url url_liste as base %}
+<nav aria-label="Pages de la liste" class="d-flex justify-content-center mt-3">
+	<ul class="pagination pagination-sm mb-0">
+		{% for numero in page.paginator.page_range %}
+		<li class="page-item{% if numero == page.number %} active{% endif %}">
+			<a class="page-link" href="{{ base }}?{% if filtres_url %}{{ filtres_url }}&amp;{% endif %}page={{ numero }}"{% if numero == page.number %} aria-current="page"{% endif %}
+				hx-get="{{ base }}?{% if filtres_url %}{{ filtres_url }}&amp;{% endif %}page={{ numero }}" hx-target="{{ cible }}" hx-push-url="true">{{ numero }}</a>
+		</li>
+		{% endfor %}
+	</ul>
+</nav>
+{% endif %}

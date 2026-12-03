@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% comment %}
+Données personnelles d'un élève ou d'un colleur (administrateur.views.rgpd_eleve / rgpd_colleur) :
+résumé, export PDF, effacement définitif (POST, confirmation).
+{% endcomment %}
+{% block title %}Données personnelles · {{ personne }} · e-colle{% endblock %}
+{% block body %}
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_admin' %}">Administration</a></li>
+		<li class="breadcrumb-item"><a href="{{ url_liste }}">{{ liste }}</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Données personnelles</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Données personnelles de {{ personne }}</h1>
+		<p class="ec-sous-titre">{% if eleve %}Élève{% if eleve.classe %} de {{ eleve.classe.nom }}{% endif %}{% else %}Colleur{% endif %} · identifiant {{ personne.user.username }}</p>
+	</div>
+</div>
+<div class="row g-4">
+	<div class="col-lg-6">
+		<section class="card h-100">
+			<div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-database me-2"></i>Données enregistrées</h2></div>
+			<div class="card-body">
+				<ul class="list-unstyled mb-3">
+					<li><i class="bi bi-person me-2 text-body-secondary"></i>Nom, prénom, identifiant{% if personne.user.email %}, adresse électronique{% endif %}{% if eleve %}{% if eleve.ddn or eleve.ldn or eleve.ine %}, données ECTS{% endif %}{% if eleve.photo %}, photo{% endif %}{% endif %}</li>
+					{% for singulier, pluriel, nombre in donnees %}
+					<li><i class="bi bi-dot me-2 text-body-secondary"></i>{{ nombre }} {% if nombre > 1 %}{{ pluriel }}{% else %}{{ singulier }}{% endif %}</li>
+					{% endfor %}
+					{% if personne.user.last_login %}<li><i class="bi bi-clock-history me-2 text-body-secondary"></i>Dernière connexion le {{ personne.user.last_login|date:"j F Y à H:i" }}</li>{% endif %}
+				</ul>
+				<a class="btn btn-outline-primary" href="{{ url_pdf }}"><i class="bi bi-file-earmark-pdf"></i>Télécharger toutes ses données (PDF)</a>
+			</div>
+		</section>
+	</div>
+	<div class="col-lg-6">
+		<section class="card border-danger h-100">
+			<div class="card-header text-danger-emphasis"><h2 class="h6 mb-0"><i class="bi bi-exclamation-octagon me-2"></i>Effacement définitif</h2></div>
+			<div class="card-body">
+				{% if eleve %}
+				<p>Le compte de {{ personne }} est supprimé, avec ses messages, ses crédits ECTS et ses colles du colloscope. Ses notes sont <strong>conservées sans nom ni commentaire</strong>, pour les moyennes de la classe et les heures des colleurs.</p>
+				{% else %}
+				<p>Le compte de {{ personne }} est supprimé, avec ses messages et ses colles du colloscope. Ses notes sont <strong>conservées sans nom de colleur</strong>, pour les moyennes des classes.</p>
+				{% endif %}
+				<p class="text-danger-emphasis">Cette opération est irréversible.</p>
+				<form method="post" action="{{ url_effacer }}"
+					data-ec-confirmer="Effacer définitivement {{ personne }} ? Cette opération est irréversible." data-ec-confirmer-bouton="Effacer définitivement">
+					{% csrf_token %}
+					<button type="submit" class="btn btn-danger"><i class="bi bi-trash"></i>Effacer définitivement</button>
+				</form>
+			</div>
+		</section>
+	</div>
+</div>
+{% endblock %}

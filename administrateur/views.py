@@ -15,6 +15,8 @@ from django.db.models import Count, Max, Q
 from datetime import date, timedelta
 from administrateur import gestion
 from administrateur.gestion import page_gestion, suppression
+from administrateur import comptes
+from django.urls import reverse
 from random import choice
 from reportlab.platypus import Table, TableStyle, Image, SimpleDocTemplate, PageBreak, Paragraph
 from reportlab.lib.styles import ParagraphStyle, TA_CENTER, TA_LEFT
@@ -268,56 +270,16 @@ def genere_semaines(request):
 
 @ip_filter
 def colleur(request):
-    """Renvoie la vue de la page de gestion des colleurs"""
-    if "selectmatiere" in request.POST:
-        form = MatiereClasseSelectForm(request.POST)
-    else:
-        try:
-            matiere = Matiere.objects.get(pk=request.session['matiere'])
-        except Exception:
-            matiere = None
-        try:
-            classe = Classe.objects.get(pk=request.session['classe'])
-        except Exception:
-            classe = None
-        form = MatiereClasseSelectForm(initial = {'matiere':matiere,'classe':classe})
-    if form.is_valid():
-        matiere = form.cleaned_data['matiere']
-        request.session['matiere'] = None if not matiere else matiere.pk
-        classe = form.cleaned_data['classe']
-        request.session['classe'] = None if not classe else classe.pk
-    else:
-        try:
-            matiere = Matiere.objects.get(pk=request.session['matiere'])
-        except Exception:
-            matiere = None
-        try:
-            classe = Classe.objects.get(pk=request.session['classe'])
-        except Exception:
-            classe = None
-    terme_recherche = ""
-    if "chercheuser" in request.POST:
-        form3 = ChercheUserForm(request.POST)
-        if form3.is_valid():
-            terme_recherche = form3.cleaned_data['nom']
-    else:
-        form3 = ChercheUserForm(None)
-    form2 = SelectColleurForm(matiere,classe, terme_recherche, request.POST if ("supprimer" in request.POST or "modifier" in request.POST) else None)
-    if form2.is_valid():
-        if "supprimer" in request.POST:
-            colleursPasSuppr = []
-            for colleur in form2.cleaned_data['colleur']:
-                try:
-                    colleur.delete()
-                except Exception:
-                    colleursPasSuppr.append(str(colleur))
-            if colleursPasSuppr:
-                messages.error(request,"les colleurs suivants n'ont pas pu être supprimés:\n{}\n car ils sont reliés à des notes de colle ou à des colles".format("\n".join(colleursPasSuppr)))
-            return redirect('gestion_colleur')
-        elif "modifier" in request.POST:
-            return redirect('modif_colleur', "-".join([str(colleur.pk) for colleur in form2.cleaned_data['colleur']]))
-    colleurs = Colleur.objects.listeColleurs(matiere,classe,terme_recherche)
-    return render (request,'administrateur/colleur.html',{'form':form,'form2':form2, 'form3': form3, 'colleurs':colleurs, 'listegrades':["inconnu","certifié","bi-admissible","agrégé","chaire supérieure"]})
+    """Liste des colleurs : bande de filtres (matière, classe, recherche, actifs / inactifs),
+    sélection et actions groupées (administrateur/comptes.py)"""
+    return comptes.page_colleurs(request, request.GET)
+
+@ip_filter
+def colleur_actions(request):
+    """Actions sur les colleurs cochés : modifier, activer, désactiver, supprimer (POST)"""
+    if request.method != "POST":
+        return redirect('gestion_colleur')
+    return comptes.actions_colleurs(request)
 
 @ip_filter
 def colleurmodif(request, chaine_colleurs):
@@ -356,12 +318,12 @@ def colleurajout(request, initial = None):
 
 @ip_filter
 def colleursuppr(request, id_colleur):
-    """essaie de supprimer le colleur dont l'id est id_colleur, puis redirige vers la page de gestion des colleurs"""
-    colleur=get_object_or_404(Colleur,pk=id_colleur)
-    try:
-        colleur.delete()
-    except Exception:
-        messages.error(request,"Impossible d'effacer le colleur car il possède des notes/colles")
+    """Supprime (POST) le colleur dont l'id est id_colleur s'il n'a ni notes ni colles"""
+    if request.method != "POST":
+        return redirect('gestion_colleur')
+    comptes.supprimer_un(request, Colleur, id_colleur, "Colleur")
+    if est_htmx(request):
+        return comptes.page_colleurs(request, request.POST)
     return redirect('gestion_colleur')
 
 @ip_filter
@@ -372,92 +334,17 @@ def eleveTri(request, tri):
 
 @ip_filter
 def eleve(request):
-    """Renvoie la vue de la page de gestion des élèves"""
-    if "selectclasse" in request.POST:
-        form = ClasseSelectForm(request.POST)
-    else:
-        try:
-            classe = Classe.objects.get(pk=request.session['classe'])
-        except Exception:
-            classe = None
-        form = ClasseSelectForm(initial = {'classe':classe})
-    if form.is_valid():
-        classe = form.cleaned_data['classe']
-        request.session['classe'] = None if not classe else classe.pk
-    else:
-        try:
-            classe = Classe.objects.get(pk=request.session['classe'])
-        except Exception:
-            classe = None
-    terme_recherche = ""
-    if "chercheuser" in request.POST:
-        form3 = ChercheUserForm(request.POST)
-        if form3.is_valid():
-            terme_recherche = form3.cleaned_data['nom']
-    else:
-        form3 = ChercheUserForm(None)
-    # variable de session pour garder en mémoire selon quel critère on trie en premier (nom ou classe)
-    # 'c' = classe en premier et nom en 2nd, 'e' = nom en premier, classe en second.
-    tri = False
-    if 'tri' in request.session:
-        tri = request.session['tri'] == 'c'
-    # si une classe est sélectionnée, par besoin de tri
+    """Liste des élèves : bande de filtres (classe, recherche, ordre, données ECTS), sélection et
+    actions groupées (administrateur/comptes.py)"""
+    return comptes.page_eleves(request, request.GET)
 
-    if classe is not None:
-        tri = None
-    form2 = SelectEleveForm(classe, tri, terme_recherche, request.POST if ("supprimer" in request.POST or "modifier" in request.POST or "transferer" in request.POST or "lv1" in request.POST or "lv2" in request.POST or "option" in request.POST or "cube" in request.POST) else None)
-    nb = form2.fields['eleve'].queryset.count()
-    if form2.is_valid():
-        if "supprimer" in request.POST:
-            elevesPasSuppr = []
-            for eleve in form2.cleaned_data['eleve']:
-                try:
-                    eleve.delete()
-                except Exception:
-                    elevesPasSuppr.append(str(eleve))
-            if elevesPasSuppr:
-                messages.error(request,"les élèves suivants n'ont pas pu être supprimés:\n{}\n car ils sont reliés à des notes de colle".format("\n".join(elevesPasSuppr)))
-            return redirect('gestion_eleve')
-        elif "modifier" in request.POST:
-            return redirect('modif_eleve', "-".join([str(eleve.pk) for eleve in form2.cleaned_data['eleve']]))
-        elif "transferer" in request.POST:
-            # on retire les élèves qui ne changent pas de classe
-            form2.cleaned_data['eleve']=form2.cleaned_data['eleve'].exclude(classe=form2.cleaned_data['klasse'])
-            # on récupère les pk des groupes des élèves qui vont changer de classe
-            groupes = Groupe.objects.filter(groupeeleve__in=form2.cleaned_data['eleve']).values_list('pk',flat=True)
-            # on met à jour la classe des élèves dont ce n'est pas déjà la classe, et on les enlève de leur groupe
-            form2.cleaned_data['eleve'].update(classe=form2.cleaned_data['klasse'],groupe=None)
-            # on essaie d'effacer les groupes devenus vides (ce qui va échouer s'ils apparaissent dans le colloscope)
-            try:
-                Groupe.objects.filter(pk__in=groupes).annotate(nb=Count('groupeeleve')).filter(nb=0).delete()
-            except Exception:
-                pass
-            return redirect('gestion_eleve')
-        elif "change_option" in request.POST:
-            # on commence par enlever les élèves dont la classe ne possède pas l'option en question, puis on met à jour la lv1
-            if form2.cleaned_data['option'] is not None:
-                form2.cleaned_data['eleve'].filter(Q(classe__option1=form2.cleaned_data['option']) | Q(classe__option2=form2.cleaned_data['option'])).update(option=form2.cleaned_data['option'])
-            else: # dans le cas contraire c'est qu'on remet à zéro l'option'
-                form2.cleaned_data['eleve'].update(option=None)
-            return redirect('gestion_eleve')
-        elif "change_cube" in request.POST:
-            form2.cleaned_data['eleve'].filter(classe__annee=2).update(cube=form2.cleaned_data['cube']=="True")
-            return redirect('gestion_eleve')
-        elif "change_lv1" in request.POST:
-            # on commence par enlever les élèves dont la classe ne possède pas la langue en question, puis on met à jour la lv1
-            if form2.cleaned_data['lv1'] is not None:
-                form2.cleaned_data['eleve'].filter(classe__matieres=form2.cleaned_data['lv1']).update(lv1=form2.cleaned_data['lv1'])
-            else: # dans le cas contraire c'est qu'on remet à zéro la lv1
-                form2.cleaned_data['eleve'].update(lv1=None)
-            return redirect('gestion_eleve')
-        elif "change_lv2" in request.POST:
-            # on commence par enlever les élèves dont la classe ne possède pas la langue en question, puis on met à jour la lv1
-            if form2.cleaned_data['lv2'] is not None:
-                form2.cleaned_data['eleve'].filter(classe__matieres=form2.cleaned_data['lv2']).update(lv2=form2.cleaned_data['lv2'])
-            else: # dans le cas contraire c'est qu'on remet à zéro la lv1
-                form2.cleaned_data['eleve'].update(lv2=None)
-            return redirect('gestion_eleve')
-    return render (request,'administrateur/eleve.html',{'classe':classe,'nb':nb,'form':form,'form2':form2, 'form3': form3, 'tri':tri})
+@ip_filter
+def eleve_actions(request):
+    """Actions sur les élèves cochés : modifier, changer de classe, LV1, LV2, option, redoublant,
+    supprimer (POST)"""
+    if request.method != "POST":
+        return redirect('gestion_eleve')
+    return comptes.actions_eleves(request)
 
 @ip_filter
 def elevecsv(request):
@@ -513,12 +400,12 @@ def elevemodif(request, chaine_eleves):
 
 @ip_filter
 def elevesuppr(request, id_eleve):
-    """essaie de supprimer l'élève dont l'id est id_eleve, puis redirige vers la page de gestion des élèves"""
-    eleve=get_object_or_404(Eleve,pk=id_eleve)
-    try:
-        eleve.delete()
-    except Exception:
-        messages.error(request,"Impossible d'effacer l'élève car il possède des notes/colles")
+    """Supprime (POST) l'élève dont l'id est id_eleve s'il n'a ni notes ni colles"""
+    if request.method != "POST":
+        return redirect('gestion_eleve')
+    comptes.supprimer_un(request, Eleve, id_eleve, "Élève")
+    if est_htmx(request):
+        return comptes.page_eleves(request, request.POST)
     return redirect('gestion_eleve')
 
 @ip_filter
@@ -566,19 +453,25 @@ def profmodif(request, id_classe):
 
 @ip_filter
 def rgpd_eleve(request, eleve_id):
-    try:
-        eleve = Eleve.objects.filter(pk=eleve_id).select_related('user')[0]
-    except Exception:
-        raise Http404
-    return render(request,"administrateur/rgpd_eleve.html", {'eleve': eleve})
+    """Page RGPD d'un élève : données conservées, export PDF, effacement définitif"""
+    eleve = get_object_or_404(Eleve.objects.select_related('user', 'classe'), pk=eleve_id)
+    donnees = [("note de colle", "notes de colle", Note.objects.filter(eleve=eleve).count()),
+               ("message envoyé", "messages envoyés", Message.objects.filter(auteur=eleve.user).count()),
+               ("crédit ECTS", "crédits ECTS", NoteECTS.objects.filter(eleve=eleve).count())]
+    return render(request, "administrateur/rgpd.html", {'personne': eleve, 'eleve': eleve, 'donnees': donnees,
+        'url_pdf': reverse('rgpd_eleve_pdf', args=(eleve.pk,)), 'url_effacer': reverse('eleve_force_efface', args=(eleve.pk,)),
+        'url_liste': reverse('gestion_eleve'), 'liste': "Élèves"})
 
 @ip_filter
 def rgpd_colleur(request, colleur_id):
-    try:
-        colleur = Colleur.objects.filter(pk=colleur_id).select_related('user')[0]
-    except Exception:
-        raise Http404
-    return render(request,"administrateur/rgpd_colleur.html", {'colleur': colleur})
+    """Page RGPD d'un colleur : données conservées, export PDF, effacement définitif"""
+    colleur = get_object_or_404(Colleur.objects.select_related('user'), pk=colleur_id)
+    donnees = [("note de colle", "notes de colle", Note.objects.filter(colleur=colleur).count()),
+               ("colle du colloscope", "colles du colloscope", Colle.objects.filter(colleur=colleur).count()),
+               ("message envoyé", "messages envoyés", Message.objects.filter(auteur=colleur.user).count())]
+    return render(request, "administrateur/rgpd.html", {'personne': colleur, 'colleur': colleur, 'donnees': donnees,
+        'url_pdf': reverse('rgpd_colleur_pdf', args=(colleur.pk,)), 'url_effacer': reverse('colleur_force_efface', args=(colleur.pk,)),
+        'url_liste': reverse('gestion_colleur'), 'liste': "Colleurs"})
 
 @ip_filter
 def rgpd_eleve_pdf(request, eleve_id):
@@ -706,7 +599,12 @@ def rgpd_eleve_pdf(request, eleve_id):
 
 @ip_filter
 def eleve_force_efface(request, eleve_id):
-    eleve=get_object_or_404(Eleve, pk=eleve_id)
+    """Efface définitivement un élève (POST) : ses notes sont gardées sans nom ni commentaire
+    (moyennes de classe, heures des colleurs), le reste de ses données est supprimé."""
+    eleve = get_object_or_404(Eleve, pk=eleve_id)
+    if request.method != "POST":
+        return redirect('rgpd_eleve', eleve.pk)
+    nom = str(eleve)
     with transaction.atomic():# on fait tout ou rien
         # on met l'élève à None pour toutes ses notes et on efface les commentaires, l'élève devient élève fictif sur ces notes
         # il ne faut pas effacer les notes sinon le décompte des heures pour les colleurs va être faussé.
@@ -719,9 +617,7 @@ def eleve_force_efface(request, eleve_id):
         NoteECTS.objects.filter(eleve=eleve).delete()
         # on efface l'élève
         eleve.delete()
-        messages.success(request,"L'élève a été définitivement effacé")
-        return redirect('gestion_eleve')
-    messages.error(request,"L'élève n'a pas pu être effacé")
+    messages.success(request, "L'élève {} a été définitivement effacé.".format(nom))
     return redirect('gestion_eleve')
 
 @ip_filter
@@ -826,16 +722,19 @@ def rgpd_colleur_pdf(request, colleur_id):
 
 @ip_filter
 def colleur_force_efface(request, colleur_id):
+    """Efface définitivement un colleur (POST) : ses notes sont gardées sans colleur, ses colles du
+    colloscope et ses messages sont supprimés."""
     colleur = get_object_or_404(Colleur, pk=colleur_id)
+    if request.method != "POST":
+        return redirect('rgpd_colleur', colleur.pk)
+    nom = str(colleur)
     with transaction.atomic():
         Note.objects.filter(colleur = colleur).update(colleur = None)
         Colle.objects.filter(colleur = colleur).delete()
         Message.objects.filter(auteur = colleur.user).delete()
         Destinataire.objects.filter(user = colleur.user).delete()
         colleur.delete()
-        messages.success(request, "Le colleur a été définitivement effacé")
-        return redirect('gestion_colleur')
-    messages.error(request, "Le colleur n'a pas pu être effacé")
+    messages.success(request, "Le colleur {} a été définitivement effacé.".format(nom))
     return redirect('gestion_colleur')
 
 @ip_filter

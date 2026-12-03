@@ -598,6 +598,30 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 html:not(.ec-js) .ec-couleurs-menu, html:not(.ec-js) .ec-menu-cases-menu { position: static; box-shadow: none; }
 html:not(.ec-js) .ec-menu-cases-menu { display: block; }
 
+/* listes des élèves et des colleurs (administrateur/comptes.py) : bande de filtres, sélection */
+.ec-bande-filtres { margin-bottom: 1rem; }
+.ec-bande-filtres > .card-body { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem 1.5rem; padding: .75rem 1rem; }
+.ec-bande-champ { margin: 0; min-width: 0; }
+.ec-bande-champ > label, .ec-bande-champ > legend { display: block; float: none; width: auto; margin-bottom: .25rem; font-size: .8rem; font-weight: 500; color: var(--ec-texte-doux); }
+.ec-bande-recherche { flex: 1 1 14rem; max-width: 24rem; }
+.ec-recherche { position: relative; }
+.ec-recherche > .bi { position: absolute; left: .65rem; top: 50%; transform: translateY(-50%); color: var(--ec-texte-doux); pointer-events: none; font-size: .85rem; }
+.ec-recherche > .form-control { padding-left: 2rem; }
+.ec-liste-resume { text-align: center; color: var(--ec-texte-doux); margin-bottom: .6rem; }
+.ec-liste-resume strong { color: var(--bs-body-color); }
+.ec-cellule-case { width: 1%; }
+.ec-cellule-case .form-check-input { margin: 0; }
+.ec-personne { display: inline-flex; align-items: center; gap: .6rem; margin: 0; cursor: pointer; }
+.ec-photo-mini { width: 1.75rem; height: 2.3rem; object-fit: cover; border-radius: .3rem; flex-shrink: 0; }
+.ec-avatar-mini { width: 1.75rem; height: 1.75rem; font-size: .65rem; flex-shrink: 0; }
+.ec-tableau-gestion > tbody > tr.ec-selectionnee > * { --bs-table-bg: var(--ec-accent-doux); }
+.ec-tableau-gestion > tbody > tr.ec-inactif > * { color: var(--ec-texte-doux); }
+.ec-barre-selection { padding-inline: .25rem; }
+.ec-selection-compte { font-size: .9rem; margin-right: .25rem; }
+.ec-menu-action { min-width: 15rem; padding: .75rem; }
+html:not(.ec-js) .ec-menu-action { display: block; position: static; min-width: 0; box-shadow: none; padding: .25rem; }
+html:not(.ec-js) .ec-action-choix { display: flex; }
+
 /* ---------- 4. Connexion ---------- */
 
 .ec-page-connexion .ec-main { display: flex; align-items: flex-start; justify-content: center; padding-top: clamp(1.5rem, 8vh, 5rem); }
