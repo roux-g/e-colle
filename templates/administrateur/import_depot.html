@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% comment %}Import d'élèves ou de colleurs, étape 1 : dépôt du fichier (administrateur/importation.py).{% endcomment %}
+{% block title %}Importer des {{ t.noms }} · e-colle{% endblock %}
+{% block body %}
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_admin' %}">Administration</a></li>
+		<li class="breadcrumb-item"><a href="{% url t.url_liste %}">{{ t.noms|capfirst }}</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Importer</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Importer des {{ t.noms }}</h1>
+		<p class="ec-sous-titre">Depuis un classeur Excel ou un fichier CSV : vous verrez un aperçu avant de créer les comptes.</p>
+	</div>
+</div>
+<div class="row g-4">
+	<div class="col-lg-7 col-xl-6">
+		<section class="card ec-carte-formulaire">
+			<div class="card-body">
+				<form method="post" enctype="multipart/form-data">
+					{% csrf_token %}
+					{{ form }}
+					<div class="d-flex flex-wrap gap-2">
+						<button type="submit" class="btn btn-primary"><i class="bi bi-eye"></i>Lire le fichier</button>
+						<a class="btn btn-outline-secondary" href="{% url t.url_liste %}">Annuler</a>
+					</div>
+				</form>
+			</div>
+		</section>
+	</div>
+	<div class="col-lg-5 col-xl-6">
+		<section class="card">
+			<div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-info-circle me-2"></i>Le fichier</h2></div>
+			<div class="card-body small">
+				<p>Une ligne par {{ t.nom }}, et en première ligne le nom des colonnes. Colonnes reconnues (dans n'importe quel ordre, toutes facultatives sauf le nom et le prénom) :</p>
+				<p>{% for cle, libelle, reconnus in t.champs %}<span class="badge text-bg-light border me-1 mb-1">{{ libelle }}</span>{% endfor %}</p>
+				<p class="mb-0">Sans colonne Identifiant, l'identifiant est créé sous la forme prenom.nom. Sans mots de passe, la page d'ajout pré-remplie pourra les générer.{% if t.cle == 'colleurs' %} Plusieurs matières ou classes se séparent par « ; ».{% endif %}</p>
+			</div>
+		</section>
+	</div>
+</div>
+{% endblock %}

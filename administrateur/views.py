@@ -2,7 +2,7 @@
 from accueil.texte_riche import texte_pour_pdf
 from django.http import HttpResponseForbidden, Http404, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
-from administrateur.forms import ChercheUserForm, ConfigForm, EleveFormSet, EleveFormSetMdp, ColleurFormSet, ColleurFormSetMdp, MatiereClasseSelectForm, AdminConnexionForm, ClasseSelectForm, SemestreForm, lundi_de, ColleurForm, ColleurFormMdp, SelectColleurForm, EleveForm, EleveFormMdp, SelectEleveForm, ProfForm, CsvForm, CsvColleurForm, GenereSemainesForm, InformationForm, PhotoImportForm
+from administrateur.forms import ConfigForm, AdminConnexionForm, SemestreForm, lundi_de, ProfForm, GenereSemainesForm, InformationForm, PhotoImportForm, EleveForm, ColleurForm, comptes_formset
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
@@ -15,7 +15,7 @@ from django.db.models import Count, Max, Q
 from datetime import date, timedelta
 from administrateur import gestion
 from administrateur.gestion import page_gestion, suppression
-from administrateur import comptes
+from administrateur import comptes, importation
 from django.urls import reverse
 from random import choice
 from reportlab.platypus import Table, TableStyle, Image, SimpleDocTemplate, PageBreak, Paragraph
@@ -281,40 +281,66 @@ def colleur_actions(request):
         return redirect('gestion_colleur')
     return comptes.actions_colleurs(request)
 
-@ip_filter
-def colleurmodif(request, chaine_colleurs):
-    """Renvoie la vue de la page de modification des colleurs dont l'id fait partie de chaine_colleurs"""
-    listeColleurs = Colleur.objects.filter(pk__in=[int(i) for i in chaine_colleurs.split("-")]).order_by('user__last_name','user__first_name').select_related('user')
-    Colleurformset = formset_factory(ColleurForm,extra=0,max_num=listeColleurs.count(),formset=ColleurFormSet)
-    if request.method == 'POST':
-        formset = Colleurformset(listeColleurs,request.POST)
-        if formset.is_valid():
-            formset.save()
-            return redirect('gestion_colleur')
-    else:
-        formset = Colleurformset(listeColleurs,initial=[{'last_name':colleur.user.last_name,'first_name':colleur.user.first_name,'username':colleur.user.username,'email':colleur.user.email,'is_active':colleur.user.is_active,'grade':colleur.grade,'etablissement':colleur.etablissement,'matiere':colleur.matieres.all(),'classe':colleur.classes.all()} for colleur in listeColleurs]) 
-    return render(request,'administrateur/colleurmodif.html',{'pwdmin':PASSWORDMIN, 'pwdspec':PASSWORDSPEC,'formset':formset})
+def _liste_pk(chaine):
+    """« 12-15-18 » → [12, 15, 18] (adresse de modification de plusieurs comptes)"""
+    try:
+        return [int(x) for x in chaine.split("-")]
+    except ValueError:
+        raise Http404
+
+def _page_comptes(request, type_, formset, ajout):
+    """Page d'ajout ou de modification de plusieurs élèves / colleurs (une carte par personne)."""
+    contexte = {'type': type_, 'formset': formset, 'ajout': ajout,
+                'regles_mdp': {'longueur': max(10, PASSWORDMIN or 0), 'spec': list(PASSWORDSPEC) if PASSWORDSPEC else None}}
+    if type_ == 'eleve':
+        contexte['classes_matieres'] = {
+            classe.pk: {'matieres': [m.pk for m in classe.matieres.all()],
+                        'options': [m.pk for m in (classe.option1, classe.option2) if m], 'annee': classe.annee}
+            for classe in Classe.objects.prefetch_related('matieres').select_related('option1', 'option2')}
+    return render(request, 'administrateur/comptes_formulaire.html', contexte)
+
+def _message_comptes(request, comptes, nom, participe):
+    noms = ", ".join(str(c) for c in comptes[:8]) + ("…" if len(comptes) > 8 else "")
+    pluriel = "s" if len(comptes) > 1 else ""
+    messages.success(request, "{} {}{} {}{} : {}.".format(len(comptes), nom, pluriel, participe, pluriel, noms))
 
 @ip_filter
-def colleurajout(request, initial = None):
-    """Renvoie la vue de la page d'ajout de colleurs"""
-    if request.method=="POST":
-        Colleurformset = formset_factory(ColleurFormMdp,extra = 0,formset=ColleurFormSetMdp)
-        if "csv" in request.POST:
-            formset = Colleurformset(initial=initial)
-        else:
-            formset=Colleurformset(request.POST)
-            if formset.is_valid():
-                formset.save()
-                return redirect('gestion_colleur')
+def colleurmodif(request, chaine_colleurs):
+    """Modification des colleurs dont les id sont dans chaine_colleurs (« 3-8-12 »)"""
+    colleurs = list(Colleur.objects.filter(pk__in=_liste_pk(chaine_colleurs)).select_related('user')
+                    .prefetch_related('matieres', 'classes').order_by('user__last_name', 'user__first_name'))
+    if not colleurs:
+        raise Http404
+    Formset = comptes_formset(ColleurForm)
+    if request.method == 'POST':
+        formset = Formset(request.POST, comptes=colleurs)
+        if formset.is_valid():
+            _message_comptes(request, formset.save(), "colleur", "modifié")
+            return redirect('gestion_colleur')
     else:
-        try:
-            matiere = Matiere.objects.get(pk=request.session['matiere'])
-        except Exception:
-            matiere = None
-        Colleurformset = formset_factory(ColleurFormMdp,extra=0)
-        formset=Colleurformset( initial = [{ 'matiere' : matiere}])
-    return render(request,'administrateur/colleurajout.html',{'pwdmin':PASSWORDMIN, 'pwdspec':PASSWORDSPEC,'formset':formset})
+        formset = Formset(comptes=colleurs, initial=[{
+            'last_name': c.user.last_name.upper(), 'first_name': c.user.first_name.title(), 'username': c.user.username,
+            'email': c.user.email, 'is_active': c.user.is_active, 'grade': c.grade, 'etablissement': c.etablissement,
+            'matiere': list(c.matieres.all()), 'classe': list(c.classes.all())} for c in colleurs])
+    return _page_comptes(request, 'colleur', formset, False)
+
+@ip_filter
+def colleurajout(request):
+    """Ajout de colleurs (plusieurs à la fois), éventuellement pré-rempli par un import"""
+    Formset = comptes_formset(ColleurForm)
+    if request.method == "POST":
+        formset = Formset(request.POST)
+        if formset.is_valid():
+            _message_comptes(request, formset.save(), "colleur", "ajouté")
+            return redirect('gestion_colleur')
+    else:
+        initial = request.session.pop('ajout_colleurs', None) if request.GET.get('depuis') == 'import' else None
+        if not initial:
+            matiere = Matiere.objects.filter(pk=request.session.get('matiere') or 0).first()
+            classe = Classe.objects.filter(pk=request.session.get('classe') or 0).first()
+            initial = [{'matiere': [matiere] if matiere else [], 'classe': [classe] if classe else [], 'is_active': True}]
+        formset = Formset(initial=initial)
+    return _page_comptes(request, 'colleur', formset, True)
 
 @ip_filter
 def colleursuppr(request, id_colleur):
@@ -348,55 +374,43 @@ def eleve_actions(request):
 
 @ip_filter
 def elevecsv(request):
-    """Renvoie la vue de la page d'ajout d'élèves via un fichier CSV"""
-    form = CsvForm(request.POST or None, request.FILES or None,initial = {'nom':'Nom','prenom':'Prénom', 'nomclasse': 'Classe', 'email': 'Adresse mail', 'identifiant': 'Identifiant', 'motdepasse': 'Mot de passe', 'lv1': 'lv1', 'lv2': 'lv2', 'ddn': 'Date de naissance', 'ldn': 'Commune', 'ine': 'Numéro INE'})
-    if form.is_valid():
-        if form.cleaned_data["importdirect"]:
-            try:
-                form.save()
-                return redirect("gestion_eleve")
-            except Exception as e:
-                messages.error(request,str(e))
-                return redirect('csv_eleve')
-        else:
-            initial = [{"last_name": user.last_name or "", "first_name": user.first_name or "", "username": user.username or "", "password": mdp ,
-            "email": user.email or "", "classe": eleve.classe if hasattr(eleve,'classe') else None, "ldn": eleve.ldn, "ddn": "" if not eleve.ddn else eleve.ddn.strftime('%d/%m/%Y'), "ine": eleve.ine, "lv1": eleve.lv1, "lv2": eleve.lv2 } for user, eleve, mdp in zip(form.users,form.eleves,form.mdp)]
-            return eleveajout(request, initial = initial)
-    return render(request,'administrateur/elevecsv.html',{'form':form})
+    """Import d'élèves (fichier CSV ou Excel) : dépôt du fichier"""
+    return importation.depot(request, importation.ELEVES)
+
+@ip_filter
+def eleve_apercu(request):
+    """Import d'élèves : aperçu, puis création ou page d'ajout pré-remplie"""
+    return importation.apercu(request, importation.ELEVES)
 
 @ip_filter
 def colleurcsv(request):
-    """Renvoie la vue de la page d'ajout de colleurs via un fichier CSV"""
-    form = CsvColleurForm(request.POST or None, request.FILES or None, initial = {'nom':'Nom','prenom':'Prénom','email':'Adresse mail', 'identifiant': 'Identifiant', 'motdepasse': 'Mot de passe', 'nommatieres': 'Matières', 'nomclasses': 'Classes'})
-    if form.is_valid():
-        if form.cleaned_data["importdirect"]:
-            try:
-                form.save()
-                return redirect("gestion_colleur")
-            except Exception as e:
-                messages.error(request,str(e))
-                return redirect('csv_colleur')
-        else:
-            initial = [{"last_name": user.last_name or "", "first_name": user.first_name or "", "username": user.username or "", "password": mdp ,
-            "email": user.email or "", "classe": classes, "matiere": matieres} for user, classes, matieres, mdp in zip(form.users,form.classes,form.matieres,form.mdp)]
-            return colleurajout(request, initial = initial)
-    return render(request,'administrateur/colleurcsv.html',{'form':form})
+    """Import de colleurs (fichier CSV ou Excel) : dépôt du fichier"""
+    return importation.depot(request, importation.COLLEURS)
+
+@ip_filter
+def colleur_apercu(request):
+    """Import de colleurs : aperçu, puis création ou page d'ajout pré-remplie"""
+    return importation.apercu(request, importation.COLLEURS)
 
 @ip_filter
 def elevemodif(request, chaine_eleves):
-    """Renvoie la vue de la page de modification des élèves dont l'id fait partie de chaine_eleves"""
-    listeEleves = Eleve.objects.filter(pk__in=[int(i) for i in chaine_eleves.split("-")]).order_by('user__last_name','user__first_name')
-    EleveFormset = formset_factory(EleveForm,extra=0,max_num=listeEleves.count(),formset=EleveFormSet)
+    """Modification des élèves dont les id sont dans chaine_eleves (« 3-8-12 »)"""
+    eleves = list(Eleve.objects.filter(pk__in=_liste_pk(chaine_eleves)).select_related('user', 'classe')
+                  .order_by('user__last_name', 'user__first_name'))
+    if not eleves:
+        raise Http404
+    Formset = comptes_formset(EleveForm)
     if request.method == 'POST':
-        formset = EleveFormset(listeEleves, request.POST, request.FILES)
+        formset = Formset(request.POST, request.FILES, comptes=eleves)
         if formset.is_valid():
-            formset.save()
+            _message_comptes(request, formset.save(), "élève", "modifié")
             return redirect('gestion_eleve')
     else:
-        formset = EleveFormset(chaine_eleves=listeEleves,initial=[{'last_name':eleve.user.last_name,'first_name':eleve.user.first_name,'ine':eleve.ine,\
-            'ldn': eleve.ldn,'ddn': None if not eleve.ddn else eleve.ddn.strftime('%d/%m/%Y'),'username':eleve.user.username,'email':eleve.user.email,\
-            'classe':eleve.classe,'photo':eleve.photo,'lv1':eleve.lv1,'lv2':eleve.lv2, 'option': eleve.option, 'cube':eleve.cube} for eleve in listeEleves])
-    return render(request,'administrateur/elevemodif.html',{'pwdmin':PASSWORDMIN, 'pwdspec':PASSWORDSPEC,'formset':formset})
+        formset = Formset(comptes=eleves, initial=[{
+            'last_name': e.user.last_name.upper(), 'first_name': e.user.first_name.title(), 'username': e.user.username,
+            'email': e.user.email, 'classe': e.classe, 'lv1': e.lv1, 'lv2': e.lv2, 'option': e.option, 'cube': e.cube,
+            'photo': e.photo, 'ddn': e.ddn, 'ldn': e.ldn, 'ine': e.ine} for e in eleves])
+    return _page_comptes(request, 'eleve', formset, False)
 
 @ip_filter
 def elevesuppr(request, id_eleve):
@@ -409,25 +423,21 @@ def elevesuppr(request, id_eleve):
     return redirect('gestion_eleve')
 
 @ip_filter
-def eleveajout(request,initial=None):
-    """Renvoie la vue de la page d'ajout d'élèves"""
-    if request.method=="POST":
-        EleveFormset = formset_factory(EleveFormMdp,extra=0,formset=EleveFormSetMdp)
-        if "csv" in request.POST:
-            formset = EleveFormset(initial=initial)
-        else:
-            formset=EleveFormset(request.POST,request.FILES)
-            if formset.is_valid():
-                formset.save()
-                return redirect('gestion_eleve')
+def eleveajout(request):
+    """Ajout d'élèves (plusieurs à la fois), éventuellement pré-rempli par un import"""
+    Formset = comptes_formset(EleveForm)
+    if request.method == "POST":
+        formset = Formset(request.POST, request.FILES)
+        if formset.is_valid():
+            _message_comptes(request, formset.save(), "élève", "ajouté")
+            return redirect('gestion_eleve')
     else:
-        try:
-            classe = Classe.objects.get(pk=request.session['classe'])
-        except Exception:
-            classe = None
-        EleveFormset = formset_factory(EleveFormMdp,extra=0)
-        formset=EleveFormset( initial = [{ 'classe' : classe}])
-    return render(request,'administrateur/eleveajout.html',{'pwdmin':PASSWORDMIN, 'pwdspec':PASSWORDSPEC,'formset':formset})
+        initial = request.session.pop('ajout_eleves', None) if request.GET.get('depuis') == 'import' else None
+        if not initial:
+            classe = Classe.objects.filter(pk=request.session.get('classe') or 0).first()
+            initial = [{'classe': classe}]
+        formset = Formset(initial=initial)
+    return _page_comptes(request, 'eleve', formset, True)
 
 @ip_filter
 def prof(request):

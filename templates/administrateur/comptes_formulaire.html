@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% load customfilter %}
+{% comment %}
+Ajout ou modification de plusieurs élèves / colleurs (administrateur.views : eleveajout, elevemodif,
+colleurajout, colleurmodif ; formulaires EleveForm / ColleurForm). Une carte par personne
+(partials/carte_<type>.html) ; à l'ajout, « Ajouter un élève » copie le modèle vide (<template>).
+comptes.js : ajout / retrait de cartes, identifiants et mots de passe générés, fichier des
+identifiants, langues et options selon la classe.
+{% endcomment %}
+{% block title %}{% if ajout %}Ajouter{% else %}Modifier{% endif %} des {% if type == 'eleve' %}élèves{% else %}colleurs{% endif %} · e-colle{% endblock %}
+{% block body %}
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_admin' %}">Administration</a></li>
+		{% if type == 'eleve' %}<li class="breadcrumb-item"><a href="{% url 'gestion_eleve' %}">Élèves</a></li>
+		{% else %}<li class="breadcrumb-item"><a href="{% url 'gestion_colleur' %}">Colleurs</a></li>{% endif %}
+		<li class="breadcrumb-item active" aria-current="page">{% if ajout %}Ajouter{% else %}Modifier{% endif %}</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>{% if ajout %}Ajouter des {% if type == 'eleve' %}élèves{% else %}colleurs{% endif %}{% else %}Modifier {% with n=formset.forms|length %}{% if n > 1 %}{{ n }} {% if type == 'eleve' %}élèves{% else %}colleurs{% endif %}{% elif type == 'eleve' %}un élève{% else %}un colleur{% endif %}{% endwith %}{% endif %}</h1>
+		<p class="ec-sous-titre">{% if ajout %}Remplissez une carte par personne ; « Ajouter » en crée une autre.{% else %}Mot de passe : laisser vide pour ne pas le changer.{% endif %}</p>
+	</div>
+	<div class="ec-actions" data-ec-js>
+		<button type="button" class="btn btn-outline-secondary" data-ec-generer-identifiants title="Remplit les identifiants vides : prenom.nom"><i class="bi bi-person-badge"></i>Générer les identifiants</button>
+		<button type="button" class="btn btn-outline-secondary" data-ec-generer-mdp title="{% if ajout %}Remplit tous les mots de passe{% else %}Donne un nouveau mot de passe à chaque personne{% endif %}"><i class="bi bi-key"></i>Générer {% if ajout %}les{% else %}de nouveaux{% endif %} mots de passe</button>
+		<button type="button" class="btn btn-outline-secondary" data-ec-telecharger title="Fichier à transmettre : noms, identifiants et mots de passe saisis"><i class="bi bi-download"></i>Fichier des identifiants</button>
+	</div>
+</div>
+{{ regles_mdp|json_script:"regles-mdp" }}
+{% if classes_matieres %}{{ classes_matieres|json_script:"classes-matieres" }}{% endif %}
+
+<form method="post" enctype="multipart/form-data" id="comptes-formulaire" data-ec-comptes="{{ type }}">
+	{% csrf_token %}
+	{{ formset.management_form }}
+	{% include "partials/formulaire/erreurs.html" with errors=formset.non_form_errors %}
+	<div id="comptes-cartes" class="ec-cartes-comptes">
+		{% for form in formset %}
+		{% if type == 'eleve' %}{% include 'administrateur/partials/carte_eleve.html' with numero=forloop.counter %}
+		{% else %}{% include 'administrateur/partials/carte_colleur.html' with numero=forloop.counter %}{% endif %}
+		{% endfor %}
+	</div>
+	{% if ajout %}
+	<template id="comptes-modele">{% with form=formset.empty_form %}{% if type == 'eleve' %}{% include 'administrateur/partials/carte_eleve.html' with numero="__numero__" %}{% else %}{% include 'administrateur/partials/carte_colleur.html' with numero="__numero__" %}{% endif %}{% endwith %}</template>
+	<button type="button" class="btn btn-outline-primary" data-ec-ajouter-compte data-ec-js><i class="bi bi-plus-lg"></i>Ajouter {% if type == 'eleve' %}un élève{% else %}un colleur{% endif %}</button>
+	{% endif %}
+	<div class="ec-barre-actions">
+		<button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i>Enregistrer</button>
+		<a class="btn btn-outline-secondary" href="{% if type == 'eleve' %}{% url 'gestion_eleve' %}{% else %}{% url 'gestion_colleur' %}{% endif %}">Annuler</a>
+	</div>
+</form>
+{% endblock %}
+{% block javascript %}
+<script src="{% static_v 'javascript/comptes.js' %}"></script>
+{% endblock %}

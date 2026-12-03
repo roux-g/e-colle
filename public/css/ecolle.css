@@ -622,6 +622,16 @@ html:not(.ec-js) .ec-menu-cases-menu { display: block; }
 html:not(.ec-js) .ec-menu-action { display: block; position: static; min-width: 0; box-shadow: none; padding: .25rem; }
 html:not(.ec-js) .ec-action-choix { display: flex; }
 
+/* ajout / modification des comptes (comptes_formulaire.html, comptes.js) et import (administrateur/importation.py) */
+.ec-cartes-comptes { display: grid; gap: 1rem; margin-bottom: 1rem; }
+.ec-champs-compte .mb-3 { margin-bottom: 0 !important; }
+.ec-carte-compte > .card-header .btn-close { font-size: .75rem; }
+.ec-details-compte { margin-top: 1rem; }
+.ec-details-compte > summary { cursor: pointer; color: var(--ec-accent); font-size: .9rem; }
+.ec-colonnes-import .mb-3 { margin-bottom: .6rem !important; }
+.ec-colonnes-import .form-label { font-size: .85rem; margin-bottom: .15rem; }
+.ec-tableau-gestion > tbody > tr.ec-ligne-erreur > * { --bs-table-bg: var(--bs-danger-bg-subtle); }
+
 /* ---------- 4. Connexion ---------- */
 
 .ec-page-connexion .ec-main { display: flex; align-items: flex-start; justify-content: center; padding-top: clamp(1.5rem, 8vh, 5rem); }

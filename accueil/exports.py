@@ -91,6 +91,34 @@ def lire_csv(fichier):
     return list(csv.reader(StringIO(texte, newline=""), delimiter=separateur))
 
 
+def lire_tableau(fichier):
+    """Lignes (listes de textes) d'un fichier déposé : classeur Excel (.xlsx, première feuille ;
+    dates écrites jj/mm/aaaa, nombres entiers sans « ,0 ») ou fichier CSV (`lire_csv`). Les lignes
+    entièrement vides sont retirées."""
+    debut = fichier.read(4)
+    fichier.seek(0)
+    if debut == b"PK":  # archive zip : classeur .xlsx
+        from datetime import date, datetime
+        from openpyxl import load_workbook
+        classeur = load_workbook(fichier, read_only=True, data_only=True)
+        lignes = []
+        for valeurs in classeur.worksheets[0].iter_rows(values_only=True):
+            ligne = []
+            for valeur in valeurs:
+                if valeur is None:
+                    valeur = ""
+                elif isinstance(valeur, (datetime, date)):
+                    valeur = valeur.strftime("%d/%m/%Y")
+                elif isinstance(valeur, float) and valeur.is_integer():
+                    valeur = str(int(valeur))
+                ligne.append(str(valeur).strip())
+            lignes.append(ligne)
+        classeur.close()
+    else:
+        lignes = [[valeur.strip() for valeur in ligne] for ligne in lire_csv(fichier)]
+    return [ligne for ligne in lignes if any(ligne)]
+
+
 def _titre_feuille(texte):
     # 31 caractères au plus, sans : \ / ? * [ ]
     return re.sub(r"[:\\/?*\[\]]", " ", texte).strip()[:31] or "Feuille1"

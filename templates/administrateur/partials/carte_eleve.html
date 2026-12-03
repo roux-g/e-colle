@@ -1,0 +1,31 @@
+{% comment %}Carte d'un élève dans comptes_formulaire.html (EleveForm ; form.compte : l'élève modifié, sinon ajout).{% endcomment %}<section class="card ec-carte-compte" data-ec-carte>
+	<div class="card-header d-flex align-items-center gap-2">
+		{% if form.compte.photo %}<img src="{{ form.compte.photo.url }}" alt="" class="ec-photo-mini">{% endif %}
+		<h2 class="h6 mb-0 flex-grow-1">{% if form.compte %}{{ form.compte }} <span class="text-body-secondary fw-normal">· {{ form.compte.classe.nom }}</span>{% else %}Nouvel élève <span data-ec-numero>{{ numero }}</span>{% endif %}</h2>
+		{% if not form.compte %}<button type="button" class="btn-close" data-ec-retirer-compte title="Retirer cette carte" aria-label="Retirer cette carte" data-ec-js></button>{% endif %}
+	</div>
+	<div class="card-body ec-champs-compte">
+		{% include "partials/formulaire/erreurs.html" with errors=form.non_field_errors %}
+		<div class="row g-3">
+			<div class="col-sm-6 col-xl-3">{{ form.last_name.as_field_group }}</div>
+			<div class="col-sm-6 col-xl-3">{{ form.first_name.as_field_group }}</div>
+			<div class="col-sm-6 col-xl-3">{{ form.username.as_field_group }}</div>
+			<div class="col-sm-6 col-xl-3">{{ form.password.as_field_group }}</div>
+			<div class="col-sm-6 col-xl-3">{{ form.email.as_field_group }}</div>
+			<div class="col-sm-6 col-xl-3">{{ form.classe.as_field_group }}</div>
+			<div class="col-sm-4 col-xl-2">{{ form.lv1.as_field_group }}</div>
+			<div class="col-sm-4 col-xl-2">{{ form.lv2.as_field_group }}</div>
+			<div class="col-sm-4 col-xl-2">{{ form.option.as_field_group }}</div>
+			<div class="col-12 col-xl-3 d-flex align-items-end" data-ec-redoublant>{{ form.cube.as_field_group }}</div>
+		</div>
+		<details class="ec-details-compte"{% if form.ddn.errors or form.ine.errors or form.ldn.errors or form.photo.errors %} open{% endif %}>
+			<summary>Photo et données ECTS{% if form.ddn.value or form.ldn.value or form.ine.value %} <span class="text-body-secondary small">(renseignées)</span>{% endif %}</summary>
+			<div class="row g-3 mt-0">
+				<div class="col-sm-6 col-xl-3">{{ form.ddn.as_field_group }}</div>
+				<div class="col-sm-6 col-xl-3">{{ form.ldn.as_field_group }}</div>
+				<div class="col-sm-6 col-xl-3">{{ form.ine.as_field_group }}</div>
+				<div class="col-sm-6 col-xl-3">{{ form.photo.as_field_group }}</div>
+			</div>
+		</details>
+	</div>
+</section>

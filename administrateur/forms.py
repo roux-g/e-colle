@@ -2,7 +2,6 @@
 from django import forms
 from accueil.widgets import EditeurRiche, ChoixCouleur, MenuCases
 from accueil.models import Classe, Matiere, Etablissement, Semaine, Colleur, Eleve, JourFerie, User, Prof, Config,  Note,  Colle, RestrictedImageField, Information
-from django.forms.widgets import SelectDateWidget
 from django.core.exceptions import ValidationError, NON_FIELD_ERRORS
 from django.utils.formats import date_format
 from django.contrib.auth.password_validation import validate_password
@@ -13,9 +12,7 @@ from xml.etree import ElementTree as etree
 from random import choice
 from os import path, remove
 from datetime import date, timedelta, datetime
-import csv
-from _io import TextIOWrapper
-from functools import reduce
+import re
 from unidecode import unidecode
 from zipfile import ZipFile
 from django.core.files.base import ContentFile
@@ -43,157 +40,6 @@ class InformationForm(forms.ModelForm):
         if query.exists():
             raise ValidationError("Il y a déjà un message d'information avec ce destinataire. Effacez-le ou modifiez-le")
 
-
-class ColleurFormSetMdp(forms.BaseFormSet):
-    def clean(self):
-        """vérifie si on n'a pas deux identifiants identiques dans le groupe de formulaires"""
-        if any(self.errors):
-            return
-        usernames = [form.cleaned_data['username'] for form in self.forms]
-        if len(usernames) != len(set(usernames)):
-            raise ValidationError("Deux identifiants identiques dans le formulaire")
-
-    def save(self):
-        """Sauvegarde en BDD les colleurs/users du formulaire"""
-        # on ne peut pas utiliser bulk_create ici, puisqu'on a besoin des pk pour les relation un-un et many-many
-        with transaction.atomic():
-            for form in self.forms:
-                colleur= Colleur(grade=form.cleaned_data['grade'],etablissement=form.cleaned_data['etablissement'])
-                colleur.save() # on sauvegarde en BDD pour avoir un pk, indispensable pour les relations many-many
-                # on ajoute les matières et les classes
-                colleur.matieres.set(form.cleaned_data['matiere'])
-                colleur.classes.set(form.cleaned_data['classe'])
-                # on crée le user
-                user = User(username=form.cleaned_data['username'],first_name=form.cleaned_data['first_name'].lower(),last_name=form.cleaned_data['last_name'].lower(),email=form.cleaned_data['email'],colleur=colleur)
-                user.set_password(form.cleaned_data['password'])
-                user.save()     
-
-class ColleurFormSet(forms.BaseFormSet):
-    def __init__(self,chaine_colleurs=[],*args,**kwargs):
-        super().__init__(*args,**kwargs)
-        self.chaine_colleurs=chaine_colleurs
-
-    def get_form_kwargs(self, index):
-        """déterminer l'argument nommé 'pk' à passer en paramtre du formulaire"""
-        kwargs = super().get_form_kwargs(index)
-        if self.chaine_colleurs:
-            kwargs['pk'] = self.chaine_colleurs[index].pk
-        else:
-            kwargs['pk'] = 0
-        return kwargs
-
-    def clean(self):
-        """vérifie si on n'a pas deux identifiants identiques dans le groupe de formulaires"""
-        if any(self.errors):
-            return
-        usernames = {form.cleaned_data['username'] for form in self.forms}
-        if len(usernames) != len(self.chaine_colleurs):
-            raise ValidationError("Deux identifiants identiques dans le formulaire")
-
-    def save(self):
-        """Sauvegarde (mise à jour) en BDD les colleurs/users du formulaire"""
-        with transaction.atomic():
-            for colleur,form in zip(self.chaine_colleurs,self.forms):
-                colleur.grade=form.cleaned_data['grade']
-                colleur.etablissement=form.cleaned_data['etablissement']
-                colleur.classes.set(form.cleaned_data['classe'])
-                colleur.matieres.set(form.cleaned_data['matiere'])
-                colleur.save()
-                user=colleur.user
-                user.first_name=form.cleaned_data['first_name'].lower()
-                user.last_name=form.cleaned_data['last_name'].lower()
-                user.email=form.cleaned_data['email']
-                user.username = form.cleaned_data['username']
-                user.is_active=form.cleaned_data['is_active']
-                if form.cleaned_data['password']:
-                    user.set_password(form.cleaned_data['password'])
-                user.save()
-
-class EleveFormSet(forms.BaseFormSet):
-    def __init__(self,chaine_eleves=[],*args,**kwargs):
-        super().__init__(*args,**kwargs)
-        self.chaine_eleves = chaine_eleves
-
-    def get_form_kwargs(self, index):
-        """déterminer l'argument nommé 'pk' à passer en paramtre du formulaire"""
-        kwargs = super().get_form_kwargs(index)
-        if self.chaine_eleves:
-            kwargs['pk'] = self.chaine_eleves[index].pk
-        else:
-            kwargs['pk'] = 0
-        return kwargs
-
-    def clean(self):
-        """vérifie si on n'a pas deux identifiants identiques dans le groupe de formulaires"""
-        if any(self.errors):
-            return
-        usernames = {form.cleaned_data['username'] for form in self.forms}
-        if len(usernames) != len(self.chaine_eleves):
-            raise ValidationError("Deux identifiants identiques dans le formulaire")
-        # on efface les photos à effacer:
-        super().clean()
-        for eleve,form in zip(self.chaine_eleves,self.forms):
-            if form.cleaned_data['photo'] is not None: # si on a coché effacer la photo ou si on change de photo
-                fichier=path.join(MEDIA_ROOT,eleve.photo.name)
-                if path.isfile(fichier):
-                    remove(fichier)
-
-    def save(self):
-        """Sauvegarde (mise à jour) en BDD les eleves/users du formulaire"""
-        with transaction.atomic():
-            for eleve,form in zip(self.chaine_eleves,self.forms):
-                user=eleve.user
-                user.last_name=form.cleaned_data['last_name'].lower()
-                user.first_name=form.cleaned_data['first_name'].lower()
-                user.email=form.cleaned_data['email']
-                user.username = form.cleaned_data['username']
-                if form.cleaned_data['password']:
-                    user.set_password(form.cleaned_data['password'])
-                if eleve.classe != form.cleaned_data['classe']: # si l'élève change effectivement de classe, on le retire de son groupe
-                    groupe = eleve.groupe
-                    eleve.groupe = None
-                    eleve.save()
-                    if groupe is not None and not Eleve.objects.filter(groupe=groupe).exists(): # si l'ancien groupe de l'élève est vide, on essaie de l'effacer
-                        try:
-                            groupe.delete()
-                        except Exception:
-                            pass
-                eleve.classe=form.cleaned_data['classe']
-                if form.cleaned_data['photo']:
-                    eleve.photo=form.cleaned_data['photo']
-                elif form.cleaned_data['photo'] is False:
-                    eleve.photo=None
-                eleve.ddn=form.cleaned_data['ddn']
-                eleve.ldn=form.cleaned_data['ldn']
-                eleve.ine=form.cleaned_data['ine']
-                eleve.lv1=form.cleaned_data['lv1']
-                eleve.lv2=form.cleaned_data['lv2']
-                eleve.option=form.cleaned_data['option']
-                if eleve.classe.annee == 1:
-                    eleve.cube = False
-                else:
-                    eleve.cube = form.cleaned_data['cube']
-                user.save()
-                eleve.save()
-
-class EleveFormSetMdp(forms.BaseFormSet):
-    def clean(self):
-        """vérifie si on n'a pas deux identifiants identiques dans le groupe de formulaires"""
-        if any(self.errors):
-            return
-        usernames = [form.cleaned_data['username'] for form in self.forms]
-        if len(usernames) != len(set(usernames)):
-            raise ValidationError("Deux identifiants identiques dans le formulaire")
-
-    def save(self):
-        with transaction.atomic():
-            for form in self.forms:
-                user = User(first_name=form.cleaned_data['first_name'].lower(),last_name=form.cleaned_data['last_name'].lower(),email=form.cleaned_data['email'], username = form.cleaned_data['username'])
-                user.set_password(form.cleaned_data['password'])
-                eleve = Eleve(classe=form.cleaned_data['classe'],photo=form.cleaned_data['photo'],ddn=form.cleaned_data['ddn'],ldn=form.cleaned_data['ldn'],ine=form.cleaned_data['ine'],lv1=form.cleaned_data['lv1'],lv2=form.cleaned_data['lv2'], option = form.cleaned_data['option'], cube = False if form.cleaned_data['classe'].annee == 1 else form.cleaned_data['cube'])
-                eleve.save()
-                user.eleve=eleve
-                user.save()
 
 class AdminConnexionForm(forms.Form):
     username = forms.CharField(label="identifiant")
@@ -465,188 +311,207 @@ class JourFerieForm(forms.ModelForm):
         }
         error_messages = {'date': {'unique': "Ce jour est déjà dans la liste des jours fériés."}}
 
-class ColleurForm(forms.Form):
-    def __init__(self,*args,**kwargs):
-        self.pk = kwargs.pop('pk')
-        super().__init__(*args,**kwargs)
-        LISTE_GRADE=((0,"autre"),(1,"certifié"),(2,"bi-admissible"),(3,"agrégé"),(4,"chaire supérieure"))
-        self.fields['last_name'] = forms.CharField(label="Nom",max_length=30)
-        self.fields['first_name'] = forms.CharField(label="Prénom",max_length=30)
-        self.fields['password'] = forms.CharField(label="Mot de passe",max_length=30,required=False)
-        self.fields['is_active'] = forms.BooleanField(label="actif",required=False)
-        self.fields['email'] = forms.EmailField(label="email(facultatif)",max_length=50,required=False)
-        self.fields['username'] = forms.CharField(label="Identifiant",max_length=150,required = True)
-        self.fields['grade'] = forms.ChoiceField(choices=LISTE_GRADE)
-        self.fields['etablissement'] = forms.ModelChoiceField(queryset=Etablissement.objects.order_by('nom'),empty_label="inconnu",required=False)
-        self.fields['matiere'] = forms.ModelMultipleChoiceField(label="Matière(s)",queryset=Matiere.objects.order_by('nom'), required=False)
-        self.fields['classe'] = forms.ModelMultipleChoiceField(label="Classe(s)",queryset=Classe.objects.order_by('annee','nom'),required=False)
+def nom_utilisateur(prenom, nom):
+    """Identifiant proposé pour une personne : « prenom.nom » sans accents, ni espaces, ni apostrophes."""
+    texte = "{}.{}".format(unidecode(prenom or "").lower().strip(), unidecode(nom or "").lower().strip())
+    texte = re.sub(r"\s+", "-", texte)
+    return re.sub(r"[^a-z0-9.@+_-]", "", texte)
 
-    # validation du mot de passe
-    def clean_motdepasse(self):
-        user=User()
-        if 'first_name' in self.cleaned_data:
-            user.first_name=self.cleaned_data['first_name']
-        if 'last_name' in self.cleaned_data:
-            user.last_name=self.cleaned_data['last_name']
-        data = self.cleaned_data['password']
-        if data:
-            validate_password(data,user)
-        return data
 
-class ColleurFormMdp(forms.ModelForm):
-    LISTE_GRADE=enumerate(["autre","certifié","bi-admissible","agrégé","chaire supérieure"])
-    grade = forms.ChoiceField(choices=LISTE_GRADE)
-    etablissement = forms.ModelChoiceField(queryset=Etablissement.objects.order_by('nom'),empty_label="inconnu",required=False)
-    matiere = forms.ModelMultipleChoiceField(label="Matière(s)",queryset=Matiere.objects.order_by('nom'),required=False)
-    classe = forms.ModelMultipleChoiceField(label="Classe(s)",queryset=Classe.objects.order_by('annee','nom'),required=False)
-    class Meta:
-        model = User
-        fields=['first_name','last_name','username','password','email','is_active']
+def verifier_ine(numero):
+    """Numéro INE : 11 caractères, 9 premiers chiffres, dernier une lettre majuscule."""
+    if len(numero) != 11:
+        raise ValidationError("Le numéro INE comporte 11 caractères.")
+    if not numero[:9].isdigit():
+        raise ValidationError("Les 9 premiers caractères du numéro INE sont des chiffres.")
+    if not ("A" <= numero[-1] <= "Z"):
+        raise ValidationError("Le dernier caractère du numéro INE est une lettre majuscule.")
 
-    # validation du mot de passe
-    def clean_password(self):
-        user=User()
-        if 'first_name' in self.cleaned_data:
-            user.first_name=self.cleaned_data['first_name']
-        if 'last_name' in self.cleaned_data:
-            user.last_name=self.cleaned_data['last_name']
-        data = self.cleaned_data['password']
-        validate_password(data,user)
-        return data
 
-class EleveForm(forms.Form):
-    def __init__(self,*args,**kwargs):
-        self.pk = kwargs.pop('pk')
-        super().__init__(*args,**kwargs)
-        self.fields['last_name'] = forms.CharField(label="Nom",max_length=30, required = True)
-        self.fields['first_name'] = forms.CharField(label="Prénom",max_length=30, required = True)
-        self.fields['username'] = forms.CharField(label="Identifiant",max_length=150,required = True)
-        self.fields['password'] = forms.CharField(label="Mot de passe",max_length=30,required=False)
-        self.fields['email'] = forms.EmailField(label="Email(Facultatif)",max_length=50,required=False)
-        self.fields['ddn'] = forms.DateField(label="Date de naissance (pour ECTS, facultatif)", required=False,input_formats=['%d/%m/%Y','%j/%m/%Y','%d/%n/%Y','%j/%n/%Y'],widget=forms.TextInput(attrs={'placeholder': 'jj/mm/aaaa'}))
-        self.fields['ldn'] = forms.CharField(label="lieu de naissance (pour ECTS, facultatif)",required=False,max_length=50)
-        self.fields['ine'] = forms.CharField(label="N° étudiant INE (pour ECTS, facultatif)",required=False,max_length=11)
-        self.fields['photo'] = RestrictedImageField(label="photo(jpg/png, 300x400)",required=False,max_upload_size=5000000)
-        self.fields['classe'] = forms.ModelChoiceField(queryset=Classe.objects.order_by('annee','nom'),empty_label=None)
-        self.fields['lv1'] = forms.ModelChoiceField(queryset=Matiere.objects.filter(lv=1).order_by('nom'),empty_label='----',required=False)
-        self.fields['lv2'] = forms.ModelChoiceField(queryset=Matiere.objects.filter(lv=2).order_by('nom'),empty_label='----',required=False)
-        self.fields['option'] = forms.ModelChoiceField(queryset=Matiere.objects.order_by('nom'),empty_label='----',required=False)
-        self.fields['cube'] = forms.BooleanField(label="redoublant",required=False)
+def _verifier_mot_de_passe(form, mot_de_passe):
+    """Règles de mot de passe du site (longueur minimale, PASSWORDSPEC…), comme à la page « Mon compte »."""
+    utilisateur = User(first_name=form.cleaned_data.get('first_name', ""), last_name=form.cleaned_data.get('last_name', ""),
+                       username=form.cleaned_data.get('username', ""), email=form.cleaned_data.get('email', ""))
+    validate_password(mot_de_passe, utilisateur)
+
+
+class CompteForm(forms.Form):
+    """Champs communs aux comptes élève et colleur (ajout ou modification). `compte` : l'élève ou
+    le colleur modifié, None pour un ajout (le mot de passe est alors obligatoire)."""
+    last_name = forms.CharField(label="Nom", max_length=30)
+    first_name = forms.CharField(label="Prénom", max_length=30)
+    username = forms.CharField(label="Identifiant", max_length=150)
+    password = forms.CharField(label="Mot de passe", max_length=128, required=False,
+                               widget=forms.TextInput(attrs={'autocomplete': 'off', 'spellcheck': 'false'}))
+    email = forms.EmailField(label="Adresse électronique", max_length=254, required=False)
+
+    def __init__(self, *args, compte=None, **kwargs):
+        self.compte = compte
+        super().__init__(*args, **kwargs)
+        if compte is None:
+            self.fields['password'].required = True
+        else:
+            self.fields['password'].label = "Nouveau mot de passe"
+            self.fields['password'].help_text = "Laisser vide pour ne pas le changer."
+        for champ in ('last_name', 'first_name', 'username', 'email'):
+            self.fields[champ].widget.attrs['autocomplete'] = 'off'
 
     def clean_username(self):
-        data = self.cleaned_data['username']
-        if User.objects.filter(username = data).exclude(eleve__pk=self.pk).exists(): # si l'identifiant existe déjà
-            raise ValidationError("identifiant déjà existant")
-        return data
+        identifiant = self.cleaned_data['username'].strip()
+        deja = User.objects.filter(username=identifiant)
+        if self.compte is not None:
+            deja = deja.exclude(pk=self.compte.user.pk)
+        if deja.exists():
+            raise ValidationError("Cet identifiant est déjà pris.")
+        return identifiant
 
-    def clean_motdepasse(self):
-        user=User()
-        if 'first_name' in self.cleaned_data:
-            user.first_name=self.cleaned_data['first_name']
-        if 'last_name' in self.cleaned_data:
-            user.last_name=self.cleaned_data['last_name']
-        data = self.cleaned_data['password']
-        if data:
-            validate_password(data,user)
-        return data
-
-    def clean_lv1(self):
-        data = self.cleaned_data['lv1']
-        if data is not None:
-            if data not in self.cleaned_data['classe'].matieres.all():
-                raise ValidationError("Cette langue ne fait pas partie des matières de cette classe")
-        return data
-
-    def clean_lv2(self):
-        data = self.cleaned_data['lv2']
-        if data is not None:
-            if data not in self.cleaned_data['classe'].matieres.all():
-                raise ValidationError("Cette langue ne fait pas partie des matières de cette classe")
-        return data
-
-    def clean_option(self):
-        data = self.cleaned_data['option']
-        if data is not None:
-            if data not in (self.cleaned_data['classe'].option1, self.cleaned_data['classe'].option2):
-                raise ValidationError("Cette matière ne fait pas partie des options de cette classe")
-        return data
-
-    def clean_ine(self): # validation du numéro étudiant
-        data = self.cleaned_data['ine']
-        if data:
-            if len(data) != 11:
-                raise ValidationError("le numéro d'étudiant comporte 11 caractères")
+    def clean(self):
+        donnees = super().clean()
+        if donnees.get('password'):
             try:
-                l=int(data[:-2])
-                if l<=0 or not isinstance(l,int):
-                    raise ValidationError("les 9 premiers caractères doivent être des chiffres")
-            except Exception:
-                raise ValidationError("les 9 premiers caractères doivent être des chiffres")
-            if not (65 <= ord(data[-1]) <= 90):
-                raise ValidationError("le dernier caractère est une lettre majuscule")
-        return data
+                _verifier_mot_de_passe(self, donnees['password'])
+            except ValidationError as erreur:
+                self.add_error('password', erreur)
+        return donnees
+
+    def enregistrer_utilisateur(self, user):
+        user.last_name = self.cleaned_data['last_name'].lower()
+        user.first_name = self.cleaned_data['first_name'].lower()
+        user.username = self.cleaned_data['username']
+        user.email = self.cleaned_data['email']
+        if self.cleaned_data['password']:
+            user.set_password(self.cleaned_data['password'])
 
 
-class EleveFormMdp(forms.ModelForm):
-    ddn = forms.DateField(label="Date de naissance (pour ECTS, facultatif)", required=False,input_formats=['%d/%m/%Y','%j/%m/%Y','%d/%n/%Y','%j/%n/%Y'],widget=forms.TextInput(attrs={'placeholder': 'jj/mm/aaaa'}))
-    ldn = forms.CharField(label="lieu de naissance (pour ECTS, facultatif)",required=False,max_length=50)
-    ine = forms.CharField(label="N° étudiant INE (pour ECTS, facultatif)",required=False,max_length=11)
-    photo = RestrictedImageField(label="photo(jpg/png, 300x400)",required=False,max_upload_size=5000000)
-    classe = forms.ModelChoiceField(queryset=Classe.objects.order_by('annee','nom'),empty_label=None)
-    lv1 = forms.ModelChoiceField(queryset=Matiere.objects.filter(lv=1).order_by('nom'),empty_label='----',required=False)
-    lv2 = forms.ModelChoiceField(queryset=Matiere.objects.filter(lv=2).order_by('nom'),empty_label='----',required=False)
-    option = forms.ModelChoiceField(queryset=Matiere.objects.order_by('nom'),empty_label='----',required=False)
-    cube = forms.BooleanField(label="redoublant",required=False)
-    class Meta:
-        model = User
-        fields=['first_name','last_name','username','password','email']
+class EleveForm(CompteForm):
+    classe = forms.ModelChoiceField(label="Classe", queryset=Classe.objects.order_by('annee', 'nom'), empty_label=None)
+    lv1 = forms.ModelChoiceField(label="LV1", queryset=Matiere.objects.filter(lv=1).order_by('nom'), empty_label="Aucune", required=False)
+    lv2 = forms.ModelChoiceField(label="LV2", queryset=Matiere.objects.filter(lv=2).order_by('nom'), empty_label="Aucune", required=False)
+    option = forms.ModelChoiceField(label="Option", queryset=Matiere.objects.filter(lv=0).order_by('nom'), empty_label="Aucune", required=False)
+    cube = forms.BooleanField(label="Redoublant (2e année)", required=False)
+    photo = RestrictedImageField(label="Photo", required=False, max_upload_size=5000000,
+                                 help_text="JPG ou PNG, idéalement 300 × 400 pixels.")
+    ddn = forms.DateField(label="Date de naissance", required=False, input_formats=['%Y-%m-%d', '%d/%m/%Y'],
+                          widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'))
+    ldn = forms.CharField(label="Lieu de naissance", required=False, max_length=50)
+    ine = forms.CharField(label="Numéro INE", required=False, max_length=11)
 
-    def clean_lv1(self):
-        data = self.cleaned_data['lv1']
-        if data is not None:
-            if data not in self.cleaned_data['classe'].matieres.all():
-                raise ValidationError("Cette langue ne fait pas partie des matières de cette classe")
-        return data
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for champ in ('lv1', 'lv2', 'option'):
+            self.fields[champ].label_from_instance = libelle_matiere
 
-    def clean_lv2(self):
-        data = self.cleaned_data['lv2']
-        if data is not None:
-            if data not in self.cleaned_data['classe'].matieres.all():
-                raise ValidationError("Cette langue ne fait pas partie des matières de cette classe")
-        return data
+    def clean_ine(self):
+        numero = self.cleaned_data['ine'].strip()
+        if numero:
+            verifier_ine(numero)
+        return numero
 
-    def clean_option(self):
-        data = self.cleaned_data['option']
-        if data is not None:
-            if data not in (self.cleaned_data['classe'].option1, self.cleaned_data['classe'].option2):
-                raise ValidationError("Cette matière ne fait pas partie des options de cette classe")
-        return data
+    def clean(self):
+        donnees = super().clean()
+        classe = donnees.get('classe')
+        if classe is not None:
+            matieres = set(classe.matieres.all())
+            for champ in ('lv1', 'lv2'):
+                if donnees.get(champ) and donnees[champ] not in matieres:
+                    self.add_error(champ, "Cette langue n'est pas enseignée en {}.".format(classe.nom))
+            if donnees.get('option') and donnees['option'] not in (classe.option1, classe.option2):
+                self.add_error('option', "Ce n'est pas une option de {}.".format(classe.nom))
+        return donnees
 
-    def clean_motdepasse(self):
-        user=User()
-        if 'prenom' in self.cleaned_data:
-            user.first_name=self.cleaned_data['prenom']
-        if 'nom' in self.cleaned_data:
-            user.last_name=self.cleaned_data['nom']
-        data = self.cleaned_data['motdepasse']
-        validate_password(data,user)
-        return data
+    def save(self):
+        """Crée ou met à jour l'élève et son compte ; renvoie l'élève."""
+        d = self.cleaned_data
+        eleve = self.compte or Eleve()
+        user = eleve.user if self.compte else User()
+        if self.compte and eleve.classe_id != d['classe'].pk:
+            # changement de classe : l'élève quitte ses groupes, effacés s'ils deviennent vides
+            groupes = [g for g in (eleve.groupe, eleve.groupe2) if g is not None]
+            eleve.groupe = eleve.groupe2 = None
+            eleve.save()
+            for groupe in groupes:
+                if not Eleve.objects.filter(Q(groupe=groupe) | Q(groupe2=groupe)).exists():
+                    try:
+                        with transaction.atomic():
+                            groupe.delete()
+                    except Exception:
+                        pass
+        eleve.classe = d['classe']
+        eleve.lv1, eleve.lv2, eleve.option = d['lv1'], d['lv2'], d['option']
+        eleve.cube = d['cube'] and d['classe'].annee == 2
+        eleve.ddn, eleve.ldn, eleve.ine = d['ddn'], d['ldn'], d['ine'] or None
+        if d['photo'] is not None:  # nouvelle photo, ou case « effacer » cochée (False)
+            if eleve.photo:
+                ancienne = path.join(MEDIA_ROOT, eleve.photo.name)
+                if path.isfile(ancienne):
+                    remove(ancienne)
+            eleve.photo = d['photo'] or None
+        eleve.save()
+        self.enregistrer_utilisateur(user)
+        user.eleve = eleve
+        user.save()
+        return eleve
 
-    def clean_ine(self): # validation du numéro étudiant
-        data = self.cleaned_data['ine']
-        if data:
-            if len(data) != 11:
-                raise ValidationError("le numéro d'étudiant comporte 11 caractères")
-            try:
-                l=int(data[:-2])
-                if l<=0 or not isinstance(l,int):
-                    raise ValidationError("les 9 premiers caractères doivent être des chiffres")
-            except Exception:
-                raise ValidationError("les 9 premiers caractères doivent être des chiffres")
-            if not (65 <= ord(data[-1]) <= 90):
-                raise ValidationError("le dernier caractère est une lettre ASCII majuscule")
-        return data
-        
+
+class ColleurForm(CompteForm):
+    grade = forms.TypedChoiceField(label="Grade", choices=Colleur.LISTE_GRADES, coerce=int, initial=3)
+    etablissement = forms.ModelChoiceField(label="Établissement", queryset=Etablissement.objects.order_by('nom'),
+                                           empty_label="Non renseigné", required=False)
+    is_active = forms.BooleanField(label="Compte actif", required=False, initial=True,
+                                   help_text="Un compte inactif ne peut plus se connecter.")
+    matiere = forms.ModelMultipleChoiceField(label="Matières", queryset=Matiere.objects.order_by('nom', 'lv', 'temps'),
+                                             required=False, widget=MenuCases(vide="Aucune matière"))
+    classe = forms.ModelMultipleChoiceField(label="Classes", queryset=Classe.objects.order_by('annee', 'nom'),
+                                            required=False, widget=MenuCases(vide="Aucune classe"))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['matiere'].label_from_instance = libelle_matiere
+
+    def save(self):
+        d = self.cleaned_data
+        colleur = self.compte or Colleur()
+        user = colleur.user if self.compte else User()
+        colleur.grade, colleur.etablissement = d['grade'], d['etablissement']
+        colleur.save()
+        colleur.matieres.set(d['matiere'])
+        colleur.classes.set(d['classe'])
+        self.enregistrer_utilisateur(user)
+        user.is_active = d['is_active']
+        user.colleur = colleur
+        user.save()
+        return colleur
+
+
+class ComptesFormSet(forms.BaseFormSet):
+    """Plusieurs comptes (élèves ou colleurs) ajoutés ou modifiés d'un coup. `comptes` : les
+    élèves ou colleurs modifiés (dans l'ordre des formulaires) ; vide pour un ajout."""
+
+    def __init__(self, *args, comptes=(), **kwargs):
+        self.comptes = list(comptes)
+        super().__init__(*args, **kwargs)
+
+    def get_form_kwargs(self, index):
+        kwargs = super().get_form_kwargs(index)
+        kwargs['compte'] = self.comptes[index] if index is not None and index < len(self.comptes) else None
+        return kwargs
+
+    def clean(self):
+        if any(self.errors):
+            return
+        identifiants = [form.cleaned_data['username'] for form in self.forms if form.cleaned_data]
+        doublons = sorted({x for x in identifiants if identifiants.count(x) > 1})
+        if doublons:
+            raise ValidationError("Le même identifiant est donné à plusieurs personnes : {}.".format(", ".join(doublons)))
+
+    def save(self):
+        with transaction.atomic():
+            return [form.save() for form in self.forms]
+
+
+def comptes_formset(formulaire):
+    return forms.formset_factory(formulaire, formset=ComptesFormSet, extra=0)
+
 
 class ProfForm(forms.Form):
     def __init__(self,classe, *args, **kwargs):
@@ -680,381 +545,6 @@ class ProfForm(forms.Form):
         else:
             self.classe.profprincipal = None
         self.classe.save()
-
-class CustomMultipleChoiceField(forms.ModelMultipleChoiceField):
-    def label_from_instance(*args,**kwargs):
-        return ""
-
-class SelectColleurForm(forms.Form):
-    def __init__(self,matiere=None,classe=None, pattern = "", *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        query = Colleur.objects
-        if matiere:
-            query = query.filter(matieres=matiere)
-        if classe:
-            query = query.filter(classes=classe)
-        if pattern:
-            query = query.filter(Q(user__first_name__icontains=pattern) | Q(user__last_name__icontains=pattern))
-        query=query.order_by('user__last_name','user__first_name','user__pk')
-        self.fields['colleur'] = CustomMultipleChoiceField(queryset=query, required=True,widget = forms.CheckboxSelectMultiple)
-        self.fields['colleur'].empty_label=None
-
-class ChercheUserForm(forms.Form):
-    nom = forms.CharField(label = "Nom", required = False, max_length = 40)
-
-    def clean_nom(self):
-        return self.cleaned_data['nom'].lower() # on passe tout en minuscule
-        
-
-class SelectEleveForm(forms.Form):
-    def __init__(self, klasse=None, tri = True, pattern = "", *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if klasse:
-            query = Eleve.objects.filter(classe=klasse).select_related('user','classe','lv1','lv2')
-            query2 = Matiere.objects.filter(matieresclasse=klasse)
-            options_pk = set((klasse.option1.pk if klasse.option1 else None, klasse.option2.pk if klasse.option2 else None)) - {None}
-            if options_pk:
-                query2 = query2.filter(pk__in=options_pk)
-        else:
-            query = Eleve.objects.select_related('user','classe','lv1','lv2')
-            options_pk = (set([classe.option1 for classe in Classe.objects.all()]) | set([classe.option2 for classe in Classe.objects.all()])) - {None}
-            options_pk = {x.pk for x in options_pk}
-            query2 = Matiere.objects.filter(pk__in = options_pk)
-        if pattern:
-            query = query.filter(Q(user__first_name__icontains=pattern) | Q(user__last_name__icontains=pattern))
-        if tri:
-            query = query.order_by('classe__nom','user__last_name','user__first_name')
-        else:
-            query = query.order_by('user__last_name','user__first_name','classe__nom')
-        self.fields['eleve'] = CustomMultipleChoiceField(queryset=query, required=True,widget = forms.CheckboxSelectMultiple)
-        self.fields['eleve'].empty_label=None
-        self.fields['klasse'] = forms.ModelChoiceField(queryset=Classe.objects.order_by('annee','nom'),required=False)
-        self.fields['klasse'].empty_label=None
-        self.fields['cube'] = forms.ChoiceField(label="classe",choices=[(True,"redoublant"),(False,"non redoublant")])
-        self.fields['lv1'] = forms.ModelChoiceField(queryset=Matiere.objects.filter(lv=1).order_by('nom'),required=False)
-        self.fields['lv2'] = forms.ModelChoiceField(queryset=Matiere.objects.filter(lv=2).order_by('nom'),required=False)
-        self.fields['option'] = forms.ModelChoiceField(queryset=query2.order_by('nom'),required=False)
-
-class ClasseSelectForm(forms.Form):
-    query=Classe.objects.order_by('nom')
-    classe=forms.ModelChoiceField(label="Classe",queryset=query, empty_label="Toutes",required=False)
-
-class MatiereClasseSelectForm(forms.Form):
-    matiere=forms.ModelChoiceField(label="Matière",queryset=Matiere.objects.order_by('nom'), empty_label="Toutes",required=False)
-    classe=forms.ModelChoiceField(label="Classe",queryset=Classe.objects.order_by('nom'), empty_label="Toutes",required=False)
-
-    def clean(self):
-        if self.cleaned_data['classe'] is not None and self.cleaned_data['matiere'] is not None and self.cleaned_data['matiere'] not in self.cleaned_data['classe'].matieres.all():
-            raise ValidationError("la classe %(classe)s n'a pas pour matière %(matiere)s",params={'classe':self.cleaned_data['classe'],'matiere':self.cleaned_data['matiere']})
-
-class CsvForm(forms.Form):
-    nom = forms.CharField(label="intitulé du champ nom",required=True,max_length=30)
-    prenom = forms.CharField(label="intitulé du champ prénom",required=True,max_length=30)
-    email = forms.CharField(label="intitulé du champ email",required=False,max_length=60)
-    getemail = forms.BooleanField(label="email", required = False)
-    nomclasse = forms.CharField(label="intitulé du champ classe",required=True,max_length=30)
-    getclasse = forms.BooleanField(label="classe", required = False)
-    identifiant = forms.CharField(label="intitulé du champ identifiant",required=True,max_length=30)
-    getidentifiant = forms.BooleanField(label="identifiant", required = False)
-    motdepasse = forms.CharField(label="intitulé du champ mot de passe",required=True,max_length=30)
-    getmotdepasse = forms.BooleanField(label="mot de passe", required = False)
-    lv1 = forms.CharField(label="intitulé du champ lv1",required=True,max_length=30)
-    getlv1 = forms.BooleanField(label="lv1", required = False)
-    lv2 = forms.CharField(label="intitulé du champ lv2",required=True,max_length=30)
-    getlv2 = forms.BooleanField(label="lv2", required = False)
-    ddn = forms.CharField(label="intitulé du champ date de naissance (pour ECTS)",required=False,max_length=30)
-    getddn = forms.BooleanField(label="date de naissance", required = False)
-    ldn = forms.CharField(label="intitulé du champ lieu de naissance (pour ECTS)",required=False,max_length=50)
-    getldn = forms.BooleanField(label="lieu de naissance", required = False)
-    ine = forms.CharField(label="intitulé du champ numéro INE (pour ECTS)",required=False,max_length=30)
-    getine = forms.BooleanField(label="INE", required = False)
-    fichier = forms.FileField(label="Fichier csv",required=True)
-    importdirect = forms.BooleanField(label="import direct", required = False, help_text="(cocher si le fichier csv contient déjà toutes les infos nécessaires et qu'il\
-     n'y a rien à retoucher)")
-    classe=forms.ModelChoiceField(label="Classe", help_text="(ignoré si la classe est importée depuis le fichier csv)", queryset=Classe.objects.order_by('nom'), empty_label="Non définie",required=False) 
-
-
-    def clean(self):
-        # on vérifie qu'il n'y a pas d'incohérence
-        if self.cleaned_data['importdirect'] and  (not self.cleaned_data['getidentifiant'] or not self.cleaned_data['getmotdepasse']):
-            raise ValidationError("Pour un import direct il faut valider au moins les champs identifiant et mot de passe")
-        with TextIOWrapper(self.cleaned_data['fichier'].file,encoding = 'utf-8-sig') as fichiercsv:
-            dialect = csv.Sniffer().sniff(fichiercsv.read(4096))
-            self.champs = {self.cleaned_data['nom'], self.cleaned_data['prenom']}
-            if self.cleaned_data['getemail']:
-                self.champs.add(self.cleaned_data['email'])
-            if self.cleaned_data['getidentifiant']:
-                self.champs.add(self.cleaned_data['identifiant'])
-            if self.cleaned_data['getmotdepasse']:
-                self.champs.add(self.cleaned_data['motdepasse'])
-            if self.cleaned_data['getclasse']:
-                self.champs.add(self.cleaned_data['nomclasse'])
-            if self.cleaned_data['getlv1']:
-                self.champs.add(self.cleaned_data['lv1'])
-            if self.cleaned_data['getlv2']:
-                self.champs.add(self.cleaned_data['lv2'])
-            if self.cleaned_data['getldn']:
-                self.champs.add(self.cleaned_data['ldn'])
-            if self.cleaned_data['getddn']:
-                self.champs.add(self.cleaned_data['ddn'])
-            if self.cleaned_data['getine']:
-                self.champs.add(self.cleaned_data['ine'])
-            reader = csv.DictReader(fichiercsv, dialect=dialect)
-            fichiercsv.seek(0)
-            ligne = next(reader)
-            erreurs = [x for x in self.champs if x not in ligne]
-            if erreurs:
-                raise ValidationError("Les intitulés des champs suivants sont inexacts: {}".format(erreurs))
-            self.users = []
-            self.eleves = []
-            self.mdp = []
-            fichiercsv.seek(0)
-            next(reader)
-            for i, ligne in enumerate(reader):
-                args = dict()
-                eleveclasse = elevelv1 = elevelv2 = eleveddn = eleveldn = eleveine = False
-                if self.cleaned_data["getclasse"]:
-                    donnee = ligne[self.cleaned_data['nomclasse']]
-                    if donnee != "": 
-                        try:
-                            args['classe'] = Classe.objects.get(nom__iexact=donnee.lower())
-                        except Exception as e:
-                            raise ValidationError(str(e))
-                if 'classe' not in args and self.cleaned_data['classe'] is not None:
-                    try:
-                        args["classe"] = self.cleaned_data["classe"]
-                    except Exception as e:
-                        raise ValidationError(str(e))
-                if self.cleaned_data["getlv1"]:
-                    donnee = ligne[self.cleaned_data['lv1']]
-                    if donnee != "": 
-                        try:
-                            elevelv1 = Matiere.objects.filter(lv=1, nom__iexact=donnee.lower())
-                            if 'classe' in args:
-                                elevelv1 = elevelv1.filter(matieresclasse=args['classe'])
-                            matieres = elevelv1.all()
-                            if matieres:
-                                args['lv1'] = matieres[0]
-                        except Exception as e:
-                            raise ValidationError(str(e))
-                if self.cleaned_data["getlv2"]:
-                    donnee = ligne[self.cleaned_data['lv2']]
-                    if donnee != "": 
-                        try:
-                            elevelv2 = Matiere.objects.filter(lv=2, nom__iexact=donnee.lower())
-                            if 'classe' in args:
-                                elevelv2 = elevelv2.filter(matieresclasse=args['classe'])
-                            matieres = elevelv2.all()
-                            if matieres:
-                                args['lv2'] = matieres[0]
-                        except Exception as e:
-                            raise ValidationError(str(e))
-                if self.cleaned_data["getldn"]:
-                    try:
-                        args['ldn'] = ligne[self.cleaned_data['ldn']]
-                    except Exception as e:
-                        raise ValidationError(str(e))
-                if self.cleaned_data["getddn"]:
-                    donnee = ligne[self.cleaned_data["ddn"]]
-                    if donnee != "":
-                        try:
-                            args['ddn'] = datetime.strptime(donnee, '%d/%m/%Y')
-                        except Exception as e:
-                            raise ValidationError("la date de naissance de l'élève à la ligne {} est invalide".format(i))
-                if self.cleaned_data["getine"]:
-                    try:
-                        args['ine'] = ligne[self.cleaned_data['ine']]
-                    except Exception as e:
-                        raise ValidationError(str(e))
-                try:
-                    self.eleves.append(Eleve(**args))
-                except Exception as e:
-                        raise ValidationError(str(e))
-                args.clear()
-                try:
-                    args['last_name'] = ligne[self.cleaned_data['nom']]
-                except Exception as e:
-                     raise ValidationError(str(e))
-                try:
-                    args['first_name'] = ligne[self.cleaned_data['prenom']]
-                except Exception as e:
-                     raise ValidationError(str(e))
-                if self.cleaned_data["getidentifiant"]:
-                    donnee = ligne[self.cleaned_data['identifiant']]
-                    if donnee == "" and self.cleaned_data["importdirect"]:
-                        raise ValidationError("il manque l'identifiant pour l'élève de rang {}".format(i))
-                    elif donnee != "":
-                        try:
-                            args['username'] = donnee
-                        except Exception as e:
-                            raise ValidationError(str(e))
-                if self.cleaned_data["getemail"]:
-                    donnee = ligne[self.cleaned_data['email']]
-                    if donnee != "":
-                        try:
-                            args['email'] = donnee
-                        except Exception as e:
-                            raise ValidationError(str(e))
-                try:
-                    user = User(**args)
-                except Exception as e:
-                    raise ValidationError(str(e))
-                self.users.append(user)
-                mdp = ""
-                if self.cleaned_data["getmotdepasse"]:
-                    mdp = ligne[self.cleaned_data['motdepasse']]
-                    if mdp == "" and self.cleaned_data["importdirect"]:
-                        raise ValidationError("il manque le mot de passe pour l'élève de rang {}".format(i))
-                    elif self.cleaned_data["importdirect"]:
-                        validate_password(mdp)
-                self.mdp.append(mdp) 
-
-    def save(self):
-        if self.cleaned_data["importdirect"]:
-            with transaction.atomic():
-                for user, eleve, mdp in zip(self.users, self.eleves, self.mdp):
-                    eleve.save()
-                    user.eleve = eleve
-                    user.set_password(mdp)
-                User.objects.bulk_create(self.users)
-
-
-class CsvColleurForm(forms.Form):
-    nom = forms.CharField(label="intitulé du champ nom",required=True,max_length=30)
-    prenom = forms.CharField(label="intitulé du champ prénom",required=True,max_length=30)
-    email = forms.CharField(label="intitulé du champ email",required=False,max_length=30)
-    getemail = forms.BooleanField(label="email", required = False)
-    nomclasses = forms.CharField(label="intitulé du champ classes",required=False,max_length=30)
-    getclasses = forms.BooleanField(label="classe", required = False)
-    identifiant = forms.CharField(label="intitulé du champ identifiant",required=True,max_length=30)
-    getidentifiant = forms.BooleanField(label="identifiant", required = False)
-    motdepasse = forms.CharField(label="intitulé du champ mot de passe",required=True,max_length=30)
-    getmotdepasse = forms.BooleanField(label="mot de passe", required = False) 
-    nommatieres = forms.CharField(label="intitulé du champ matières",required=False,max_length=30)
-    getmatieres = forms.BooleanField(label="matières", required = False)
-    fichier = forms.FileField(label="Fichier csv",required=True)
-    importdirect = forms.BooleanField(label="import direct", required = False, help_text="(cocher si le fichier csv contient déjà toutes les infos nécessaires et qu'il\
-     n'y a rien à retoucher)")
-    classe=forms.ModelChoiceField(label="Classe", help_text="(ignoré si la/les classe(s) est (sont) importée(s) depuis le fichier csv)", queryset=Classe.objects.order_by('nom'), empty_label="Non définie",required=False) 
-    matiere=forms.ModelChoiceField(label="Matière", help_text="(ignoré si la/les matières est (sont) importée(s) depuis le fichier csv)", queryset=Matiere.objects.order_by('nom'), empty_label="Non définie",required=False)
-
-
-    def clean(self):
-        # on vérifie qu'il n'y a pas d'incohérence
-        if self.cleaned_data['importdirect'] and  (not self.cleaned_data['getidentifiant'] or not self.cleaned_data['getmotdepasse']):
-            raise ValidationError("Pour un import direct il faut valider au moins les champs identifiant et mot de passe")
-        with TextIOWrapper(self.cleaned_data['fichier'].file,encoding = 'utf-8-sig') as fichiercsv:
-            dialect = csv.Sniffer().sniff(fichiercsv.read(4096))
-            self.champs = {self.cleaned_data['nom'], self.cleaned_data['prenom']}
-            if self.cleaned_data['getemail']:
-                self.champs.add(self.cleaned_data['email'])
-            if self.cleaned_data['getidentifiant']:
-                self.champs.add(self.cleaned_data['identifiant'])
-            if self.cleaned_data['getmotdepasse']:
-                self.champs.add(self.cleaned_data['motdepasse'])
-            if self.cleaned_data['getclasses']:
-                self.champs.add(self.cleaned_data['nomclasses'])
-            if self.cleaned_data['getmatieres']:
-                self.champs.add(self.cleaned_data['nommatieres'])
-            reader = csv.DictReader(fichiercsv, dialect=dialect)
-            fichiercsv.seek(0)
-            ligne = next(reader)
-            erreurs = [x for x in self.champs if x not in ligne]
-            if erreurs:
-                raise ValidationError("Les intitulés des champs suivants sont inexacts: {}".format(erreurs))
-            self.users = []
-            self.classes = []
-            self.matieres = []
-            self.mdp = []
-            fichiercsv.seek(0)
-            next(reader)
-            for i, ligne in enumerate(reader):
-                args = dict()
-                classes = []
-                matieres = []
-                if self.cleaned_data["getclasses"]:
-                    donnee = [x.strip().lower() for x in ligne[self.cleaned_data['nomclasses']].split(";")]
-                    if donnee != [""]: 
-                        try:
-                            donnee = map(lambda n: Q(nom__iexact=n), donnee)
-                            donnee = reduce(lambda a, b: a | b, donnee)
-                            classes = Classe.objects.filter(donnee)
-                        except Exception as e:
-                            raise ValidationError(str(e))
-                if not classes and self.cleaned_data['classe']:
-                    try:
-                        classes = [self.cleaned_data["classe"]]
-                    except Exception as e:
-                        raise ValidationError(str(e))
-                if self.cleaned_data["getmatieres"]:
-                    donnee = [x.strip() for x in ligne[self.cleaned_data['nommatieres']].split(";")]
-                    if donnee != [""]: 
-                        try:
-                            donnee = map(lambda n: Q(nomcomplet__iexact=n), donnee)
-                            donnee = reduce(lambda a, b: a | b, donnee)
-                            matieres = Matiere.objects.filter(donnee)
-                        except Exception as e:
-                            raise ValidationError(str(e))
-                if not matieres and self.cleaned_data['matiere']:
-                    try:
-                        matieres = [self.cleaned_data["matiere"]]
-                    except Exception as e:
-                        raise ValidationError(str(e))
-                try:
-                    self.classes.append(classes)
-                    self.matieres.append(matieres)
-                except Exception as e:
-                        raise ValidationError(str(e))
-                args.clear()
-                try:
-                    args['last_name'] = ligne[self.cleaned_data['nom']]
-                except Exception as e:
-                     raise ValidationError(str(e))
-                try:
-                    args['first_name'] = ligne[self.cleaned_data['prenom']]
-                except Exception as e:
-                     raise ValidationError(str(e))
-                if self.cleaned_data["getidentifiant"]:
-                    donnee = ligne[self.cleaned_data['identifiant']]
-                    if donnee == "" and self.cleaned_data["importdirect"]:
-                        raise ValidationError("il manque l'identifiant pour le colleur de rang {}".format(i))
-                    elif donnee != "":
-                        try:
-                            args['username'] = donnee
-                        except Exception as e:
-                            raise ValidationError(str(e))
-                if self.cleaned_data["getemail"]:
-                    donnee = ligne[self.cleaned_data['email']]
-                    if donnee != "":
-                        try:
-                            args['email'] = donnee
-                        except Exception as e:
-                            raise ValidationError(str(e))
-                try:
-                    user = User(**args)
-                except Exception as e:
-                    raise ValidationError(str(e))
-                self.users.append(user)
-                mdp = ""
-                if self.cleaned_data["getmotdepasse"]:
-                    mdp = ligne[self.cleaned_data['motdepasse']]
-                    if mdp == "" and self.cleaned_data["importdirect"]:
-                        raise ValidationError("il manque le mot de passe pour le colleur de rang {}".format(i))
-                    elif self.cleaned_data["importdirect"]:
-                        validate_password(mdp)
-                self.mdp.append(mdp)
-
-    def save(self):
-        if self.cleaned_data["importdirect"]:
-            with transaction.atomic():
-                for user, classes, matieres, mdp in zip(self.users, self.classes, self.matieres, self.mdp):
-                    colleur = Colleur()
-                    colleur.save()
-                    colleur.classes.add(*list(classes))
-                    colleur.matieres.add(*list(matieres))
-                    user.colleur = colleur
-                    user.set_password(mdp)
-                User.objects.bulk_create(self.users)
 
 class PhotoImportForm(forms.Form):
     """Import des photos des élèves d'une classe : archive zip de fichiers NOM_Prenom.jpg (ou .png)."""

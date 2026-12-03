@@ -1,0 +1,58 @@
+{% comment %}Aperçu d'un import (import_apercu.html), renvoyé seul par htmx quand une colonne change.{% endcomment %}<section id="import-apercu" aria-live="polite" aria-label="Aperçu de l'import">
+	<div class="ec-import-resume">
+		<p class="mb-2">
+			<strong>{{ nb_valides }} {% if nb_valides > 1 %}{{ t.noms }} prêts{% else %}{{ t.nom }} prêt{% endif %}</strong>{% if nb_erreurs %} · <span class="text-danger-emphasis">{{ nb_erreurs }} ligne{{ nb_erreurs|pluralize }} en erreur, non importée{{ nb_erreurs|pluralize }} par la création directe</span>{% endif %}
+		</p>
+		{% if sans_mdp and nb_valides %}
+		<div class="alert alert-info py-2 small"><i class="bi bi-key me-1"></i>Le fichier ne donne pas de mot de passe pour chaque {{ t.nom }} : passez par la page d'ajout, qui peut les générer et produire le fichier des identifiants.</div>
+		{% endif %}
+		<div class="d-flex flex-wrap gap-2 mb-3">
+			<button type="submit" name="action" value="creer" class="btn btn-primary"{% if sans_mdp or not nb_valides %} disabled{% endif %}
+				data-ec-confirmer="Créer {{ nb_valides }} compte{{ nb_valides|pluralize }} ?{% if nb_erreurs %} Les {{ nb_erreurs }} ligne{{ nb_erreurs|pluralize }} en erreur ne {% if nb_erreurs > 1 %}seront{% else %}sera{% endif %} pas importée{{ nb_erreurs|pluralize }}.{% endif %}" data-ec-confirmer-bouton="Créer"><i class="bi bi-check-lg"></i>Créer {{ nb_valides }} {% if nb_valides > 1 %}{{ t.noms }}{% else %}{{ t.nom }}{% endif %}</button>
+			<button type="submit" name="action" value="retoucher" class="btn btn-outline-primary"><i class="bi bi-pencil-square"></i>Compléter dans la page d'ajout</button>
+		</div>
+	</div>
+	<div class="ec-notes-cadre ec-cadre-ajuste">
+		<table class="table align-middle mb-0 ec-tableau-notes ec-tableau-gestion ec-tableau-import">
+			<thead>
+				<tr>
+					<th scope="col" class="text-center">Ligne</th>
+					<th scope="col">Nom</th>
+					<th scope="col">Prénom</th>
+					{% if t.cle == 'eleves' %}<th scope="col">Classe</th>{% else %}<th scope="col">Matières</th><th scope="col">Classes</th>{% endif %}
+					<th scope="col">Identifiant</th>
+					<th scope="col">Mot de passe</th>
+					{% if 'email' in colonnes %}<th scope="col">E-mail</th>{% endif %}
+					{% if 'lv1' in colonnes %}<th scope="col">LV1</th>{% endif %}
+					{% if 'lv2' in colonnes %}<th scope="col">LV2</th>{% endif %}
+					{% if 'ddn' in colonnes or 'ldn' in colonnes %}<th scope="col">Naissance</th>{% endif %}
+					{% if 'ine' in colonnes %}<th scope="col">INE</th>{% endif %}
+					<th scope="col">État</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for r in resultats %}{% with v=r.valeurs %}
+				<tr class="{% if not r.valide %}ec-ligne-erreur{% endif %}">
+					<td class="text-center text-body-secondary small">{{ r.numero }}</td>
+					<td class="fw-semibold">{{ v.nom|upper }}</td>
+					<td>{{ v.prenom|title }}</td>
+					{% if t.cle == 'eleves' %}<td>{{ v.classe.nom|default:"–" }}</td>
+					{% else %}<td class="small">{% for m in v.matieres %}{{ m.nom|title }}{% if not forloop.last %}, {% endif %}{% empty %}–{% endfor %}</td><td class="small">{% for c in v.classes %}{{ c.nom }}{% if not forloop.last %}, {% endif %}{% empty %}–{% endfor %}</td>{% endif %}
+					<td class="small">{{ v.identifiant }}</td>
+					<td class="small">{% if v.motdepasse %}<span title="Fourni par le fichier">••••••</span>{% else %}<span class="text-body-secondary">à générer</span>{% endif %}</td>
+					{% if 'email' in colonnes %}<td class="small">{{ v.email }}</td>{% endif %}
+					{% if 'lv1' in colonnes %}<td>{% if v.lv1 %}{{ v.lv1.nom|title }}{% endif %}</td>{% endif %}
+					{% if 'lv2' in colonnes %}<td>{% if v.lv2 %}{{ v.lv2.nom|title }}{% endif %}</td>{% endif %}
+					{% if 'ddn' in colonnes or 'ldn' in colonnes %}<td class="small text-nowrap">{% if v.ddn %}{{ v.ddn|date:"d/m/Y" }}{% endif %}{% if v.ldn %}{% if v.ddn %} · {% endif %}{{ v.ldn }}{% endif %}</td>{% endif %}
+					{% if 'ine' in colonnes %}<td class="small">{{ v.ine }}</td>{% endif %}
+					<td class="small">
+						{% if r.valide %}<span class="text-success-emphasis"><i class="bi bi-check-lg me-1"></i>prêt</span>{% endif %}
+						{% for erreur in r.erreurs %}<div class="text-danger-emphasis"><i class="bi bi-x-circle me-1"></i>{{ erreur }}</div>{% endfor %}
+						{% for remarque in r.remarques %}<div class="text-body-secondary">{{ remarque }}</div>{% endfor %}
+					</td>
+				</tr>
+				{% endwith %}{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>

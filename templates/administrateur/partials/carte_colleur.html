@@ -1,0 +1,21 @@
+{% comment %}Carte d'un colleur dans comptes_formulaire.html (ColleurForm ; form.compte : le colleur modifié, sinon ajout).{% endcomment %}<section class="card ec-carte-compte" data-ec-carte>
+	<div class="card-header d-flex align-items-center gap-2">
+		<h2 class="h6 mb-0 flex-grow-1">{% if form.compte %}{{ form.compte }}{% else %}Nouveau colleur <span data-ec-numero>{{ numero }}</span>{% endif %}</h2>
+		{% if not form.compte %}<button type="button" class="btn-close" data-ec-retirer-compte title="Retirer cette carte" aria-label="Retirer cette carte" data-ec-js></button>{% endif %}
+	</div>
+	<div class="card-body ec-champs-compte">
+		{% include "partials/formulaire/erreurs.html" with errors=form.non_field_errors %}
+		<div class="row g-3">
+			<div class="col-sm-6 col-xl-3">{{ form.last_name.as_field_group }}</div>
+			<div class="col-sm-6 col-xl-3">{{ form.first_name.as_field_group }}</div>
+			<div class="col-sm-6 col-xl-3">{{ form.username.as_field_group }}</div>
+			<div class="col-sm-6 col-xl-3">{{ form.password.as_field_group }}</div>
+			<div class="col-sm-6 col-xl-3">{{ form.email.as_field_group }}</div>
+			<div class="col-sm-6 col-xl-3">{{ form.grade.as_field_group }}</div>
+			<div class="col-sm-6 col-xl-3">{{ form.etablissement.as_field_group }}</div>
+			<div class="col-sm-6 col-xl-3 d-flex align-items-end">{{ form.is_active.as_field_group }}</div>
+			<div class="col-md-6">{{ form.matiere.as_field_group }}</div>
+			<div class="col-md-6">{{ form.classe.as_field_group }}</div>
+		</div>
+	</div>
+</section>

@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% comment %}
+Import d'élèves ou de colleurs, étape 2 (administrateur/importation.py) : dans la marge, la colonne
+du fichier de chaque information (devinée d'après les en-têtes) ; à droite, l'aperçu des comptes,
+rechargé par htmx à chaque changement (partials/import_tableau.html), et les deux issues.
+{% endcomment %}
+{% block title %}Importer des {{ t.noms }} · e-colle{% endblock %}
+{% block body %}
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_admin' %}">Administration</a></li>
+		<li class="breadcrumb-item"><a href="{% url t.url_liste %}">{{ t.noms|capfirst }}</a></li>
+		<li class="breadcrumb-item"><a href="{% url t.url_depot %}">Importer</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Aperçu</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Importer des {{ t.noms }}</h1>
+		<p class="ec-sous-titre">Fichier {{ fichier }} · {{ resultats|length }} ligne{{ resultats|length|pluralize }}. Vérifiez les colonnes, puis l'aperçu.</p>
+	</div>
+</div>
+<form method="post" action="{% url t.url_apercu %}" class="row g-4 align-items-start"
+	hx-get="{% url t.url_apercu %}" hx-trigger="change" hx-target="#import-apercu" hx-swap="outerHTML" hx-sync="this:replace">
+	{% csrf_token %}
+	<aside class="col-lg-auto ec-gestion-marge">
+		<div class="ec-notes-cote">
+			<section class="card ec-carte-formulaire">
+				<div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-layout-three-columns me-2"></i>Colonnes du fichier</h2></div>
+				<div class="card-body ec-colonnes-import">
+					{{ form }}
+					<button type="submit" formmethod="get" class="btn btn-sm btn-outline-secondary" data-ec-sans-js><i class="bi bi-arrow-repeat"></i>Mettre à jour l'aperçu</button>
+				</div>
+			</section>
+			<p class="small mt-2"><a href="{% url t.url_depot %}"><i class="bi bi-arrow-left me-1"></i>Déposer un autre fichier</a></p>
+		</div>
+	</aside>
+	<div class="col-lg ec-gestion-colonne">
+		{% include 'administrateur/partials/import_tableau.html' %}
+	</div>
+</form>
+{% endblock %}

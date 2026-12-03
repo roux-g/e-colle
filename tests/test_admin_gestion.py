@@ -168,7 +168,8 @@ class GestionTests(TestAvecDonnees):
             archive.writestr("{}_{}.jpg".format(eleve.user.last_name, eleve.user.first_name), b"pas une image")
             archive.writestr("dossier/", b"")
         fichier = SimpleUploadedFile("photos.zip", tampon.getvalue(), content_type="application/zip")
-        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media),                 mock.patch("administrateur.forms.MEDIA_ROOT", media):
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media), \
+                mock.patch("administrateur.forms.MEDIA_ROOT", media):
             reponse = self.client.post(url, {"fichier": fichier}, follow=True)
             self.assertContains(reponse, "1 photo importée pour la classe MPSI.")
             self.assertContains(reponse, "INCONNU_Personne.png")
