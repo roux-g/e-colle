@@ -572,11 +572,13 @@ remet p.martin en maths.
   d'élèves fictifs remplace ceux-ci.
 - **Résultats** (colleur et secrétariat) : sur grand écran, la marge prend la largeur de son plus
   large contenu (bouton de la matière, bascule de l'ordre, listes du secrétariat : environ 300 px
-  au lieu du quart ou du tiers de l'écran) ; la période et le texte des exports s'y plient
+  au lieu du quart ou du tiers de l'écran) ; la période et les exports s'y plient
   (`contain: inline-size`), les légendes ne flottent plus (le `float` de Bootstrap faussait le
   calcul). En dessous de 992 px, inchangé (marge au-dessus, pleine largeur).
 - **Notifications flottantes** : une nouvelle notification remplace celles déjà affichées au lieu
   de s'empiler (`ecolle.js`, section 4) ; les messages d'une même réponse restent affichés ensemble.
+- Textes explicatifs retirés sous la case « Rester connecté » et sous les boutons d'export des
+  résultats.
 
 Tests : `tests/test_securite.py` (« Rester connecté »), `tests/test_notes_eleve.py` (dates de
 l'agenda), `tests/test_prevues.py` (élèves fictifs).

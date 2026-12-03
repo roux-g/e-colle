@@ -526,7 +526,7 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-resultats-zone, .ec-resultats-colonne { min-width: 0; }
 /* marge ajustée à son plus large contenu (bouton de la matière, bascule de l'ordre, listes du
    secrétariat) : les légendes ne flottent pas (Bootstrap : float + width 100 %, qui fausse le calcul
-   de la largeur) ; la période et le texte des exports se plient à la largeur des autres blocs. */
+   de la largeur) ; la période et les exports se plient à la largeur des autres blocs. */
 .ec-resultats-marge legend { float: none; width: auto; }
 @media (min-width: 992px) {
 	.ec-resultats-marge { max-width: 22rem; }
