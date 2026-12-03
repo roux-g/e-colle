@@ -195,7 +195,8 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   `0036_colleprevue_decalagegroupes` (création de tables pour les colles prévues des colleurs),
   `0037_colleur_preferences` (préférences des colleurs pour le tableau des notes : ajout de
   colonnes avec valeur par défaut), `0038_colleur_derniere_matiere` (dernière matière choisie par
-  un colleur : ajout d'une colonne vide) : aucune perte de données, appliquées par
+  un colleur : ajout d'une colonne vide), `0039_colleprevue_fictifs` (nombre d'élèves fictifs d'une
+  colle prévue : ajout d'une colonne à 0) : aucune perte de données, appliquées par
   `python3 manage.py migrate`.
 - Fichiers statiques : tout est dans `public/` (servi directement par Apache), pas de
   `collectstatic`. Le dossier `public/ckeditor/` a disparu.
@@ -203,7 +204,9 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   - nouveaux réglages facultatifs, avec valeur par défaut dans `config_default.py` : `HTTPS`
     (mettre `True` si le site est en HTTPS : cookies réservés au HTTPS), `SECURE_HSTS_SECONDS`
     (HSTS, seulement avec `HTTPS = True`), `DUREE_SESSION_WEB` (12 h par défaut : les sessions
-    ouvertes dans le navigateur ne durent plus un an ; l'application mobile n'est pas concernée) ;
+    ouvertes dans le navigateur ne durent plus un an ; l'application mobile n'est pas concernée),
+    `DUREE_SESSION_LONGUE` (un an par défaut : durée d'une session ouverte avec la case « Rester
+    connecté » de la page de connexion, repoussée à chaque visite ; `0` retire la case) ;
   - `python3 manage.py check --deploy` signale en plus une clé secrète restée celle du dépôt
     (`ecolle.W001`), `HTTPS = False` (`ecolle.W002`) et un mot de passe initial jamais changé pour
     `admin` ou `Secrétariat` (`ecolle.W003`) : traiter ces avertissements ;

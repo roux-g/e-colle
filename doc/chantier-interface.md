@@ -26,6 +26,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | — | Résultats d'une classe (colleur et secrétariat, hors lots) | fait | « Résultats : nouvelle page, exports CSV corrigé et Excel » ; calcul et exports communs (`accueil/resultats.py`, `accueil/exports.py`), gabarits `partials/resultats/` |
 | — | Paramètres du tableau des notes (colleur, hors lots) | fait | « Tableau des notes : paramètres du colleur… » ; préférences sur `Colleur` (migration `0037`), colonne « Ramassée » déduite des ramassages (`colleur/notes.py`) |
 | — | Colleurs de plusieurs matières (hors lots) | fait | « Colleurs de plusieurs matières… » ; choix de la matière par bouton (barre, notes, résultats), mémorisée (migration `0038`), colles individuelles hors 20 min (`colleur/declaration.py`) |
+| — | Correctifs et retouches (hors lots) | fait | « Rester connecté, agenda de l'élève, élèves fictifs… » ; case « Rester connecté », agenda de l'élève réécrit (dates sous SQLite), duplication des élèves fictifs (migration `0039`), marge des résultats ajustée, notifications qui ne s'empilent plus |
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
 | 5 | Gestion par l'administrateur | à faire | |

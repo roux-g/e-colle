@@ -84,7 +84,9 @@
 	/* ---------- 4. Notifications flottantes ----------
 	   Les messages Django d'une réponse htmx arrivent déjà mis en forme dans #ec-toasts
 	   (templates/partials/notifications.html) ; ecolle.notifier() crée la même chose en JavaScript.
-	   Les erreurs et alertes restent affichées jusqu'à leur fermeture, les autres disparaissent seules. */
+	   Les erreurs et alertes restent affichées jusqu'à leur fermeture, les autres disparaissent seules.
+	   Une nouvelle notification remplace celles déjà affichées (elles ne s'empilent pas) ; les messages
+	   d'une même réponse s'affichent ensemble. */
 	var zoneToasts = document.getElementById('ec-toasts');
 	var ICONES = { succes: 'bi-check-circle', info: 'bi-info-circle', alerte: 'bi-exclamation-triangle', erreur: 'bi-exclamation-triangle' };
 
@@ -92,7 +94,18 @@
 		if (!zoneToasts || !window.bootstrap) {
 			return;
 		}
-		zoneToasts.querySelectorAll('.toast:not(.ec-affiche)').forEach(function (toast) {
+		var nouveaux = zoneToasts.querySelectorAll('.toast:not(.ec-affiche)');
+		if (!nouveaux.length) {
+			return;
+		}
+		zoneToasts.querySelectorAll('.toast.ec-affiche').forEach(function (ancien) {
+			var instance = bootstrap.Toast.getInstance(ancien);
+			if (instance) {
+				instance.dispose();
+			}
+			ancien.remove();
+		});
+		nouveaux.forEach(function (toast) {
 			toast.classList.add('ec-affiche');
 			toast.addEventListener('hidden.bs.toast', function () { toast.remove(); });
 			bootstrap.Toast.getOrCreateInstance(toast, { delay: 6000 }).show();

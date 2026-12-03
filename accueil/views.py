@@ -12,6 +12,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from accueil import messagerie
 from accueil.models import Classe, Colleur, Message, Destinataire, Config, Prof
 from accueil.htmx import est_htmx, rendre, rediriger
+from accueil.securite import rester_connecte
 from accueil.texte_riche import apercu, citer
 from accueil.forms import (ConnexionForm, EcrireForm, ThemeForm, AdresseForm, MotDePasseForm, RangsForm,
 	DroitsClasseForm, regles_mot_de_passe)
@@ -58,6 +59,8 @@ def home(request):
 			and (not user.colleur or user.colleur.matieres.exists()))
 		if autorise:
 			login(request, user)
+			if form.cleaned_data.get('rester_connecte'):
+				rester_connecte(request, user)
 			if user.colleur:
 				request.session['matiere'] = user.colleur.matiere_par_defaut().pk  # la dernière utilisée
 			reponse = redirection_role(request, user)

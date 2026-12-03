@@ -6,6 +6,7 @@ from django.db.models.functions import Coalesce
 from datetime import date, timedelta
 from django.forms.widgets import SelectDateWidget
 from django.core.exceptions import ValidationError
+from accueil.forms import ResterConnecteMixin
 from xml.etree import ElementTree as etree
 from ecolle.settings import RESOURCES_ROOT, MEDIA_ROOT, IMAGEMAGICK, HEURE_DEBUT, HEURE_FIN, INTERVALLE
 from os.path import isfile,join
@@ -45,7 +46,7 @@ class CustomMultipleChoiceField(forms.ModelMultipleChoiceField):
     def label_from_instance(*args,**kwargs):
         return ""
 
-class ColleurConnexionForm(forms.Form):
+class ColleurConnexionForm(ResterConnecteMixin, forms.Form):
         username = forms.CharField(label="Identifiant")
         password = forms.CharField(label="Mot de passe",widget=forms.PasswordInput)
             

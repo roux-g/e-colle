@@ -1,7 +1,10 @@
 """Page des notes de l'élève (fusion des anciennes pages « Bilan » et « Notes ») : filtres par période
 et par matière, colonnes masquées, réponses htmx ; rubriques du menu de l'élève masquées quand
 elles sont vides ; formats inchangés pour l'application mobile."""
+from datetime import date
+
 from django.test import Client
+from django.utils.formats import date_format
 from django.urls import reverse
 
 from accueil.models import Colle, Matiere, Note, Planche, Prof, Programme, Semaine, User
@@ -204,6 +207,18 @@ class MenuEleveTests(TestAvecDonnees):
         classe.save()
         self.assertEqual(len(Colle.objects.agendaEleve(self.eleve)), 1)
         self.assertEqual(self.client.get(reverse("agenda_eleve")).status_code, 200)
+
+    def test_agenda_dates(self):
+        """Agenda : la date de chaque colle est une vraie date (SQLite la renvoie en texte), affichée
+        et triée ; colonne Programme masquée sans programme."""
+        colles = Colle.objects.agendaEleve(self.eleve)
+        self.assertTrue(colles)
+        self.assertTrue(all(isinstance(c["jour"], date) for c in colles))
+        self.assertEqual([c["jour"] for c in colles], sorted(c["jour"] for c in colles))
+        reponse = self.client.get(reverse("agenda_eleve"))
+        self.assertContains(reponse, date_format(colles[0]["jour"], "l j F"))
+        self.assertContains(reponse, "ec-cadre-ajuste")
+        self.assertEqual(reponse.context["avec_programmes"], any(c["titre"] or c["fichier"] or c["detail"] for c in colles))
 
     def test_pages_masquees_restent_accessibles(self):
         Colle.objects.filter(creneau__classe=self.eleve.classe).delete()

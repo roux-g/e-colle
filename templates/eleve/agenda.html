@@ -1,33 +1,61 @@
-{% extends 'eleve/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
 {% load customfilter %}
+{% comment %}
+Agenda de l'élève (eleve.views.agenda, données de Colle.objects.agendaEleve) : colles du colloscope
+et planches réservées, depuis quatre semaines. Même présentation que l'agenda du colleur
+(colleur/agenda.html) : colles passées grisées, colle du jour mise en évidence, colonne Programme
+masquée si aucun programme n'est chargé.
+{% endcomment %}
+{% block title %}Agenda · e-colle{% endblock %}
 {% block body %}
-{% get_mathjax as latex %}
-<table class="accueil"><tr><td>Agenda</td></tr></table>
-<table class="tableausimple">
-<tr class="entete">
-	<td>Date</td>
-	<td>Heure</td>
-	<td>Matiere</td>
-	<td>Colleur</td>
-	<td>Programme</td>
-	<td>Salle</td>
-</tr>
-{% for colle in colles %}
-<tr>
-	<td>{{colle.jour|date:"l j F"}}</td>
-	<td>{{colle.heure|heure}}</td>
-	<td style="background-color:{% if colle.jour < jour.weekday %}grey{% else %}{{colle.couleur}}{% endif %}">{{colle.nom_matiere}}</td>
-	<td>{{colle.prenom|title}} {{colle.nom|upper}}</td>
-	<td>{% if colle.fichier %}<a href="{{media_url}}{{colle.fichier}}">{{colle.titre|title}}</a>{% else %}{% if colle.titre %}{{ colle.titre }}{% endif %}{% endif %}{% if colle.detail %}<div class="popup">{% if latex %}{{colle.detail}}{% else %}{{colle.detail|linebreaksbr}}{% endif %}</div>{% endif %}</td>
-	<td>{% if colle.salle %}{{colle.salle}}{% endif %}</td>
-</tr>
-{% endfor %}
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_eleve' %}">Accueil</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Agenda</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Mon agenda</h1>
+		<p class="ec-sous-titre">Mes colles et planches, depuis quatre semaines</p>
+	</div>
+</div>
+{% if colles %}
+<div class="ec-notes-cadre ec-cadre-ajuste">
+<table class="table table-sm align-middle mb-0 ec-tableau-notes ec-agenda">
+	<thead>
+		<tr>
+			<th scope="col">Date</th>
+			<th scope="col" class="text-center">Heure</th>
+			<th scope="col">Matière</th>
+			<th scope="col">Colleur</th>
+			{% if avec_programmes %}<th scope="col">Programme</th>{% endif %}
+			<th scope="col" class="text-center">Salle</th>
+		</tr>
+	</thead>
+	<tbody>
+	{% for colle in colles %}
+		<tr class="{% ifchanged colle.numero %}{% if not forloop.first %}ec-debut-semaine{% endif %}{% endifchanged %}{% if colle.jour == aujourdhui %} ec-aujourdhui{% elif colle.jour < aujourdhui %} ec-passee{% endif %}">
+			<td class="text-nowrap"><span class="d-none d-sm-inline">{{ colle.jour|date:"l j F" }}</span><span class="d-sm-none">{{ colle.jour|date:"d/m" }}</span>{% if colle.jour == aujourdhui %} <span class="badge text-bg-primary">aujourd'hui</span>{% endif %}</td>
+			<td class="text-nowrap text-center">{{ colle.heure|heure }}</td>
+			<td class="text-nowrap"><span class="ec-puce" style="background:{{ colle.couleur }}"></span> {{ colle.nom_matiere|title }}</td>
+			<td class="text-nowrap">{{ colle.prenom|title }} {{ colle.nom|upper }}</td>
+			{% if avec_programmes %}<td>
+				{% if colle.fichier %}<a href="{{ colle.fichier|media }}">{{ colle.titre|default:"Programme" }}</a>{% elif colle.titre %}{{ colle.titre }}{% endif %}
+				{% if colle.detail %}<details class="ec-details"><summary>Détails</summary><div class="small">{{ colle.detail|linebreaksbr }}</div></details>{% endif %}
+			</td>{% endif %}
+			<td class="text-center">{{ colle.salle|default_if_none:'' }}</td>
+		</tr>
+	{% endfor %}
+	</tbody>
 </table>
+</div>
+{% else %}
+<div class="card"><div class="card-body text-body-secondary">
+	<i class="bi bi-calendar-x me-2"></i>Aucune colle à venir ni récente dans le colloscope.
+</div></div>
+{% endif %}
 {% endblock %}
 {% block javascript %}
-{% get_mathjax as latex %}
-{% if latex %}
-{% include "mathjax.html" %}
-{% endif %}
+{% get_mathjax as latex %}{% if latex %}{% include "mathjax.html" %}{% endif %}
 {% endblock %}

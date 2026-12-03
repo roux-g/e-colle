@@ -43,7 +43,8 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 6000000
 CHEMINVERSECOLLE = path.dirname(path.dirname(__file__))
 
 SESSION_COOKIE_AGE = 31536000 # cookie de session valable un an, pour éviter les deconnexions intempestives de l'app mobile.
-# les sessions ouvertes depuis le navigateur sont raccourcies à DUREE_SESSION_WEB (accueil/apps.py)
+# les sessions ouvertes depuis le navigateur sont raccourcies à DUREE_SESSION_WEB (accueil/apps.py),
+# ou à DUREE_SESSION_LONGUE avec la case « Rester connecté » (accueil/securite.py)
 
 # Sécurité (voir doc/securite.md). Réglages HTTPS, SECURE_HSTS_SECONDS et DUREE_SESSION_WEB : config.py
 SESSION_COOKIE_SECURE = HTTPS
@@ -149,6 +150,7 @@ MIDDLEWARE = (
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'accueil.securite.SessionLongueMiddleware',  # « Rester connecté » : expiration repoussée à chaque visite
     'django.contrib.messages.middleware.MessageMiddleware',
     'accueil.htmx.HtmxMiddleware',  # après MessageMiddleware : notifications des réponses htmx
     'django.middleware.clickjacking.XFrameOptionsMiddleware',

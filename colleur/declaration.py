@@ -292,7 +292,10 @@ class Declaration:
             initial_eleves = self.initial_eleves_depuis_notes()
         # élèves affichés : 3 pour une colle de groupe ; 1 pour une colle individuelle (ou autant
         # que de notes déjà enregistrées sur ce créneau, pour n'en perdre aucune)
-        self.nb_blocs = max(1, len(self.notes)) if self.individuelle else NB_ELEVES
+        # (ou autant que d'élèves de la colle prévue que l'on note, élèves fictifs compris)
+        self.nb_blocs = NB_ELEVES
+        if self.individuelle:
+            self.nb_blocs = max(1, len(self.notes), len(initial_eleves or []) if prevue is not None else 0)
         semaine = Semaine.objects.filter(numero=initial.get("semaine")).first() if initial.get("semaine") else None
         self.semestre_initial = semestre(classe, semaine, self.semestre2)
         self.suggere = False  # groupe (ou élève) proposé d'après le colloscope
@@ -449,11 +452,14 @@ class Declaration:
         supprimees = [n for pk, n in existants.items() if pk not in gardees]
         for note in supprimees:
             note.delete()
-        # la colle est notée : les colles prévues de ce créneau (lot 1d) n'ont plus lieu d'être
-        CollePrevue.objects.filter(colleur=self.colleur, classe=self.classe, matiere=self.matiere,
-                                   semaine=donnees["semaine"], jour=donnees["jour"], heure=donnees["heure"]).delete()
+        # la colle est notée : la colle prévue (lot 1d) que l'on notait n'a plus lieu d'être (les autres
+        # colles prévues du créneau, par exemple ses élèves fictifs, restent à noter) ; une colle
+        # déclarée sans colle prévue remplace celles de son créneau
         if self.prevue is not None:
             CollePrevue.objects.filter(pk=self.prevue.pk, colleur=self.colleur).delete()
+        else:
+            CollePrevue.objects.filter(colleur=self.colleur, classe=self.classe, matiere=self.matiere,
+                                       semaine=donnees["semaine"], jour=donnees["jour"], heure=donnees["heure"]).delete()
         self.resultat = (creees, modifiees, len(supprimees))
         return self.resultat
 

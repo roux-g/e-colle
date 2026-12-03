@@ -7,7 +7,9 @@ class CollePrevue(models.Model):
     ni dans le ramassage, ni dans les moyennes, et n'est visible ni des élèves ni de l'application
     mobile), ni une colle du colloscope. Noter la colle crée les notes et supprime la colle prévue.
 
-    Les élèves sont ceux du groupe (`groupe`), ou à défaut la liste `eleves` (colle sans groupe)."""
+    Les élèves sont ceux du groupe (`groupe`), ou à défaut la liste `eleves` (colle sans groupe), plus
+    `fictifs` élèves fictifs (notes sans élève) : la duplication d'une semaine (colleur/prevues.py)
+    remplace par des élèves fictifs les élèves qui ne forment pas un groupe complet."""
     colleur = models.ForeignKey("Colleur", related_name="collesprevues", on_delete=models.CASCADE)
     classe = models.ForeignKey("Classe", related_name="+", on_delete=models.CASCADE)
     matiere = models.ForeignKey("Matiere", related_name="+", on_delete=models.CASCADE)
@@ -16,6 +18,7 @@ class CollePrevue(models.Model):
     heure = models.PositiveSmallIntegerField()  # minutes depuis minuit, comme Note.heure
     groupe = models.ForeignKey("Groupe", related_name="+", null=True, blank=True, on_delete=models.SET_NULL)
     eleves = models.ManyToManyField("Eleve", related_name="+", blank=True)
+    fictifs = models.PositiveSmallIntegerField(default=0)  # nombre d'élèves fictifs
 
     class Meta:
         ordering = ["semaine__lundi", "jour", "heure"]

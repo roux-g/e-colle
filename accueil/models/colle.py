@@ -8,6 +8,17 @@ from .config import Config
 from django.db.models import Count
 from datetime import date, timedelta, datetime, time, timezone
 from ecolle.settings import BDD
+from django.utils.dateparse import parse_date
+
+
+def _en_dates(lignes, *cles):
+    """Dates d'un résultat SQL brut : SQLite les renvoie en texte (« 2026-12-03 »), les autres bases
+    en `date`. Convertit en place les colonnes `cles` des lignes et renvoie les lignes."""
+    for ligne in lignes:
+        for cle in cles:
+            if isinstance(ligne.get(cle), str):
+                ligne[cle] = parse_date(ligne[cle])
+    return lignes
 
 
 def group_concat(arg):
@@ -285,7 +296,8 @@ class ColleManager(models.Manager):
         with connection.cursor() as cursor:
             cursor.execute(requete2,(eleve.pk,))
             colles2 = dictfetchall(cursor)
-        return sorted(colles + colles2, key = lambda x:(x['numero'], x['jour'],x['heure']))
+        colles = _en_dates(colles + colles2, "lundi", "jour")
+        return sorted(colles, key = lambda x:(x['numero'], x['jour'],x['heure']))
 
     def agendaEleveApp(self,eleve):
         if eleve.classe.semestres:

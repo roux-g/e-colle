@@ -20,13 +20,20 @@
 					<label class="form-label" for="{{ form.username.id_for_label }}">Identifiant</label>
 					<input class="form-control form-control-lg" type="text" name="{{ form.username.html_name }}" id="{{ form.username.id_for_label }}" value="{{ form.username.value|default_if_none:'' }}" autocomplete="username" autocapitalize="none" spellcheck="false" required{% if form.username.field.widget.attrs.readonly %} readonly{% else %} autofocus{% endif %}>
 				</div>
-				<div class="mb-4">
+				<div class="{% if form.rester_connecte %}mb-3{% else %}mb-4{% endif %}">
 					<label class="form-label" for="{{ form.password.id_for_label }}">Mot de passe</label>
 					<div class="input-group input-group-lg">
 						<input class="form-control" type="password" name="{{ form.password.html_name }}" id="{{ form.password.id_for_label }}" autocomplete="current-password" required{% if form.username.field.widget.attrs.readonly %} autofocus{% endif %}>
 						<button class="btn btn-outline-secondary" type="button" data-ec-voir-mdp="{{ form.password.id_for_label }}" title="Afficher le mot de passe" aria-label="Afficher le mot de passe"><i class="bi bi-eye"></i></button>
 					</div>
 				</div>
+				{% if form.rester_connecte %}
+				<div class="form-check mb-4">
+					<input class="form-check-input" type="checkbox" name="{{ form.rester_connecte.html_name }}" id="{{ form.rester_connecte.id_for_label }}" aria-describedby="aide-rester-connecte"{% if form.rester_connecte.value %} checked{% endif %}>
+					<label class="form-check-label" for="{{ form.rester_connecte.id_for_label }}">Rester connecté</label>
+					<div class="form-text" id="aide-rester-connecte">Inutile alors de ressaisir le mot de passe sur cet appareil. À éviter sur un ordinateur partagé.</div>
+				</div>
+				{% endif %}
 				<button class="btn btn-primary btn-lg w-100" type="submit">Se connecter</button>
 			</form>
 			{% block apres_formulaire %}{% endblock %}

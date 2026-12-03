@@ -3,6 +3,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login
 from eleve.forms import EleveConnexionForm, MatiereForm, CopieForm, PlancheForm, FiltreNotesForm, nom_matiere
 from accueil.htmx import rendre
+from accueil.securite import rester_connecte
 from accueil.semaines import donnees_semaines, periode_par_defaut
 from urllib.parse import urlencode
 from colleur.forms import SemaineForm
@@ -33,6 +34,8 @@ def connec(request):
 		user = authenticate(username=form.cleaned_data['username'],password=form.cleaned_data['password'])
 		if user and user.is_active and user.eleve:
 			login(request,user)
+			if form.cleaned_data.get('rester_connecte'):
+				rester_connecte(request, user)
 			return redirect('action_eleve')
 		else:
 			error = True
@@ -136,10 +139,12 @@ def colloscope(request):
 
 @user_passes_test(is_eleve, login_url='accueil')
 def agenda(request):
-	"""Renvoie la page de la vue de consultation de l'agenda"""
-	jour=date.today()
-	eleve=request.user.eleve
-	return render(request,"eleve/agenda.html",{'colles':Colle.objects.agendaEleve(eleve),'media_url':MEDIA_URL,'jour':jour})
+	"""Agenda de l'élève : ses colles (colloscope) et planches, depuis quatre semaines."""
+	colles = Colle.objects.agendaEleve(request.user.eleve)
+	# colonne Programme masquée si aucune ligne n'a de programme (titre, fichier ou détail)
+	avec_programmes = any(colle.get(cle) for colle in colles for cle in ('titre', 'fichier', 'detail'))
+	return render(request, "eleve/agenda.html", {'colles': colles, 'aujourdhui': date.today(),
+		'avec_programmes': avec_programmes})
 
 @user_passes_test(is_eleve, login_url='accueil')
 def colloscopePdf(request,id_semin,id_semax):

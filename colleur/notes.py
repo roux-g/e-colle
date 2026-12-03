@@ -13,7 +13,7 @@ from django.db import transaction
 
 from accueil.models import CollePrevue, Decompte, Eleve, Groupe, Note, Programme, Ramassage, Semaine
 
-from .prevues import eleves_prevue
+from .prevues import places_prevue
 from .declaration import (FICTIF, NB_ELEVES, NN, individuelle, eleves_classe, groupes_par_semestre, lire_note, nom_eleve,
                           numero_semestre2, semestre, texte_note)
 
@@ -91,13 +91,14 @@ def tableau(colleur, classe, matiere, avec_ramassage=False):
     elements = []
     for note in notes:
         groupe = groupe_de(note, semestre(classe, note.semaine, semestre2))
-        elements.append({"note": note, "prevue": None, "eleve": note.eleve, "semaine": note.semaine,
+        elements.append({"note": note, "prevue": None, "eleve": note.eleve, "cle": None, "semaine": note.semaine,
                          "date": note.date_colle, "heure": note.heure, "rattrapee": note.rattrapee,
                          "groupe": groupe, "bloc": ("g", groupe.pk if groupe else None)})
     for prevue in CollePrevue.objects.filter(colleur=colleur, classe=classe, matiere=matiere) \
             .select_related("semaine", "classe", "matiere", "groupe"):
-        for eleve in eleves_prevue(prevue) or [None]:
-            elements.append({"note": None, "prevue": prevue, "eleve": eleve, "semaine": prevue.semaine,
+        # places de la colle prévue : élèves puis élèves fictifs (clé None : colle sans élève)
+        for cle, eleve in places_prevue(prevue) or [(None, None)]:
+            elements.append({"note": None, "prevue": prevue, "eleve": eleve, "cle": cle, "semaine": prevue.semaine,
                              "date": prevue.semaine.lundi + timedelta(days=prevue.jour), "heure": prevue.heure,
                              "rattrapee": False, "groupe": prevue.groupe, "bloc": ("p", prevue.pk)})
     elements.sort(key=lambda e: (-e["semaine"].numero, e["date"], e["heure"], e["prevue"] is not None,
@@ -114,7 +115,7 @@ def tableau(colleur, classe, matiere, avec_ramassage=False):
                 elements_groupe = list(elements_groupe)
                 for i, element in enumerate(elements_groupe):
                     note = element["note"]
-                    ligne = {"note": note, "prevue": element["prevue"], "eleve": element["eleve"],
+                    ligne = {"note": note, "prevue": element["prevue"], "eleve": element["eleve"], "cle": element["cle"],
                              "texte": texte_note(note.note) if note else "", "paire": numero % 2 == 1,
                              "ramassage": ramassees.get(note.pk) if note else None}
                     if premiere_semaine:
@@ -126,8 +127,6 @@ def tableau(colleur, classe, matiere, avec_ramassage=False):
                                           "virtuelle": all(e["prevue"] is not None for e in elements_colle)}
                     if i == 0:
                         ligne["groupe"] = {"groupe": element["groupe"], "lignes": len(elements_groupe)}
-                        if element["prevue"] is not None:  # première ligne d'une colle prévue
-                            ligne["eleves_prevue"] = [e["eleve"] for e in elements_groupe if e["eleve"]]
                     premiere_semaine = premiere_colle = False
                     lignes.append(ligne)
     return lignes, avec_groupes, bool(programmes)

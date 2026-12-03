@@ -542,10 +542,50 @@ Données de démonstration : p.martin colle aussi en **informatique en MPSI**, m
 Tests : `tests/test_matieres.py` ; l'aide de connexion des tests (`TestAvecDonnees.connecter`)
 remet p.martin en maths.
 
+## 22. Correctifs et retouches (hors lots, commit « Rester connecté, agenda de l'élève, élèves fictifs… »)
+
+- **« Rester connecté »** (page de connexion unique et anciennes pages colleur / élève) : case
+  décochée par défaut ; cochée, la session dure `DUREE_SESSION_LONGUE` (un an par défaut, réglage
+  de `config_default.py`, `0` pour retirer la case) au lieu de `DUREE_SESSION_WEB` (12 h). La durée
+  repart à la première visite de chaque journée : `accueil.securite.SessionLongueMiddleware`
+  réenregistre la session (clé `rester_connecte` = date du jour), ce qui repousse l'expiration en
+  base et celle du cookie. Sans effet pour le compte `admin`. Formulaires : `ResterConnecteMixin`
+  (`accueil/forms.py`).
+- **Agenda de l'élève** (`eleve/agenda.html`, réécrit) : la colonne Date était vide sous SQLite,
+  où `Colle.objects.agendaEleve` renvoyait les dates en texte (la correction de `date_plus_jour`
+  faite pour l'agenda du colleur ne suffisait pas : l'agenda du colleur recalcule la date en
+  Python, celui de l'élève non). Les dates sont maintenant converties à la source
+  (`_en_dates`, `accueil/models/colle.py`), ce qui corrige aussi le grisé des colles passées (qui
+  comparait une date à un numéro de jour). Présentation de l'agenda du colleur : tableau centré,
+  à la largeur de son contenu, colles passées grisées, colle du jour en évidence, colonne
+  Programme masquée sans programme. L'agenda de l'application mobile (`agendaEleveApp`) est inchangé.
+- **Dupliquer une semaine** (tableau des notes du colleur, `colleur/prevues.py`) : un **groupe
+  complet** (tous ses élèves concernés par la matière sont notés à ce créneau) devient comme avant
+  un autre groupe, décalé ; **tous les autres élèves** (groupe incomplet, colle individuelle,
+  élève sans groupe, élève fictif) deviennent chacun un **élève fictif**, l'élève futur n'étant
+  pas connu. Champ `CollePrevue.fictifs` (migration `0039_colleprevue_fictifs`) : une colle prévue
+  = un groupe ou des élèves, plus des élèves fictifs. Saisie rapide (tableau, agenda) : champ
+  « Élève fictif » nommé `note-f1`, `note-f2`… (`places_prevue`, `Creneau.places`) ; la page
+  complète les propose aussi. Noter une colle prévue ne retire plus qu'elle (les élèves fictifs du
+  même créneau, dans une autre colle prévue, restent à noter) ; une colle déclarée sans colle
+  prévue remplace toujours celles de son créneau. Choisir un groupe pour une colle prévue
+  d'élèves fictifs remplace ceux-ci.
+- **Résultats** (colleur et secrétariat) : sur grand écran, la marge prend la largeur de son plus
+  large contenu (bouton de la matière, bascule de l'ordre, listes du secrétariat : environ 300 px
+  au lieu du quart ou du tiers de l'écran) ; la période et le texte des exports s'y plient
+  (`contain: inline-size`), les légendes ne flottent plus (le `float` de Bootstrap faussait le
+  calcul). En dessous de 992 px, inchangé (marge au-dessus, pleine largeur).
+- **Notifications flottantes** : une nouvelle notification remplace celles déjà affichées au lieu
+  de s'empiler (`ecolle.js`, section 4) ; les messages d'une même réponse restent affichés ensemble.
+
+Tests : `tests/test_securite.py` (« Rester connecté »), `tests/test_notes_eleve.py` (dates de
+l'agenda), `tests/test_prevues.py` (élèves fictifs).
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |
 |---|---|---|
+| `0039_colleprevue_fictifs` | `CollePrevue.fictifs` (nombre d'élèves fictifs d'une colle prévue) | aucune (ajout d'une colonne à 0) |
 | `0038_colleur_derniere_matiere` | `Colleur.derniere_matiere` (dernière matière choisie, reprise à la connexion) | aucune (ajout d'une colonne vide) |
 | `0037_colleur_preferences` | `Colleur` : `afficher_commentaires`, `afficher_ramassage`, `confirmer_suppression`, `note_par_defaut` (préférences du tableau des notes) | aucune (ajout de colonnes avec valeur par défaut) |
 | `0036_colleprevue_decalagegroupes` | tables `accueil_colleprevue` (+ `accueil_colleprevue_eleves`) et `accueil_decalagegroupes` | aucune (création de tables, rien d'existant modifié) |

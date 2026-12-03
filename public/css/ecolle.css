@@ -383,10 +383,10 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-cellule-ramassee { text-align: center; width: 1%; }
 .ec-cellule-ramassee .form-check-input:disabled { opacity: 1; pointer-events: none; }
 
-/* 3.k Agenda du colleur (colleur/agenda.html) : reprend le cadre du tableau des notes (3.j) */
+/* 3.k Agendas du colleur (colleur/agenda.html) et de l'élève (eleve/agenda.html) : reprennent le cadre du tableau des notes (3.j) */
 .ec-agenda tr.ec-passee > td:first-child { color: var(--ec-texte-doux); }
 .ec-agenda tr.ec-aujourdhui > td { --bs-table-bg: var(--ec-accent-doux); }
-.ec-agenda td:last-child { min-width: 37rem; }  /* élèves sur une ligne ; le tableau défile sur téléphone */
+.ec-agenda td.ec-agenda-cellule { min-width: 37rem; }  /* élèves sur une ligne ; le tableau défile sur téléphone */
 .ec-agenda-notes, .ec-agenda-saisie { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .9rem; }
 .ec-agenda-eleve { display: inline-flex; align-items: center; gap: .4rem; margin: 0; white-space: nowrap; }
 .ec-agenda-nom { font-size: .85rem; }
@@ -523,7 +523,15 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
    Grand tableau (une colonne par semaine) : toutes les lignes sont visibles ; trop large, il défile
    horizontalement dans son cadre, colonnes Élève, Rang, Moyenne (.ec-fixe) fixées à gauche (fond
    opaque). */
-.ec-resultats-zone { min-width: 0; }
+.ec-resultats-zone, .ec-resultats-colonne { min-width: 0; }
+/* marge ajustée à son plus large contenu (bouton de la matière, bascule de l'ordre, listes du
+   secrétariat) : les légendes ne flottent pas (Bootstrap : float + width 100 %, qui fausse le calcul
+   de la largeur) ; la période et le texte des exports se plient à la largeur des autres blocs. */
+.ec-resultats-marge legend { float: none; width: auto; }
+@media (min-width: 992px) {
+	.ec-resultats-marge { max-width: 22rem; }
+	.ec-resultats-marge .ec-periode, .ec-resultats-marge .ec-exports { contain: inline-size; }
+}
 .ec-tri .btn-check:checked + .btn { background: var(--ec-accent); border-color: var(--ec-accent); color: #fff; }
 [data-bs-theme="dark"] .ec-tri .btn-check:checked + .btn { color: #10131a; }
 .ec-exports { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--ec-bordure); }

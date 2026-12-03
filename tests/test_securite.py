@@ -151,6 +151,44 @@ class FichiersEtReglagesTests(TestAvecDonnees):
     def test_session_web_courte(self):
         self.connecter(COLLEUR)
         self.assertEqual(self.client.session.get_expiry_age(), settings.DUREE_SESSION_WEB)
+        self.assertContains(self.client.get(reverse("deconnexion"), follow=True), 'name="rester_connecte"')
+
+    def connecter_en_restant(self, username, adresse="/"):
+        from .outils import MOTS_DE_PASSE, MOT_DE_PASSE_DEMO
+        return self.client.post(adresse, {"username": username, "rester_connecte": "on",
+                                          "password": MOTS_DE_PASSE.get(username, MOT_DE_PASSE_DEMO)})
+
+    def test_rester_connecte(self):
+        """Case « Rester connecté » : session de DUREE_SESSION_LONGUE, renouvelée une fois par jour."""
+        from django.contrib.sessions.models import Session
+        from accueil.securite import RESTER_CONNECTE
+        self.assertEqual(self.connecter_en_restant(COLLEUR).status_code, 302)
+        session = self.client.session
+        self.assertEqual(session.get_expiry_age(), settings.DUREE_SESSION_LONGUE)
+        self.assertEqual(session[RESTER_CONNECTE], date.today().isoformat())
+        # le lendemain, la première visite repousse l'expiration
+        session[RESTER_CONNECTE] = (date.today() - timedelta(days=1)).isoformat()
+        session.save()
+        avant = Session.objects.get(session_key=session.session_key).expire_date
+        self.assertEqual(self.client.get(reverse("action_colleur")).status_code, 200)
+        self.assertEqual(self.client.session[RESTER_CONNECTE], date.today().isoformat())
+        self.assertGreater(Session.objects.get(session_key=session.session_key).expire_date, avant)
+        # pages de connexion par rôle (anciennes adresses) : même case
+        eleve = Eleve.objects.filter(classe__nom="MPSI").first()
+        self.client.logout()
+        self.assertEqual(self.connecter_en_restant(eleve.user.username, reverse("login_eleve")).status_code, 302)
+        self.assertEqual(self.client.session.get_expiry_age(), settings.DUREE_SESSION_LONGUE)
+
+    def test_rester_connecte_refuse_a_l_administrateur(self):
+        self.assertEqual(self.connecter_en_restant("admin").status_code, 302)
+        self.assertEqual(self.client.session.get_expiry_age(), settings.DUREE_SESSION_WEB)
+        self.assertNotIn("rester_connecte", self.client.session)
+
+    def test_rester_connecte_desactive(self):
+        with override_settings(DUREE_SESSION_LONGUE=0):
+            self.assertNotContains(self.client.get("/"), 'name="rester_connecte"')
+            self.connecter_en_restant(COLLEUR)
+            self.assertEqual(self.client.session.get_expiry_age(), settings.DUREE_SESSION_WEB)
 
     def test_entetes_securite(self):
         reponse = self.client.get("/")

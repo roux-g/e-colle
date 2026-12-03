@@ -1,12 +1,23 @@
 #-*- coding: utf-8 -*-
 from django import forms
+from django.conf import settings
 from accueil.models import Colleur, Groupe, Matiere, Destinataire, Message, Classe, Eleve, User, Prof
 from django.contrib.auth.forms import PasswordChangeForm
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from accueil.widgets import EditeurRiche
 
-class ConnexionForm(forms.Form):
+class ResterConnecteMixin:
+    """Case « Rester connecté » d'un formulaire de connexion (accueil.securite.rester_connecte) ;
+    absente si DUREE_SESSION_LONGUE vaut 0."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if settings.DUREE_SESSION_LONGUE:
+            self.fields['rester_connecte'] = forms.BooleanField(label="Rester connecté", required=False)
+
+
+class ConnexionForm(ResterConnecteMixin, forms.Form):
     username = forms.CharField(label="identifiant")
     password = forms.CharField(label="Mot de passe",
                                widget=forms.PasswordInput)

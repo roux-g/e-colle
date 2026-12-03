@@ -56,7 +56,7 @@ garder cette langue.
     nouvelle page déclenche une action par simple lien (GET), l'ajouter à `EXCLUSIONS` ;
   - `test_texte_riche`, `test_messagerie`, `test_ects`, `test_migrations` (`makemigrations --check`) ;
   - `test_securite` : contrôles d'accès corrigés par la revue de sécurité, fichiers déposés,
-    durée des sessions, en-têtes, contrôles `check --deploy` ;
+    durée des sessions (dont « Rester connecté »), en-têtes, contrôles `check --deploy` ;
   - `test_corrections` : bugs corrigés (planches, date limite des devoirs, API mobile, recherche,
     recalcul du ramassage) ;
   - `test_interface` : fondations de l'interface (rendu des formulaires, `accueil/htmx.py`,
@@ -66,7 +66,7 @@ garder cette langue.
     (lot 1c) ; `test_prevues` : semaines modèles et colles prévues (lot 1d) ;
     `test_messagerie_interface` : règles des destinataires, boîte, lecture, réponses (lot 2) ;
     `test_profil` : page « Mon compte » et bascule du thème (lot 3) ; `test_notes_eleve` : page des
-    notes de l'élève (bilan + détail, filtres) et rubriques masquées du menu de l'élève ;
+    notes de l'élève (bilan + détail, filtres), dates de son agenda et rubriques masquées du menu de l'élève ;
     `test_preferences_notes` : menu « Paramètres » du tableau des notes (colonnes Commentaire et
     Ramassée, confirmation, note par défaut) et calcul « colle ramassée » ;
     `test_resultats` : pages « Résultats » du colleur et du secrétariat, exports CSV / Excel
@@ -172,7 +172,7 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
   le bouton.
 - **Notifications** : `messages.success / info / warning / error` comme d'habitude ; après une
   requête htmx, ils deviennent des notifications flottantes (erreurs et alertes restent
-  affichées jusqu'à leur fermeture). En JavaScript : `ecolle.notifier(texte, 'succes' | 'info' |
+  affichées jusqu'à leur fermeture ; une nouvelle notification remplace les précédentes). En JavaScript : `ecolle.notifier(texte, 'succes' | 'info' |
   'alerte' | 'erreur')`. Les erreurs 403 / 404 / 500 et les coupures réseau pendant une requête
   htmx sont signalées automatiquement (`ecolle.js`, section 5).
 - **Action dangereuse** : petit formulaire POST (avec `{% csrf_token %}`) portant
@@ -267,7 +267,8 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
 - La migration historique `0022` a été modifiée (`ckeditor.fields.RichTextField` →
   `models.TextField`, même schéma en base) pour pouvoir désinstaller django-ckeditor.
 - Les migrations ajoutées ici (`0034_user_theme`, `0035_message_corps_20000`,
-  `0036_colleprevue_decalagegroupes`, `0037_colleur_preferences`, `0038_colleur_derniere_matiere`) n'existent pas dans le dépôt d'origine. Si celui-ci ajoute
+  `0036_colleprevue_decalagegroupes`, `0037_colleur_preferences`, `0038_colleur_derniere_matiere`,
+  `0039_colleprevue_fictifs`) n'existent pas dans le dépôt d'origine. Si celui-ci ajoute
   un jour ses propres `0034_…`, il faudra une migration de fusion.
 - `accueil/management/commands/nouvelle_annee.py` vide les tables en **SQL brut** : toute nouvelle
   table liée à `Semaine`, `Note`, `Colle`… doit y être ajoutée (trois variantes : PostgreSQL,
@@ -283,7 +284,15 @@ l'administrateur (`administrateur/views.py` `ferie`, `feriemodif`, `feriesuppr` 
   ses classes sont des champs de `Colleur` (menu « Paramètres » du tableau des notes) ; celles
   propres à une classe et une matière, une table à part (`DecalageGroupes`).
 - `CollePrevue` (lot 1d) n'est pas une note : ne jamais la compter dans le ramassage, les
-  moyennes ou l'API mobile.
+  moyennes ou l'API mobile. Ses élèves : le groupe ou la liste `eleves`, plus `fictifs` élèves
+  fictifs ; les parcourir par `colleur.prevues.places_prevue` (clé de champ `note-<pk>` ou
+  `note-f1`…), pas par `eleves_prevue` seul.
+- Dates renvoyées par du SQL brut : texte sous SQLite, `date` ailleurs. Les convertir côté Python
+  (`_en_dates` dans `accueil/models/colle.py`, `parse_date`) avant un filtre `|date` ou une
+  comparaison.
+- Durée des sessions : `DUREE_SESSION_WEB` (12 h) à la connexion par le navigateur
+  (`accueil/securite.py`), `DUREE_SESSION_LONGUE` avec la case « Rester connecté »
+  (`rester_connecte`, `SessionLongueMiddleware`), un an pour l'application mobile.
 - Les fichiers sont en LF (`.gitattributes`), sauf les configurations Apache Windows
   (`e-collewin*.conf`) et les bibliothèques de `public/vendor/` et `public/katex/`.
 - L'indentation varie selon les fichiers (tabulations dans certaines vues, espaces ailleurs) :

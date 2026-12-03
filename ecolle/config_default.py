@@ -24,3 +24,4 @@ PASSWORDSPEC = None # None si pas d'autres conditions, sinon [nombre minimum de 
 HTTPS = False # True si e-colle est servi en HTTPS : cookies de session et CSRF réservés au HTTPS
 SECURE_HSTS_SECONDS = 0 # HSTS (durée en secondes, par ex. 31536000) : seulement si HTTPS = True et le certificat est durable
 DUREE_SESSION_WEB = 43200 # durée (en secondes) d'une session ouverte depuis le navigateur, comptée depuis la dernière activité enregistrée ; l'application mobile garde des sessions d'un an
+DUREE_SESSION_LONGUE = 31536000 # durée (en secondes) d'une session ouverte avec la case « Rester connecté », renouvelée à chaque visite (une fois par jour) ; 0 pour ne pas proposer la case

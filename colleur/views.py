@@ -20,13 +20,14 @@ from customfilter.templatetags.customfilter import nom_matiere
 from django.core.exceptions import ValidationError
 from django.views.decorators.http import require_POST
 from accueil.htmx import rendre, rediriger, est_htmx
+from accueil.securite import rester_connecte
 from accueil.resultats import FiltreResultatsForm, TRI_ALPHABETIQUE, resultats_classe, statistiques_colleurs, exporter
 from accueil.semaines import donnees_semaines, periode_par_defaut
-from colleur.declaration import Declaration, nom_eleve, semestre, texte_note
+from colleur.declaration import FICTIF, Declaration, nom_eleve, semestre, texte_note
 from colleur.agenda import (creneaux as agenda_creneaux, creneau_par_cle as agenda_creneau, noter as agenda_noter,
                             actualiser as agenda_actualiser)
 from colleur.prevues import (dupliquer as dupliquer_semaine, semaine_cible, decalage as decalage_groupes,
-                              regler_decalage, eleves_prevue, noter as noter_prevue, changer_groupe_prevue)
+                              regler_decalage, places_prevue, noter as noter_prevue, changer_groupe_prevue)
 from colleur.declaration import groupes_par_semestre
 from accueil.models import CollePrevue
 from colleur.notes import (tableau as tableau_notes, changer_valeur, changer_eleve, changer_groupe, changer_semaine,
@@ -86,6 +87,8 @@ def connec(request):
         user = authenticate(username=form.cleaned_data['username'],password=form.cleaned_data['password'])
         if user is not None and user.is_active and user.colleur and user.colleur.matieres.all():
             login(request,user)
+            if form.cleaned_data.get('rester_connecte'):
+                rester_connecte(request, user)
             request.session['matiere']=user.colleur.matiere_par_defaut().pk
             return redirect('action_colleur')
         else:
@@ -373,7 +376,7 @@ def _prevue_du_colleur(request, id_prevue):
 def prevueNoter(request, id_prevue):
     """Note une colle prévue depuis le tableau des notes : crée les notes, supprime la colle prévue."""
     prevue = _prevue_du_colleur(request, id_prevue)
-    valeurs = {eleve.pk: request.POST.get('note-{}'.format(eleve.pk), '') for eleve in eleves_prevue(prevue)}
+    valeurs = {cle: request.POST.get('note-{}'.format(cle), '') for cle, _ in places_prevue(prevue)}
     try:
         declaration = noter_prevue(request.user.colleur, prevue, valeurs)
         messages.success(request, declaration.resume())
@@ -481,7 +484,7 @@ def _page_declaration(request, classe, matiere, notes=(), prevue=None):
         if prevue is not None:
             initial = {'semaine': prevue.semaine.numero, 'jour': prevue.jour, 'heures': prevue.heure // 60,
                        'minutes': "{:02d}".format(prevue.heure % 60), 'groupe': prevue.groupe_id}
-            initial_eleves = [{'eleve': str(e.pk)} for e in eleves_prevue(prevue)]
+            initial_eleves = [{'eleve': str(e.pk) if e else FICTIF} for _, e in places_prevue(prevue)]
         declaration = Declaration(colleur, classe, matiere, notes=notes, initial=initial,
                                   initial_eleves=initial_eleves, prevue=prevue)
     contexte = {'classe': classe, 'matiere': matiere, 'declaration': declaration, 'prevue': prevue,
@@ -900,7 +903,7 @@ def agendaNoter(request):
     creneau = agenda_creneau(colleur, request.POST.get('creneau', ''))
     if creneau is None:
         raise Http404
-    valeurs = {eleve.pk: request.POST.get('note-{}'.format(eleve.pk), '') for eleve in creneau.eleves}
+    valeurs = {cle: request.POST.get('note-{}'.format(cle), '') for cle, _ in creneau.places}
     try:
         declaration = agenda_noter(colleur, creneau, valeurs)
         messages.success(request, declaration.resume())

@@ -1,10 +1,13 @@
 """Réglages de sécurité appliqués au démarrage (voir doc/securite.md).
 
 - Durée des sessions : `SESSION_COOKIE_AGE` vaut un an pour que l'application mobile ne soit pas
-  déconnectée ; une connexion depuis le navigateur est raccourcie à `DUREE_SESSION_WEB`.
+  déconnectée ; une connexion depuis le navigateur est raccourcie à `DUREE_SESSION_WEB`, sauf si
+  l'utilisateur coche « Rester connecté » (`DUREE_SESSION_LONGUE`, renouvelée à chaque visite).
 - Contrôles de déploiement (`python manage.py check --deploy`) propres à e-colle : clé secrète ou
   mots de passe initiaux restés à leur valeur publiée dans le dépôt, HTTPS non déclaré.
 """
+from datetime import date
+
 from django.conf import settings
 from django.core import checks
 from django.db import DatabaseError
@@ -21,6 +24,37 @@ def limiter_session_web(sender, request, user, **kwargs):
     if request.path_info.startswith("/app_mobile/"):
         return
     request.session.set_expiry(settings.DUREE_SESSION_WEB)
+
+
+RESTER_CONNECTE = "rester_connecte"  # clé de session : date (ISO) du dernier renouvellement
+
+
+def rester_connecte(request, user):
+    """Case « Rester connecté » cochée à la connexion (après `login`) : la session dure
+    DUREE_SESSION_LONGUE secondes, durée renouvelée par `SessionLongueMiddleware`. Jamais pour le
+    compte administrateur."""
+    if not settings.DUREE_SESSION_LONGUE or user.username == "admin":
+        return
+    request.session[RESTER_CONNECTE] = date.today().isoformat()
+    request.session.set_expiry(settings.DUREE_SESSION_LONGUE)
+
+
+class SessionLongueMiddleware:
+    """Session ouverte avec « Rester connecté » : à la première visite de chaque journée, la session
+    est réenregistrée, ce qui repousse son expiration (et celle du cookie) de DUREE_SESSION_LONGUE.
+    On n'est donc déconnecté qu'après DUREE_SESSION_LONGUE sans aucune visite."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        session = getattr(request, "session", None)
+        if session is not None:
+            jour = session.get(RESTER_CONNECTE)
+            aujourdhui = date.today().isoformat()
+            if jour and jour != aujourdhui:
+                session[RESTER_CONNECTE] = aujourdhui
+        return self.get_response(request)
 
 
 @checks.register(checks.Tags.security, deploy=True)

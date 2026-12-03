@@ -81,16 +81,98 @@ class PrevuesTests(TestAvecDonnees):
         self.assertNotification(reponse, "un nombre entier")
         self.assertEqual(DecalageGroupes.objects.get(colleur=self.martin).decalage, -2)
 
+    def noter_seul(self, eleve, numero, jour, heure, matiere=None, valeur=9):
+        """Note isolée (élève None : élève fictif)."""
+        semaine = self.semaines[numero]
+        return Note.objects.create(colleur=self.martin, matiere=matiere or self.maths, classe=self.mpsi,
+                                   semaine=semaine, jour=jour, heure=heure, eleve=eleve, note=valeur, rattrapee=False,
+                                   date_colle=semaine.lundi + timedelta(days=jour))
+
     def test_eleves_sans_groupe(self):
+        """Un élève qui n'appartient à aucun groupe devient un élève fictif (élève futur inconnu)."""
         eleve = Eleve.objects.create(classe=self.mpsi)
         User.objects.create(username="sans.groupe", first_name="ana", last_name="seule", eleve=eleve)
-        semaine = self.semaines[5]
-        Note.objects.create(colleur=self.martin, matiere=self.maths, classe=self.mpsi, semaine=semaine, jour=4,
-                            heure=600, eleve=eleve, note=9, rattrapee=False, date_colle=semaine.lundi + timedelta(days=4))
+        self.noter_seul(eleve, 5, jour=4, heure=600)
         self.dupliquer(5)
         sans_groupe = self.prevues().get(groupe=None)
-        self.assertEqual(list(sans_groupe.eleves.all()), [eleve])
-        self.assertContains(self.client.get(self.adresse), "Ana SEULE")
+        self.assertEqual((sans_groupe.fictifs, sans_groupe.jour, sans_groupe.heure), (1, 4, 600))
+        self.assertFalse(sans_groupe.eleves.exists())
+        contenu = self.client.get(self.adresse).content.decode()
+        self.assertIn('form="prevue-{}" name="note-f1"'.format(sans_groupe.pk), contenu)
+        self.assertIn("Élève fictif", contenu)
+
+    def test_eleves_fictifs_et_groupe_incomplet(self):
+        """Groupe complet : groupe décalé ; groupe incomplet et élève fictif : un élève fictif par ligne."""
+        groupe = self.groupes[2]
+        membres = list(Eleve.objects.filter(groupe=groupe).order_by("user__last_name"))
+        self.assertEqual(len(membres), 3)
+        for eleve in membres[:2]:  # groupe 3 incomplet + un élève fictif, jeudi 16h
+            self.noter_seul(eleve, 5, jour=3, heure=960)
+        self.noter_seul(None, 5, jour=3, heure=960)
+        self.noter_seul(None, 5, jour=4, heure=600)  # colle d'un seul élève fictif, vendredi 10h
+        reponse = self.dupliquer(5)
+        self.assertNotification(reponse, "3 colles prévues")
+        self.assertEqual([(p.jour, p.heure, p.groupe.nom if p.groupe else None, p.fictifs) for p in
+                          CollePrevue.objects.filter(colleur=self.martin).order_by("jour", "heure")],
+                         [(1, 840, 3, 0), (3, 960, None, 3), (4, 600, None, 1)])
+        # une semaine de colles prévues se duplique aussi (groupe décalé, élèves fictifs conservés)
+        self.dupliquer(6)
+        self.assertEqual([(p.jour, p.heure, p.groupe.nom if p.groupe else None, p.fictifs) for p in
+                          CollePrevue.objects.filter(colleur=self.martin, semaine__numero=7).order_by("jour", "heure")],
+                         [(1, 840, 4, 0), (3, 960, None, 3), (4, 600, None, 1)])
+
+    def test_matiere_individuelle(self):
+        """Colles individuelles (informatique, 1 h) : chaque élève devient un élève fictif."""
+        info = Matiere.objects.get(nom="informatique")
+        Note.objects.filter(colleur=self.martin, matiere=info).delete()
+        eleve = Eleve.objects.filter(groupe=self.groupes[0]).first()
+        self.noter_seul(eleve, 3, jour=2, heure=600, matiere=info)
+        self.client.post(reverse("matiere_colleur"), {"matiere": info.pk})
+        reponse = self.post_htmx(reverse("notedupliquer_colleur", args=(self.mpsi.pk, 3)))
+        self.assertNotification(reponse, "1 colle prévue")
+        prevue = CollePrevue.objects.get(colleur=self.martin, matiere=info)
+        self.assertEqual((prevue.groupe, prevue.fictifs), (None, 1))
+        # page complète : l'élève fictif est proposé
+        reponse = self.client.get(reverse("colledeclarer_colleur", args=(self.mpsi.pk,)), {"prevue": prevue.pk})
+        self.assertEqual(reponse.context["declaration"].formset.initial, [{"eleve": "0"}])
+        # saisie rapide : note sans élève
+        reponse = self.post_htmx(reverse("prevuenoter_colleur", args=(prevue.pk,)), {"note-f1": "14"})
+        self.assertNotification(reponse, "1 note enregistrée")
+        self.assertFalse(CollePrevue.objects.filter(pk=prevue.pk).exists())
+        note = Note.objects.get(colleur=self.martin, matiere=info, semaine=prevue.semaine)
+        self.assertEqual((note.eleve, note.note, note.jour, note.heure), (None, 14, 2, 600))
+
+    def test_noter_un_groupe_garde_les_fictifs_du_creneau(self):
+        """Noter la colle prévue d'un groupe ne retire pas celle des élèves fictifs du même créneau."""
+        semaine = self.semaines[6]
+        groupe = CollePrevue.objects.create(colleur=self.martin, classe=self.mpsi, matiere=self.maths, semaine=semaine,
+                                            jour=0, heure=600, groupe=self.groupes[0])
+        fictif = CollePrevue.objects.create(colleur=self.martin, classe=self.mpsi, matiere=self.maths, semaine=semaine,
+                                            jour=0, heure=600, fictifs=1)
+        self.post_htmx(reverse("prevuenoter_colleur", args=(groupe.pk,)))
+        self.assertFalse(CollePrevue.objects.filter(pk=groupe.pk).exists())
+        self.assertTrue(CollePrevue.objects.filter(pk=fictif.pk).exists())
+        # choisir un groupe pour la colle des élèves fictifs : ils sont remplacés par le groupe
+        self.post_htmx(reverse("prevuegroupe_colleur", args=(fictif.pk,)), {"groupe": self.groupes[1].pk})
+        fictif.refresh_from_db()
+        self.assertEqual((fictif.groupe, fictif.fictifs), (self.groupes[1], 0))
+
+    def test_noter_des_fictifs_depuis_l_agenda(self):
+        lundi = date.today() - timedelta(days=date.today().weekday()) - timedelta(weeks=1)
+        semaine = Semaine.objects.filter(lundi=lundi).first() or Semaine.objects.create(lundi=lundi, numero=36)
+        Note.objects.filter(semaine=semaine, colleur=self.martin).delete()
+        prevue = CollePrevue.objects.create(colleur=self.martin, classe=self.mpsi, matiere=self.maths, semaine=semaine,
+                                            jour=0, heure=600, fictifs=2)
+        contenu = self.client.get(reverse("agenda_colleur")).content.decode()
+        self.assertIn('name="note-f2"', contenu)
+        reponse = self.post_htmx(reverse("agendanoter_colleur"), {"creneau": "v{}".format(prevue.pk),
+                                                                   "note-f1": "11", "note-f2": "a"})
+        self.assertNotification(reponse, "2 notes enregistrées")
+        # les notes sans élève sont retrouvées : la ligne montre les notes, plus le formulaire de saisie
+        self.assertFragment(reponse, "Élève fictif", 'value="11"', 'value="Abs"')
+        self.assertNotIn('name="creneau"', reponse.content.decode())
+        self.assertEqual(sorted(Note.objects.filter(semaine=semaine, colleur=self.martin, eleve=None)
+                                .values_list("note", flat=True)), [11, ABS])
 
     def test_duplication_refusee(self):
         reponse = self.dupliquer(4)  # semaine sans colle

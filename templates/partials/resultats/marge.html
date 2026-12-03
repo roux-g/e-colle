@@ -7,7 +7,9 @@ garde le focus ; les blocs qui en dépendent (exports, liste des matières) revi
 bande » avec les résultats. Le calendrier caché du sélecteur de semaine est exclu du déclencheur :
 il change ensuite le champ de semaine. Bouton « Toute l'année » : periode.js (sans JavaScript, un
 autre bouton envoie le formulaire avec annee=1, que la vue traite).
-{% endcomment %}<aside class="col-lg-4 col-xl-3 ec-notes-cote" aria-label="Options d'affichage">
+Sur grand écran, la marge prend la largeur de son plus large contenu (ec-resultats-marge, ecolle.css
+3.o) ; en dessous, elle passe au-dessus des résultats, sur toute la largeur.
+{% endcomment %}<aside class="col-lg-auto ec-notes-cote ec-resultats-marge" aria-label="Options d'affichage">
 	<form method="get" action="{{ url_page }}" class="card"
 		hx-get="{{ url_page }}" hx-target="#resultats-zone" hx-push-url="true" hx-sync="this:replace"
 		hx-trigger="change[!target.matches('.ec-calendrier-champ')], submit">

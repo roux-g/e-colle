@@ -11,9 +11,10 @@ from itertools import groupby
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from accueil.models import CollePrevue, DecalageGroupes, Groupe, Note, Semaine
+from accueil.models import CollePrevue, DecalageGroupes, Eleve, Groupe, Note, Semaine
 
-from .declaration import NB_ELEVES, Declaration, eleve_concerne, groupes_par_semestre, nom_eleve, semestre
+from .declaration import (FICTIF, NB_ELEVES, Declaration, eleve_concerne, groupes_par_semestre, individuelle, nom_eleve,
+                          semestre)
 
 DECALAGE_MAX = 30
 
@@ -53,6 +54,15 @@ def eleves_prevue(prevue):
     return eleves[:NB_ELEVES]
 
 
+def places_prevue(prevue):
+    """Places de la colle prévue, au plus 3 : [(clé, élève)], ses élèves (clé : pk de l'élève) puis
+    ses élèves fictifs (clé « f1 », « f2 »…, élève None). La clé nomme le champ de note
+    (« note-<clé> ») des saisies rapides."""
+    places = [(str(e.pk), e) for e in eleves_prevue(prevue)]
+    places += [("f{}".format(i), None) for i in range(1, prevue.fictifs + 1)]
+    return places[:NB_ELEVES]
+
+
 def prevues_du_colleur(colleur, **filtres):
     return (CollePrevue.objects.filter(colleur=colleur, **filtres)
             .select_related("semaine", "classe", "matiere", "groupe"))
@@ -83,10 +93,30 @@ def _groupe_decale(groupe, pas, groupes_cible, tous):
     return Groupe.objects.get(pk=ids[(rang + pas) % len(ids)])
 
 
+def _groupes_complets(eleves, membres_par_groupe, num):
+    """Groupes dont tous les membres concernés par la matière figurent parmi `eleves` (élèves notés à
+    un même créneau). Renvoie (groupes complets, élèves restants)."""
+    presents = {e.pk for e in eleves if e is not None}
+    complets = []
+    for eleve in eleves:
+        groupe = None if eleve is None else (eleve.groupe2 if num == 2 else eleve.groupe)
+        if groupe is None or groupe in complets:
+            continue
+        membres = membres_par_groupe.get(groupe.pk, [])
+        if membres and all(m.pk in presents for m in membres):
+            complets.append(groupe)
+    dans_un_groupe = {m.pk for g in complets for m in membres_par_groupe[g.pk]}
+    restants = [e for e in eleves if e is None or e.pk not in dans_un_groupe]
+    return complets, restants
+
+
 def dupliquer(colleur, classe, matiere, numero_source):
     """Crée, pour la semaine qui suit la dernière semaine du tableau, des colles prévues sur le
-    modèle de la semaine `numero_source` (mêmes jours et heures), groupes décalés de
-    décalage × (écart entre les numéros de semaine de colle). Renvoie (semaine cible, nombre)."""
+    modèle de la semaine `numero_source` (mêmes jours et heures). Un groupe complet (tous ses élèves
+    concernés par la matière sont notés à ce créneau) devient un autre groupe, décalé de décalage ×
+    (écart entre les numéros de semaine de colle) ; chacun des autres élèves (groupe incomplet, colle
+    individuelle, élève sans groupe ou fictif) devient un élève fictif, l'élève futur n'étant pas
+    connu. Renvoie (semaine cible, nombre de colles prévues créées)."""
     source = Semaine.objects.filter(numero=numero_source).first()
     if source is None:
         raise ValidationError("Semaine inconnue.")
@@ -98,40 +128,47 @@ def dupliquer(colleur, classe, matiere, numero_source):
     groupes_cible = groupes_par_semestre(classe, matiere)[semestre(classe, cible)]
     tous = list(Groupe.objects.filter(classe=classe).order_by("nom"))
     num_source = semestre(classe, source)
+    par_groupe = not individuelle(matiere)  # une colle individuelle n'a pas de groupe à faire tourner
 
-    # colles de la semaine source : (jour, heure) -> [groupes], [élèves sans groupe]
+    # membres de chaque groupe concernés par la matière, au semestre de la semaine source
+    membres_par_groupe = {}
+    for eleve in Eleve.objects.filter(classe=classe):
+        groupe_id = eleve.groupe2_id if num_source == 2 else eleve.groupe_id
+        if groupe_id and eleve_concerne(eleve, matiere, classe, num_source):
+            membres_par_groupe.setdefault(groupe_id, []).append(eleve)
+
+    # colles de la semaine source : (jour, heure) -> [groupes complets], [élèves des autres lignes (None : fictif)]
     modeles = {}
     notes = Note.objects.filter(colleur=colleur, classe=classe, matiere=matiere, semaine=source) \
-        .select_related("eleve__groupe", "eleve__groupe2")
+        .select_related("eleve__groupe", "eleve__groupe2").order_by("pk")
+    lignes = {}
     for note in notes:
-        groupes, isoles = modeles.setdefault((note.jour, note.heure), ([], []))
-        groupe = None if note.eleve is None else (note.eleve.groupe2 if num_source == 2 else note.eleve.groupe)
-        if groupe is not None:
-            if groupe not in groupes:
-                groupes.append(groupe)
-        elif note.eleve is not None:
-            isoles.append(note.eleve)
+        lignes.setdefault((note.jour, note.heure), []).append(note.eleve)
+    for creneau, eleves in lignes.items():
+        groupes, restants = _groupes_complets(eleves, membres_par_groupe, num_source) if par_groupe else ([], eleves)
+        modeles[creneau] = (groupes, len(restants))
     for prevue in prevues_du_colleur(colleur, classe=classe, matiere=matiere, semaine=source):
-        groupes, isoles = modeles.setdefault((prevue.jour, prevue.heure), ([], []))
-        if prevue.groupe is not None:
+        groupes, fictifs = modeles.get((prevue.jour, prevue.heure), ([], 0))
+        if prevue.groupe is not None and par_groupe:  # colle prévue de groupe : un groupe complet
             if prevue.groupe not in groupes:
-                groupes.append(prevue.groupe)
+                groupes = groupes + [prevue.groupe]
+            fictifs += prevue.fictifs
         else:
-            isoles += list(prevue.eleves.all())
+            fictifs += len(places_prevue(prevue))
+        modeles[(prevue.jour, prevue.heure)] = (groupes, fictifs)
     if not modeles:
         raise ValidationError("La semaine {} n'a aucune colle à dupliquer.".format(numero_source))
 
     nombre = 0
     with transaction.atomic():
-        for (jour, heure), (groupes, isoles) in sorted(modeles.items(), key=lambda m: m[0]):
+        for (jour, heure), (groupes, fictifs) in sorted(modeles.items(), key=lambda m: m[0]):
             for groupe in groupes:
                 CollePrevue.objects.create(colleur=colleur, classe=classe, matiere=matiere, semaine=cible, jour=jour,
                                            heure=heure, groupe=_groupe_decale(groupe, pas, groupes_cible, tous))
                 nombre += 1
-            if isoles:
-                prevue = CollePrevue.objects.create(colleur=colleur, classe=classe, matiere=matiere, semaine=cible,
-                                                    jour=jour, heure=heure)
-                prevue.eleves.set(isoles)
+            if fictifs:
+                CollePrevue.objects.create(colleur=colleur, classe=classe, matiere=matiere, semaine=cible, jour=jour,
+                                           heure=heure, fictifs=min(fictifs, NB_ELEVES))
                 nombre += 1
     return cible, nombre
 
@@ -140,34 +177,37 @@ def dupliquer(colleur, classe, matiere, numero_source):
 
 def noter(colleur, prevue, valeurs):
     """Crée les notes de la colle prévue (valeur vide = n.n) avec les contrôles de la déclaration ;
-    la colle prévue est alors supprimée. `valeurs` : {pk élève: texte}. Lève ValidationError."""
-    eleves = eleves_prevue(prevue)
-    if not eleves:
+    la colle prévue est alors supprimée. `valeurs` : {clé de la place (places_prevue) : texte}.
+    Lève ValidationError."""
+    places = places_prevue(prevue)
+    if not places:
         raise ValidationError("Aucun élève pour cette colle : utilisez la page complète.")
     donnees = {"semaine": prevue.semaine.numero, "jour": prevue.jour, "heures": prevue.heure // 60,
                "minutes": prevue.heure % 60, "groupe": "", "eleves-TOTAL_FORMS": NB_ELEVES,
                "eleves-INITIAL_FORMS": 0, "eleves-MIN_NUM_FORMS": 0, "eleves-MAX_NUM_FORMS": NB_ELEVES}
     for i in range(NB_ELEVES):
-        eleve = eleves[i] if i < len(eleves) else None
-        donnees["eleves-{}-eleve".format(i)] = str(eleve.pk) if eleve else ""
-        donnees["eleves-{}-note".format(i)] = valeurs.get(eleve.pk, "") if eleve else ""
+        cle, eleve = places[i] if i < len(places) else (None, None)
+        donnees["eleves-{}-eleve".format(i)] = "" if cle is None else (str(eleve.pk) if eleve else FICTIF)
+        donnees["eleves-{}-note".format(i)] = valeurs.get(cle, "") if cle else ""
         donnees["eleves-{}-commentaire".format(i)] = ""
         donnees["eleves-{}-id".format(i)] = ""
     declaration = Declaration(colleur, prevue.classe, prevue.matiere, data=donnees, prevue=prevue)
     if not declaration.is_valid():
-        raise ValidationError(erreurs_declaration(declaration, eleves) or ["Saisie refusée."])
+        noms = [nom_eleve(e) if e else "Élève fictif" for _, e in places]
+        raise ValidationError(erreurs_declaration(declaration, noms) or ["Saisie refusée."])
     declaration.save()
     return declaration
 
 
-def erreurs_declaration(declaration, eleves):
-    """Messages d'erreur d'une déclaration refusée, à afficher en notification."""
+def erreurs_declaration(declaration, noms):
+    """Messages d'erreur d'une déclaration refusée, à afficher en notification (`noms` : nom de
+    l'élève de chaque formulaire)."""
     erreurs = list(declaration.form.non_field_errors())
     for champ, liste in declaration.form.errors.items():
         if champ != "__all__":
             erreurs += liste
     for i, f in enumerate(declaration.formset):
-        nom = nom_eleve(eleves[i]) if i < len(eleves) else ""
+        nom = noms[i] if i < len(noms) else ""
         erreurs += ["{} : {}".format(nom, e) for liste in f.errors.values() for e in liste]
     return erreurs
 
@@ -178,5 +218,6 @@ def changer_groupe_prevue(prevue, valeur):
     if groupe is None:
         raise ValidationError("Groupe inconnu, ou sans élève concerné par cette matière.")
     prevue.groupe_id = groupe["id"]
-    prevue.save(update_fields=["groupe"])
+    prevue.fictifs = 0  # le groupe choisi remplace les élèves fictifs
+    prevue.save(update_fields=["groupe", "fictifs"])
     prevue.eleves.clear()

@@ -77,10 +77,10 @@ public/javascript/notes.js.
 			{% endif %}
 			{% endif %}
 			{% if prevue %}
-			<td class="ec-cellule-eleve">{% if ligne.eleve %}<span class="ec-nom-prevu">{{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }}</span>{% else %}<span class="text-body-secondary">Aucun élève</span>{% endif %}</td>
+			<td class="ec-cellule-eleve">{% if ligne.eleve %}<span class="ec-nom-prevu">{{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }}</span>{% elif ligne.cle %}<span class="ec-nom-prevu text-body-secondary">Élève fictif</span>{% else %}<span class="text-body-secondary">Aucun élève</span>{% endif %}</td>
 			<td class="ec-cellule-note">
-				{% if ligne.eleve %}<input type="text" form="prevue-{{ prevue.pk }}" name="note-{{ ligne.eleve.pk }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" autocomplete="off" maxlength="5"
-					placeholder="—" aria-label="Note de {{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }} (colle prévue)" data-ec-note data-ec-note-prevue>{% endif %}
+				{% if ligne.cle %}<input type="text" form="prevue-{{ prevue.pk }}" name="note-{{ ligne.cle }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" autocomplete="off" maxlength="5"
+					placeholder="—" aria-label="Note de {% if ligne.eleve %}{{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }}{% else %}l'élève fictif{% endif %} (colle prévue)" data-ec-note data-ec-note-prevue>{% endif %}
 			</td>
 			{% if colleur.afficher_commentaires %}<td class="ec-cellule-commentaire">{% if ligne.groupe %}<span class="small fst-italic text-body-secondary"><i class="bi bi-calendar-plus me-1"></i>Colle prévue : saisir les notes puis ✓</span>{% endif %}</td>{% endif %}
 			{% if colleur.afficher_ramassage %}<td class="ec-cellule-ramassee"></td>{% endif %}

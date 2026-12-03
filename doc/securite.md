@@ -108,6 +108,10 @@ pas réservés au HTTPS. Le middleware est ajouté (`nosniff`, `Referrer-Policy:
 (ordinateurs partagés du lycée). Une connexion depuis le navigateur expire maintenant après
 `DUREE_SESSION_WEB` (12 h par défaut, comptées depuis le dernier enregistrement de la session) ;
 l'application mobile n'est pas touchée (`accueil/securite.py`).
+Depuis, la page de connexion propose une case **« Rester connecté »**, décochée par défaut : la
+session dure alors `DUREE_SESSION_LONGUE` (un an par défaut), durée repoussée à la première visite
+de chaque journée (`SessionLongueMiddleware`). Elle n'a aucun effet pour le compte `admin` ; un
+établissement qui n'en veut pas met `DUREE_SESSION_LONGUE = 0` dans `config.py` (la case disparaît).
 
 **M4. Photos et noms des élèves de classes étrangères — corrigé.**
 `trombinoscope` (PDF avec photos), `ajaxcompat` et `majEleves` ne vérifiaient pas que la classe

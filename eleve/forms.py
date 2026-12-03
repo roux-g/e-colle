@@ -2,8 +2,9 @@
 from django import forms
 from accueil.models import Matiere, DevoirRendu, Planche, Semaine
 from accueil.semaines import FormulairePeriode
+from accueil.forms import ResterConnecteMixin
 
-class EleveConnexionForm(forms.Form):
+class EleveConnexionForm(ResterConnecteMixin, forms.Form):
 	username = forms.CharField(label="Identifiant")
 	password = forms.CharField(label="Mot de passe",widget=forms.PasswordInput)
 

@@ -22,15 +22,25 @@ from .declaration import NB_ELEVES, Declaration, eleve_concerne, nom_eleve, nume
 class Creneau:
     """Une ligne de l'agenda : la colle (ou planche) et ses élèves, avec leurs notes éventuelles."""
 
-    def __init__(self, ligne, classe, matiere, semaine, jour, heure, eleves, colles=(), planche=None, prevue=None):
+    def __init__(self, ligne, classe, matiere, semaine, jour, heure, eleves, colles=(), planche=None, prevue=None,
+                 fictifs=0):
         self.ligne = ligne  # dictionnaire renvoyé par Colle.objects.agenda (ou équivalent, colle prévue)
         self.prevue = prevue
         self.classe, self.matiere, self.semaine, self.jour, self.heure = classe, matiere, semaine, jour, heure
         self.eleves = eleves
+        self.fictifs = fictifs  # élèves fictifs d'une colle prévue
         self.colles = list(colles)
         self.planche = planche
         self.date = semaine.lundi + timedelta(days=jour)
-        self.notes = {}  # eleve.pk -> Note
+        self.notes = {}  # clé de la place (voir places) -> Note
+
+    @property
+    def places(self):
+        """[(clé, élève)] : les élèves (clé : pk de l'élève), puis les élèves fictifs (clé « f1 »,
+        « f2 »…, élève None) ; au plus 3. La clé nomme le champ de note « note-<clé> »."""
+        places = [(str(e.pk), e) for e in self.eleves]
+        places += [("f{}".format(i), None) for i in range(1, self.fictifs + 1)]
+        return places[:NB_ELEVES]
 
     @property
     def cle(self):
@@ -85,12 +95,12 @@ class Creneau:
         return bool(self.notes)
 
     def eleves_notes(self):
-        """[(élève, nom, note ou None, texte de la note)] pour le gabarit."""
+        """[(clé de la place, nom, note ou None, texte de la note)] pour le gabarit."""
         resultat = []
-        for eleve in self.eleves:
-            note = self.notes.get(eleve.pk)
-            resultat.append((eleve, "{} {}".format(eleve.user.first_name.title(), eleve.user.last_name.upper()),
-                             note, texte_note(note.note) if note else ""))
+        for cle, eleve in self.places:
+            note = self.notes.get(cle)
+            nom = "{} {}".format(eleve.user.first_name.title(), eleve.user.last_name.upper()) if eleve else "Élève fictif"
+            resultat.append((cle, nom, note, texte_note(note.note) if note else ""))
         return resultat
 
     def premiere_note(self):
@@ -119,7 +129,7 @@ def creneau_prevu(prevue):
     ligne = {"heure": prevue.heure, "couleur": prevue.matiere.couleur, "nom_matiere": prevue.matiere.nom,
              "nom_classe": prevue.classe.nom, "salle": None, "titre": None, "fichier": None, "detail": None}
     return Creneau(ligne, prevue.classe, prevue.matiere, prevue.semaine, prevue.jour, prevue.heure,
-                   eleves_prevue(prevue), prevue=prevue)
+                   eleves_prevue(prevue), prevue=prevue, fictifs=prevue.fictifs)
 
 
 def creneaux(colleur, lignes=None, prevues=True):
@@ -166,17 +176,27 @@ def creneaux(colleur, lignes=None, prevues=True):
 
 def _ajouter_notes(colleur, liste):
     """Notes déjà saisies pour chaque créneau : même colleur, matière, semaine et élève (de
-    préférence au même jour et à la même heure)."""
+    préférence au même jour et à la même heure) ; pour les élèves fictifs, notes sans élève du même
+    jour et de la même heure."""
     semaines = {c.semaine.pk for c in liste}
-    notes = {}
-    for note in Note.objects.filter(colleur=colleur, semaine__in=semaines, eleve__isnull=False):
-        notes.setdefault((note.matiere_id, note.semaine_id, note.eleve_id), []).append(note)
+    notes, fictives = {}, {}
+    for note in Note.objects.filter(colleur=colleur, semaine__in=semaines).order_by("pk"):
+        if note.eleve_id is None:
+            fictives.setdefault((note.matiere_id, note.semaine_id, note.jour, note.heure), []).append(note)
+        else:
+            notes.setdefault((note.matiere_id, note.semaine_id, note.eleve_id), []).append(note)
     for creneau in liste:
-        for eleve in creneau.eleves:
+        sans_eleve = iter(fictives.get((creneau.matiere.pk, creneau.semaine.pk, creneau.jour, creneau.heure), []))
+        for cle, eleve in creneau.places:
+            if eleve is None:
+                note = next(sans_eleve, None)
+                if note is not None:
+                    creneau.notes[cle] = note
+                continue
             candidates = notes.get((creneau.matiere.pk, creneau.semaine.pk, eleve.pk), [])
             candidates.sort(key=lambda n: (n.jour != creneau.jour or n.heure != creneau.heure, n.pk))
             if candidates:
-                creneau.notes[eleve.pk] = candidates[0]
+                creneau.notes[cle] = candidates[0]
 
 
 def creneau_par_cle(colleur, cle):
@@ -216,7 +236,7 @@ def noter(colleur, creneau, valeurs):
         raise ValidationError("Cette colle n'a pas encore eu lieu.")
     if creneau.notee:
         raise ValidationError("Cette colle a déjà des notes : modifiez-les directement.")
-    if not creneau.eleves:
+    if not creneau.places:
         raise ValidationError("Aucun élève pour cette colle : utilisez la page complète.")
     if creneau.prevue is not None:
         return noter_prevue(colleur, creneau.prevue, valeurs)
@@ -226,7 +246,7 @@ def noter(colleur, creneau, valeurs):
     for i in range(NB_ELEVES):
         eleve = creneau.eleves[i] if i < len(creneau.eleves) else None
         donnees["eleves-{}-eleve".format(i)] = str(eleve.pk) if eleve else ""
-        donnees["eleves-{}-note".format(i)] = valeurs.get(eleve.pk, "") if eleve else ""
+        donnees["eleves-{}-note".format(i)] = valeurs.get(str(eleve.pk), "") if eleve else ""
         donnees["eleves-{}-commentaire".format(i)] = ""
         donnees["eleves-{}-id".format(i)] = ""
     declaration = Declaration(colleur, creneau.classe, creneau.matiere, data=donnees)
