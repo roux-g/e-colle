@@ -2,7 +2,7 @@
 from accueil.texte_riche import texte_pour_pdf
 from django.http import HttpResponseForbidden, Http404, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
-from administrateur.forms import ChercheUserForm, ConfigForm, EleveFormSet, EleveFormSetMdp, ColleurFormSet, ColleurFormSetMdp, MatiereClasseSelectForm, AdminConnexionForm, ClasseForm, ClasseGabaritForm, ClasseSelectForm, MatiereForm, EtabForm, SemaineForm, SemestreForm, ColleurForm, ColleurFormMdp, SelectColleurForm, EleveForm, EleveFormMdp, SelectEleveForm, ProfForm, JourFerieForm, CsvForm, CsvColleurForm, GenereSemainesForm, InformationForm, PhotoImportForm
+from administrateur.forms import ChercheUserForm, ConfigForm, EleveFormSet, EleveFormSetMdp, ColleurFormSet, ColleurFormSetMdp, MatiereClasseSelectForm, AdminConnexionForm, ClasseSelectForm, SemestreForm, lundi_de, ColleurForm, ColleurFormMdp, SelectColleurForm, EleveForm, EleveFormMdp, SelectEleveForm, ProfForm, CsvForm, CsvColleurForm, GenereSemainesForm, InformationForm, PhotoImportForm
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
@@ -11,8 +11,10 @@ from django.utils.formats import date_format
 from accueil.htmx import est_htmx, rendre, rediriger
 from django.forms.formsets import formset_factory
 from django.db import transaction
-from django.db.models import Max, Q
-from datetime import timedelta
+from django.db.models import Count, Max, Q
+from datetime import date, timedelta
+from administrateur import gestion
+from administrateur.gestion import page_gestion, suppression
 from random import choice
 from reportlab.platypus import Table, TableStyle, Image, SimpleDocTemplate, PageBreak, Paragraph
 from reportlab.lib.styles import ParagraphStyle, TA_CENTER, TA_LEFT
@@ -134,214 +136,134 @@ def informationModif(request, id_info):
 
 @ip_filter
 def photoimport(request, id_classe):
-    """Renvoie la page d'import global des photos d'une classe"""
+    """Import des photos des élèves d'une classe (archive zip)"""
     classe = get_object_or_404(Classe,pk=id_classe)
     form = PhotoImportForm(classe,request.POST or None, request.FILES or None)
     if form.is_valid():
-        form.save()
+        nombre = form.save()
+        if nombre:
+            messages.success(request, "{} photo{} importée{} pour la classe {}.".format(nombre, *(("s", "s") if nombre > 1 else ("", "")), classe.nom))
+        else:
+            messages.warning(request, "Aucune photo n'a été importée pour la classe {}.".format(classe.nom))
         if form.eleves_non_reconnus:
-            messages.error(request,"les nom suivants n'ont pas été identifés dans la classe: " + " ".join(form.eleves_non_reconnus))
-        return redirect('gestion_eleve')
+            messages.warning(request, "Fichiers non reconnus (aucun élève de {} ne porte ce nom) : {}.".format(
+                classe.nom, ", ".join(form.eleves_non_reconnus)))
+        return redirect('gestion_classe')
     return render(request,"administrateur/photoimport.html", {'classe':classe, 'form':form})
 
 
+# ---------- Pages « liste + marge » (administrateur/gestion.py) ----------
+
 @ip_filter
 def classe(request):
-    """Renvoie la vue de la page de gestion des classes"""
-    form = ClasseGabaritForm(request.POST or None)
-    if form.is_valid():
-        form.save()
-        return redirect('gestion_classe')
-    classes = Classe.objects.order_by('annee','nom')
-    return render(request,'administrateur/classe.html',{'classes':classes,'form':form})
+    """Gestion des classes : liste, ajout (éventuellement à partir d'un modèle)"""
+    return page_gestion(request, gestion.CLASSES)
 
 @ip_filter
 def classemodif(request, id_classe):
-    """Renvoie la vue de la page de modification de la classe dont l'id est id_classe"""
-    classe = get_object_or_404(Classe, pk=id_classe)
-    form=ClasseForm(request.POST or None, instance=classe)
-    if form.is_valid():
-        form.save()
-        return redirect('gestion_classe')
-    return render (request,'administrateur/classemodif.html',{'form':form,'classe':classe,'idclasse':id_classe})
+    """Modification de la classe dont l'id est id_classe (formulaire de la marge)"""
+    return page_gestion(request, gestion.CLASSES, id_classe)
 
 @ip_filter
 def classesuppr(request, id_classe):
-    """essaie de supprimer la classe dont l'id est id_classe, puis redirige vers la page de gestion des classes"""
-    nbeleves = Eleve.objects.filter(classe__pk = id_classe).count()
-    if nbeleves:
-        messages.error(request,"Impossible d'effacer la classe elle contient {} élèves".format(nbeleves))
-    else:
-        try:
-            with transaction.atomic():
-                Groupe.objects.filter(classe__pk = id_classe).delete()
-                get_object_or_404(Classe,pk=id_classe).delete()
-        except Exception as e:
-            messages.error(request,"Impossible d'effacer la classe: " + str(e))
-    return redirect('gestion_classe')
-
-def _texte_ferie(ferie):
-    return "{} ({})".format(ferie.nom, date_format(ferie.date, "l j F Y"))
+    """Suppression (POST) de la classe dont l'id est id_classe, si elle n'a pas d'élèves"""
+    return suppression(request, gestion.CLASSES, id_classe)
 
 @ip_filter
 def ferie(request):
-    """Page de gestion des jours fériés : liste et formulaire d'ajout (page témoin des fondations
-    de l'interface, voir doc/chantier-interface.md, lot 0).
-
-    Avec htmx, l'ajout renvoie le formulaire (vidé, ou avec ses erreurs) et, en cas de succès,
-    la liste mise à jour hors bande."""
-    form = JourFerieForm(request.POST or None)
-    ajoute = None
-    if form.is_valid():
-        ajoute = form.save()
-        messages.success(request, "Jour férié ajouté : {}.".format(_texte_ferie(ajoute)))
-        if not est_htmx(request):
-            return redirect('gestion_ferie')
-        form = JourFerieForm()
-        form.fields['date'].widget.attrs['autofocus'] = True  # pour enchaîner les ajouts
-    contexte = {'feries': JourFerie.objects.order_by('date', 'nom'), 'form': form,
-                'ajoute': ajoute, 'liste_hors_bande': ajoute is not None}
-    return rendre(request, 'administrateur/ferie.html', contexte,
-                  fragment='administrateur/partials/ferie_ajout.html')
+    """Gestion des jours fériés"""
+    return page_gestion(request, gestion.FERIES)
 
 @ip_filter
 def feriemodif(request, id_ferie):
-    """Page de modification du jour férié dont l'id est id_ferie"""
-    ferie = get_object_or_404(JourFerie, pk=id_ferie)
-    titre = _texte_ferie(ferie)  # avant la validation, qui modifie l'objet
-    form = JourFerieForm(request.POST or None, instance=ferie)
-    if form.is_valid():
-        form.save()
-        messages.success(request, "Jour férié modifié : {}.".format(_texte_ferie(ferie)))
-        return rediriger(request, 'gestion_ferie')
-    return render(request, 'administrateur/feriemodif.html', {'form': form, 'titre': titre})
+    return page_gestion(request, gestion.FERIES, id_ferie)
 
 @ip_filter
 def feriesuppr(request, id_ferie):
-    """Supprime le jour férié dont l'id est id_ferie (POST uniquement ; l'ancien lien de
-    suppression, en GET, ramène simplement à la liste). Avec htmx, renvoie la liste à jour."""
-    if request.method != "POST":
-        return redirect('gestion_ferie')
-    ferie = JourFerie.objects.filter(pk=id_ferie).first()
-    if ferie is None:
-        messages.warning(request, "Ce jour férié n'existe plus : il a peut-être déjà été supprimé.")
-    else:
-        texte = _texte_ferie(ferie)
-        ferie.delete()
-        messages.success(request, "Jour férié supprimé : {}.".format(texte))
-    if not est_htmx(request):
-        return redirect('gestion_ferie')
-    return rendre(request, 'administrateur/ferie.html', {'feries': JourFerie.objects.order_by('date', 'nom')},
-                  fragment='administrateur/partials/ferie_liste.html')
+    return suppression(request, gestion.FERIES, id_ferie)
 
 @ip_filter
 def matiere(request):
-    """Renvoie la vue de la page de gestion des matieres"""
-    form = MatiereForm(request.POST or None)
-    if form.is_valid():
-        form.save()
-        return redirect('gestion_matiere')
-    matieres = Matiere.objects.order_by('nom')
-    return render(request,'administrateur/matiere.html',{'matieres':matieres,'form':form})
+    """Gestion des matières"""
+    return page_gestion(request, gestion.MATIERES)
 
 @ip_filter
 def matieremodif(request, id_matiere):
-    """Renvoie la vue de la page de modification de la matière dont l'id est id_matiere"""
-    matiere = get_object_or_404(Matiere,pk=id_matiere)
-    form=MatiereForm(request.POST or None, instance=matiere)
-    if form.is_valid():
-        form.save()
-        return redirect('gestion_matiere')
-    return render (request,'administrateur/matieremodif.html',{'form':form,'matiere':matiere})
+    return page_gestion(request, gestion.MATIERES, id_matiere)
 
 @ip_filter
 def matieresuppr(request, id_matiere):
-    """essaie de supprimer la matière dont l'id est id_matiere, puis redirige vers la page de gestion des matières"""
-    try:
-        get_object_or_404(Matiere,pk=id_matiere).delete()
-    except Exception:
-        messages.error(request,"Impossible d'effacer la matière car elle est présente chez certains colleurs")
-    return redirect('gestion_matiere')
+    return suppression(request, gestion.MATIERES, id_matiere)
 
 @ip_filter
 def etab(request):
-    """Renvoie la vue de la page de gestion des établissements"""
-    form = EtabForm(request.POST or None)
-    if form.is_valid():
-        form.save()
-        return redirect('gestion_etab')
-    etabs= Etablissement.objects.order_by('nom')
-    return render (request,'administrateur/etab.html',{'etabs':etabs,'form':form})
+    """Gestion des établissements"""
+    return page_gestion(request, gestion.ETABLISSEMENTS)
 
 @ip_filter
 def etabmodif(request, id_etab):
-    """Renvoie la vue de la page de modification de l'établissement dont l'id est id_etab"""
-    etab = get_object_or_404(Etablissement,pk=id_etab)
-    form=EtabForm(request.POST or None, instance=etab)
-    if form.is_valid():
-        form.save()
-        return redirect('gestion_etab')
-    return render (request,'administrateur/etabmodif.html',{'form':form,'etab':etab})
+    return page_gestion(request, gestion.ETABLISSEMENTS, id_etab)
 
 @ip_filter
 def etabsuppr(request, id_etab):
-    """essaie de supprimer l'établissement dont l'id est id_etab, puis redirige vers la page de gestion des établissements"""
-    try:
-        get_object_or_404(Etablissement,pk=id_etab).delete()
-    except Exception:
-        messages.error(request,"Impossible d'effacer l'établissement car il est présent chez certains colleurs")
-    return redirect('gestion_etab')
+    return suppression(request, gestion.ETABLISSEMENTS, id_etab)
 
 @ip_filter
 def semaine(request):
-    """Renvoie la vue de la page de gestion des semaines"""
-    lundimax=Semaine.objects.aggregate(Max('lundi'))
-    numeromax=Semaine.objects.aggregate(Max('numero'))
-    semaines = Semaine.objects.order_by('lundi')
-    semaine=Semaine()
-    if lundimax['lundi__max'] is not None and numeromax['numero__max'] is not None:
-        semaine.lundi=lundimax['lundi__max']+timedelta(days=7)
-        semaine.numero=numeromax['numero__max']+1
-    form = SemaineForm(request.POST or None, initial={'lundi':semaine.lundi,'numero':semaine.numero})
-    if form.is_valid():
-        form.save()
-        return redirect('gestion_semaine')
-    form2 = SemestreForm(request.POST or None, initial = {'semestre': Config.objects.get_config().semestre2})
-    if form2.is_valid():
-        form2.save()
-        return redirect('gestion_semaine')
-    return render(request,'administrateur/semaine.html',{'semaines':semaines,'form':form, 'form2': form2 })
+    """Gestion des semaines de colle (et du début du second semestre, dans la marge)"""
+    return page_gestion(request, gestion.SEMAINES)
 
 @ip_filter
 def semainemodif(request, id_semaine):
-    """Renvoie la vue de la page de modification de la semaine dont l'id est id_semaine"""
-    semaine = get_object_or_404(Semaine,pk=id_semaine)
-    form=SemaineForm(request.POST or None, instance=semaine, initial = {"numero":semaine.numero,"lundi":semaine.lundi})
-    if form.is_valid():
-        form.save()
-        return redirect('gestion_semaine')
-    return render (request,'administrateur/semainemodif.html',{'form':form,'semaine':semaine})
+    return page_gestion(request, gestion.SEMAINES, id_semaine)
 
 @ip_filter
 def semainesuppr(request, id_semaine):
-    """essaie de supprimer la semaine dont l'id est id_semaine, puis redirige vers la page de gestion des établissements"""
-    try:
-        get_object_or_404(Semaine,pk=id_semaine).delete()
-    except Exception:
-        messages.error(request,"Impossible d'effacer la semaine car elle est présente dans certain(e)s colles/programmes")
-    return redirect('gestion_semaine')
+    return suppression(request, gestion.SEMAINES, id_semaine)
+
+@ip_filter
+def semestre(request):
+    """Enregistre (POST) la première semaine du second semestre. Pour htmx, renvoie la carte de la
+    marge et la liste des semaines (badge « début du 2nd semestre ») hors bande."""
+    if request.method != "POST":
+        return redirect('gestion_semaine')
+    form = SemestreForm(request.POST)
+    if form.is_valid():
+        form.save()
+        numero = form.cleaned_data['semestre']
+        messages.success(request, "Second semestre : à partir de la semaine S{}.".format(numero) if numero
+                         else "Pas de second semestre.")
+    else:
+        messages.error(request, "Choix du second semestre impossible : cette semaine n'existe pas.")
+    if not est_htmx(request):
+        return redirect('gestion_semaine')
+    return rendre(request, gestion.PAGE, gestion.SEMAINES.contexte_page(hors_bande=True),
+                  fragment='administrateur/partials/semestre.html')
 
 @ip_filter
 def genere_semaines(request):
-    """renvoie une vue qui propose en un seul formulaire de générer toutes les semaines de colle de l'année"""
+    """Génération de toutes les semaines de colle de l'année (quand il n'y en a encore aucune) :
+    première semaine, nombre de semaines, vacances cochées dans la liste des lundis. L'aperçu
+    (numéros des semaines) est recalculé par le serveur à chaque changement (htmx, GET)."""
     if Semaine.objects.exists():
-        messages.error(request, "il existe déjà des semaines de colle")
+        messages.warning(request, "Il existe déjà des semaines de colle : on ne peut plus les générer d'un coup.")
         return redirect('gestion_semaine')
-    form = GenereSemainesForm(request.POST or None, initial = {'nb_semaines': 36})
-    if form.is_valid():
-        form.save()
-        return redirect('gestion_semaine')
-    return render(request, 'administrateur/genere_semaine.html', {'form': form})
+    if request.method == "POST":
+        form = GenereSemainesForm(request.POST)
+        if form.is_valid():
+            semaines = form.save()
+            messages.success(request, "{} semaines de colle créées, du {} au {}.".format(
+                len(semaines), date_format(semaines[0].lundi, "j F Y"),
+                date_format(semaines[-1].lundi + timedelta(days=5), "j F Y")))
+            return rediriger(request, 'gestion_semaine')
+    elif request.GET:
+        form = GenereSemainesForm(request.GET)
+    else:
+        aujourdhui = date.today()
+        rentree = date(aujourdhui.year if aujourdhui.month >= 6 else aujourdhui.year - 1, 9, 15)
+        form = GenereSemainesForm(initial={'premiere_semaine': lundi_de(rentree), 'nb_semaines': 30})
+    return rendre(request, 'administrateur/genere_semaine.html', {'form': form},
+                  fragment='administrateur/partials/genere_semaine_apercu.html')
 
 
 @ip_filter

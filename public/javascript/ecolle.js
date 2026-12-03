@@ -7,7 +7,8 @@
    6. Confirmation des actions dangereuses : attribut data-ec-confirmer
    7. Listes filtrables : <select data-ec-liste>
    8. Sélecteur de semaine : .ec-semaine (partials/semaine.html)
-   9. Choix de la matière courante d'un colleur (partials/choix_matiere.html) */
+   9. Choix de la matière courante d'un colleur (partials/choix_matiere.html)
+   10. Widgets : palette de couleurs, menu de cases (accueil/widgets.py) */
 (function () {
 	'use strict';
 
@@ -568,6 +569,74 @@
 	document.addEventListener('submit', function (e) {
 		if (e.target.matches && e.target.matches('form[data-ec-choix-matiere]')) {
 			e.target.elements.suivant.value = window.location.pathname + window.location.search;
+		}
+	});
+
+	/* ---------- 10. Widgets du projet (accueil/widgets.py) ----------
+	   Palette de couleurs ([data-ec-couleurs]) : le bouton montre la couleur cochée, le menu se ferme
+	   au choix. Menu de cases ([data-ec-menu-cases]) : le bouton résume les cases cochées. */
+	function majCouleurs(bloc) {
+		var bouton = bloc.querySelector('.ec-couleurs-bouton');
+		var choisi = bloc.querySelector('input:checked');
+		if (!bouton) {
+			return;
+		}
+		bouton.textContent = '';
+		if (choisi) {
+			var puce = document.createElement('span');
+			puce.className = 'ec-puce';
+			puce.style.background = choisi.value;
+			var nom = document.createElement('span');
+			nom.className = 'ec-couleurs-nom';
+			nom.textContent = choisi.dataset.nom;
+			bouton.append(puce, nom);
+		} else {
+			bouton.textContent = 'Choisir une couleur';
+		}
+	}
+	function majMenuCases(bloc) {
+		var resume = bloc.querySelector('.ec-menu-cases-resume');
+		if (!resume) {
+			return;
+		}
+		var noms = Array.prototype.map.call(bloc.querySelectorAll('input:checked'), function (caseCochee) {
+			return caseCochee.closest('label').textContent.replace(/\s+/g, ' ').trim();
+		});
+		resume.classList.toggle('ec-menu-cases-vide', !noms.length);
+		if (!noms.length) {
+			resume.textContent = bloc.dataset.vide || '';
+		} else if (noms.length > 3) {
+			resume.textContent = noms.length + ' choix : ' + noms.slice(0, 2).join(', ') + '…';
+		} else {
+			resume.textContent = noms.join(', ');
+		}
+		resume.title = noms.join(', ');
+	}
+	function initWidgets(racine) {
+		if (!racine.querySelectorAll) {
+			return;
+		}
+		racine.querySelectorAll('[data-ec-couleurs]').forEach(majCouleurs);
+		racine.querySelectorAll('[data-ec-menu-cases]').forEach(majMenuCases);
+	}
+	initWidgets(document);
+	document.addEventListener('htmx:load', function (e) { initWidgets(e.target); });
+	document.addEventListener('change', function (e) {
+		if (!e.target.closest) {
+			return;
+		}
+		var couleurs = e.target.closest('[data-ec-couleurs]');
+		if (couleurs) {
+			majCouleurs(couleurs);
+			var bouton = couleurs.querySelector('[data-bs-toggle="dropdown"]');
+			if (bouton && window.bootstrap) {
+				bootstrap.Dropdown.getOrCreateInstance(bouton).hide();
+				bouton.focus();
+			}
+		}
+		var menu = e.target.closest('[data-ec-menu-cases]');
+		if (menu) {
+			majMenuCases(menu);
 		}
 	});
 })();

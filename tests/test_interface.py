@@ -113,8 +113,9 @@ class AidesHtmxTests(TestAvecDonnees):
         self.assertTrue(est_htmx(self.requete(htmx=True)))
 
     def test_rendre_page_ou_fragment(self):
-        page, fragment = "administrateur/ferie.html", "administrateur/partials/ferie_liste.html"
-        contexte = {"feries": []}
+        from administrateur.gestion import FERIES
+        page, fragment = "administrateur/gestion.html", "administrateur/partials/ferie_liste.html"
+        contexte = FERIES.contexte_page()
         complete = rendre(self.requete(), page, contexte, fragment=fragment)
         self.assertIn(b"<html", complete.content)
         self.assertIn("HX-Request", complete["Vary"])
@@ -154,17 +155,15 @@ class AidesHtmxTests(TestAvecDonnees):
         self.assertNotIn("Jour férié ajouté", self.client.get(reverse("gestion_ferie")).content.decode())
 
     def test_message_garde_apres_hx_redirect(self):
-        """Avec HX-Redirect, le message est affiché par la page suivante (alerte habituelle)."""
-        from accueil.models import JourFerie
-        from datetime import date
-        ferie = JourFerie.objects.create(date=date(2030, 7, 14), nom="Fête nationale")
+        """Avec HX-Redirect, le message est affiché par la page suivante (alerte habituelle). Exemple :
+        génération des semaines demandée alors qu'il en existe déjà (redirection ordinaire convertie)."""
         self.connecter(ADMIN)
-        reponse = self.post_htmx(reverse("modif_ferie", args=(ferie.pk,)), {"date": "2030-07-14", "nom": "14 juillet"})
-        self.assertHxRedirect(reponse, reverse("gestion_ferie"))
+        reponse = self.get_htmx(reverse("genere_semaines"))
+        self.assertHxRedirect(reponse, reverse("gestion_semaine"))
         self.assertNotIn(b"ec-toasts", reponse.content)
-        page = self.client.get(reverse("gestion_ferie")).content.decode()
-        self.assertIn("Jour férié modifié : 14 juillet", page)
-        self.assertIn("alert-success", page)
+        page = self.client.get(reverse("gestion_semaine")).content.decode()
+        self.assertIn("Il existe déjà des semaines de colle", page)
+        self.assertIn("alert-warning", page)
 
 
 class BaseHtmlTests(TestAvecDonnees):

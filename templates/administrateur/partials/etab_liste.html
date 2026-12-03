@@ -1,0 +1,26 @@
+{% comment %}Liste des établissements (administrateur/gestion.py, GestionEtablissements).{% endcomment %}<section id="etab-liste" aria-label="Liste des établissements"{% if liste_hors_bande %} hx-swap-oob="true"{% endif %}>
+	{% if objets %}
+	<div class="ec-notes-cadre ec-cadre-ajuste">
+		<table class="table table-hover align-middle mb-0 ec-tableau-notes ec-tableau-gestion">
+			<thead>
+				<tr>
+					<th scope="col">Établissement <span class="badge rounded-pill text-bg-secondary ms-1">{{ objets|length }}</span></th>
+					<th scope="col" class="text-center">Colleurs</th>
+					<th scope="col"><span class="visually-hidden">Actions</span></th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for o in objets %}
+				<tr class="{% if mis_a_jour and o.pk == mis_a_jour.pk %}ec-mis-a-jour{% endif %}{% if objet and o.pk == objet.pk %} ec-en-modification{% endif %}">
+					<th scope="row" class="fw-normal">{{ o.nom }}</th>
+					<td class="text-center">{{ o.nb_colleurs|default:"–" }}</td>
+					<td class="ec-cellule-actions">{% include 'administrateur/partials/actions_ligne.html' %}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<p class="text-body-secondary">Aucun établissement pour l'instant : ajoutez-en avec le formulaire.</p>
+	{% endif %}
+</section>

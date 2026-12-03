@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% load customfilter %}
+{% comment %}
+Page de gestion « liste + marge » de l'administrateur (administrateur/gestion.py) : classes,
+matières, établissements, semaines, jours fériés. Marge à gauche : formulaire d'ajout ou de
+modification (partials/gestion_formulaire.html, rechargé par htmx) ; à droite, la liste propre à
+la page (g.liste).
+{% endcomment %}
+{% block title %}{{ g.titre }} · e-colle{% endblock %}
+{% block body %}
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_admin' %}">Administration</a></li>
+		<li class="breadcrumb-item active" aria-current="page">{{ g.titre }}</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>{{ g.titre }}</h1>
+		<p class="ec-sous-titre">{{ g.sous_titre }}</p>
+	</div>
+</div>
+
+<div class="row g-4 align-items-start">
+	<aside class="col-lg-auto ec-gestion-marge" aria-label="Ajout et modification">
+		<div class="ec-notes-cote">
+			{% if g.marge_avant %}{% include g.marge_avant %}{% endif %}
+			{% include 'administrateur/partials/gestion_formulaire.html' %}
+		</div>
+	</aside>
+	<div class="col-lg ec-gestion-colonne">
+		{% include g.liste %}
+	</div>
+</div>
+{% endblock %}
+{% block javascript %}{% for script in g.javascript %}
+<script src="{% static_v script %}"></script>{% endfor %}
+{% endblock %}

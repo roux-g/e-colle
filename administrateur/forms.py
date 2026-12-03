@@ -1,9 +1,10 @@
 #-*- coding: utf-8 -*-
 from django import forms
-from accueil.widgets import EditeurRiche
+from accueil.widgets import EditeurRiche, ChoixCouleur, MenuCases
 from accueil.models import Classe, Matiere, Etablissement, Semaine, Colleur, Eleve, JourFerie, User, Prof, Config,  Note,  Colle, RestrictedImageField, Information
 from django.forms.widgets import SelectDateWidget
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ValidationError, NON_FIELD_ERRORS
+from django.utils.formats import date_format
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from django.db.models import Q
@@ -18,6 +19,8 @@ from functools import reduce
 from unidecode import unidecode
 from zipfile import ZipFile
 from django.core.files.base import ContentFile
+from io import BytesIO
+from PIL import Image as PILImage
 
 
 class ConfigForm(forms.ModelForm):
@@ -197,166 +200,258 @@ class AdminConnexionForm(forms.Form):
     password = forms.CharField(label="Mot de passe",widget=forms.PasswordInput)
 
 
+def libelle_matiere(matiere):
+    """« Anglais (LV1, 20 min) » : libellé d'une matière dans les listes de choix."""
+    precisions = (["LV{}".format(matiere.lv)] if matiere.lv else []) + ["{} min".format(matiere.temps)]
+    return "{} ({})".format(matiere.nom.title(), ", ".join(precisions))
+
+
+def _lire_modeles_classes():
+    """Modèles de classes (resources/classes.xml) : arbre XML et choix groupés par type et année,
+    par exemple « MPSI » dans le groupe « Scientifique 1re année »."""
+    arbre = etree.parse(path.join(RESOURCES_ROOT, 'classes.xml')).getroot()
+    groupes = {}
+    for classe in arbre.findall("classe"):
+        groupes.setdefault((classe.get("type"), classe.get("annee")), []).append(
+            (classe.get("nom") + "_" + classe.get("annee"), classe.get("nom")))
+    choix = [("{} {}".format(type_, "1re année" if annee == "1" else "2e année"), sorted(options))
+             for (type_, annee), options in sorted(groupes.items())]
+    return arbre, choix
+
+
+ARBRE_CLASSES, MODELES_CLASSES = _lire_modeles_classes()
+
+
 class ClasseForm(forms.ModelForm):
-    def __init__(self,*args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['option1'].queryset = Matiere.objects.filter(lv=0)
-        self.fields['option2'].queryset = Matiere.objects.filter(lv=0)
-    
+    """Ajout (éventuellement à partir d'un modèle de resources/classes.xml) ou modification d'une
+    classe. Les champs `gabarit` et `modele` n'existent qu'à l'ajout."""
+    gabarit = forms.BooleanField(label="À partir d'un modèle de classe", required=False,
+                                 help_text="Crée la classe avec les matières habituelles de ce type de classe "
+                                           "(les matières manquantes sont ajoutées).")
+    modele = forms.ChoiceField(label="Modèle", choices=[("", "---------")] + MODELES_CLASSES, required=False)
+
     class Meta:
         model = Classe
-        fields=['nom','annee','matieres','option1','option2']
-        widgets = {'matieres':forms.CheckboxSelectMultiple}
+        fields = ['nom', 'gabarit', 'modele', 'annee', 'matieres', 'option1', 'option2']
+        labels = {'nom': "Nom", 'annee': "Année", 'matieres': "Matières", 'option1': "Option 1", 'option2': "Option 2"}
+        widgets = {'matieres': MenuCases(vide="Aucune matière")}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            del self.fields['gabarit'], self.fields['modele']
+        self.fields['nom'].widget.attrs['autocomplete'] = 'off'
+        self.fields['matieres'].queryset = Matiere.objects.order_by('nom', 'lv', 'temps')
+        self.fields['matieres'].label_from_instance = libelle_matiere
+        for champ in ('option1', 'option2'):
+            self.fields[champ].queryset = Matiere.objects.filter(lv=0).order_by('nom', 'temps')
+            self.fields[champ].empty_label = "Aucune"
+            self.fields[champ].label_from_instance = libelle_matiere
+
+    @property
+    def avec_gabarit(self):
+        return bool(getattr(self, 'cleaned_data', {}).get('gabarit'))
 
     def clean_matieres(self):
-        # Si la classe existe déjà on vérifie qu'on n'enleve pas une matiere qui a des notes ou des colles dans celle classe.
-        matieresPk = {x.pk for x in self.cleaned_data['matieres']}
-        matieresNotes = Note.objects.filter(classe=self.instance).values_list('matiere__pk','matiere__nomcomplet').distinct()
-        matieresNotesDict = dict(matieresNotes)
-        matieresNotesSet = set(matieresNotesDict.keys())
-        diff = matieresNotesSet - matieresPk
-        if diff:
-            raise ValidationError("Vous ne pouvez pas retirer la/les matière(s): {} elles contiennent des notes dans cette classe".format(", ".join(matieresNotesDict[x] for x in diff)))
-        matieresColles = set(Colle.objects.filter(creneau__classe=self.instance).values_list('matiere__pk', 'matiere__nomcomplet').distinct())
-        matieresCollesDict = dict(matieresColles)
-        matieresCollesSet = set(matieresCollesDict.keys())
-        diff = matieresCollesSet - matieresPk
-        if diff:
-            raise ValidationError("Vous ne pouvez pas retirer la/les matière(s): {} elles contiennent des colles dans cette classe".format(", ".join(matieresCollesDict[x] for x in diff)))
-        return self.cleaned_data['matieres']
+        """Pour une classe existante : on ne retire pas une matière qui a des notes ou des colles
+        dans cette classe."""
+        matieres = self.cleaned_data['matieres']
+        if not self.instance.pk:
+            return matieres
+        gardees = {x.pk for x in matieres}
+        for modele, filtre, quoi in ((Note, {'classe': self.instance}, "des notes"),
+                                     (Colle, {'creneau__classe': self.instance}, "des colles")):
+            utilisees = dict(modele.objects.filter(**filtre).values_list('matiere__pk', 'matiere__nomcomplet').distinct())
+            retirees = set(utilisees) - gardees
+            if retirees:
+                raise ValidationError("Impossible de retirer {} : {} dans cette classe.".format(
+                    ", ".join(sorted(utilisees[x] for x in retirees)),
+                    ("cette matière a " if len(retirees) == 1 else "ces matières ont ") + quoi))
+        return matieres
 
     def clean(self):
-        # on vérifie que les options sont bien des matières présentes dans la classe
-        if self.cleaned_data['option1'] and self.cleaned_data['option1'] not in self.cleaned_data['matieres']:
-            raise ValidationError("L'option 1 doit être une matière de la classe")
-        if self.cleaned_data['option2'] and self.cleaned_data['option2'] not in self.cleaned_data['matieres']:
-            raise ValidationError("L'option 2 doit être une matière de la classe")
-        super().clean()
+        donnees = super().clean()
+        if donnees.get('gabarit'):
+            if not donnees.get('modele'):
+                self.add_error('modele', "Choisissez un modèle de classe.")
+            return donnees
+        matieres = donnees.get('matieres')
+        if matieres is not None:
+            for champ in ('option1', 'option2'):
+                if donnees.get(champ) and donnees[champ] not in matieres:
+                    self.add_error(champ, "Cette option doit faire partie des matières de la classe.")
+        return donnees
 
-class ClasseGabaritForm(forms.ModelForm):
-    def __init__(self,*args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['option1'].queryset = Matiere.objects.filter(lv=0)
-        self.fields['option2'].queryset = Matiere.objects.filter(lv=0)
-    gabarit=forms.BooleanField(label="gabarit",required=False)
-    tree=etree.parse(path.join(RESOURCES_ROOT,'classes.xml')).getroot()
-    types=sorted({x.get("type")+'_'+x.get("annee") for x in tree.findall("classe")})
-    LISTE_CLASSES=[]
-    for typ in types:
-        style,annee=typ.split("_")
-        LISTE_CLASSES.append((style+" "+annee+"è"+("r" if annee=="1" else "m")+"e année",sorted((lambda y,z:[(x.get("nom")+"_"+x.get("annee"),x.get("nom")) for x in z.findall("classe") if [x.get("type"),x.get("annee")] == y.split("_")])(typ,tree))))
-    classe = forms.ChoiceField(label="classe",choices=LISTE_CLASSES)
-    class Meta:
-        model = Classe
-        fields=['nom','annee','matieres','option1','option2']
-        widgets = {'matieres':forms.CheckboxSelectMultiple}
-
-    def clean(self):
-        # on vérifie que les options sont bien des matières présentes dans la classe
-        if self.cleaned_data['option1'] and self.cleaned_data['option1'] not in self.cleaned_data['matieres']:
-            raise ValidationError("L'option 1 doit être une matière de la classe")
-        if self.cleaned_data['option2'] and self.cleaned_data['option2'] not in self.cleaned_data['matieres']:
-            raise ValidationError("L'option 2 doit être une matière de la classe")
-        super().clean()
-
-    def save(self):
-        if self.cleaned_data['gabarit']: # si on crée une classe via gabarit
-            nom,annee=self.cleaned_data['classe'].split("_")
-            annee=int(annee)
-            # on passe en revue les matières, si elles existent, on les associe, sinon on les crée
-            classe=self.tree.findall("classe[@nom='{}'][@annee='{}']".format(nom,annee)).pop()
-            nouvelleClasse = Classe(nom=self.cleaned_data['nom'],annee=classe.get("annee")) #On crée la classe
-            nouvelleClasse.save() # on la sauvegarde
-            listeMatieres=[]
-            for matiere in list(classe):# on parcourt les matières du gabarit de la classe
-                query = Matiere.objects.filter(nom__iexact=matiere.get('nom'),temps=int(matiere.get("temps")),lv=int(matiere.get('lv') or 0))
-                if query.exists():
-                    matiere = query[0]
-                else:
-                    matiere = Matiere(nom=matiere.get("nom"),temps=int(matiere.get("temps")),lv=(matiere.get('lv') or 0),couleur=choice(list(zip(*Matiere.LISTE_COULEURS))[0]))
-                    matiere.nomcomplet=str(matiere)
+    def save(self, commit=True):
+        if not self.avec_gabarit:
+            return super().save(commit)
+        nom, annee = self.cleaned_data['modele'].split("_")
+        modele = ARBRE_CLASSES.findall("classe[@nom='{}'][@annee='{}']".format(nom, annee)).pop()
+        with transaction.atomic():
+            classe = Classe.objects.create(nom=self.cleaned_data['nom'], annee=int(annee))
+            matieres = []
+            for element in modele:  # les matières du modèle : existantes, sinon créées
+                temps, lv = int(element.get("temps")), int(element.get('lv') or 0)
+                matiere = Matiere.objects.filter(nom__iexact=element.get('nom'), temps=temps, lv=lv).first()
+                if matiere is None:
+                    matiere = Matiere(nom=element.get("nom"), temps=temps, lv=lv,
+                                      couleur=choice(list(zip(*Matiere.LISTE_COULEURS))[0]))
+                    matiere.nomcomplet = str(matiere)
                     matiere.save()
-                listeMatieres.append(matiere)
-            nouvelleClasse.matieres.add(*listeMatieres)
-        else:
-            super().save()
+                matieres.append(matiere)
+            classe.matieres.add(*matieres)
+        self.instance = classe
+        return classe
+
 
 class MatiereForm(forms.ModelForm):
     class Meta:
         model = Matiere
-        fields=['nom','lv','couleur','temps','planche']
+        fields = ['nom', 'lv', 'temps', 'couleur', 'planche']
+        labels = {'nom': "Nom", 'lv': "Langue vivante", 'temps': "Durée de colle par élève",
+                  'couleur': "Couleur", 'planche': "Planches"}
+        help_texts = {
+            'temps': "20 min : colles par groupes de trois élèves ; autre durée : colles élève par élève.",
+            'planche': "Les colleurs peuvent proposer des planches (créneaux auxquels les élèves s'inscrivent).",
+        }
+        widgets = {'couleur': ChoixCouleur, 'nom': forms.TextInput(attrs={'autocomplete': 'off'})}
+        error_messages = {NON_FIELD_ERRORS: {
+            'unique_together': "Cette matière existe déjà (même nom, même langue et même durée)."}}
 
-    def save(self):
-        classe = super().save(commit=False)
-        classe.nomcomplet = str(classe)
-        classe.save()
+    def save(self, commit=True):
+        matiere = super().save(commit=False)
+        matiere.nomcomplet = str(matiere)
+        if commit:
+            matiere.save()
+        return matiere
+
 
 class EtabForm(forms.ModelForm):
     class Meta:
         model = Etablissement
-        fields=['nom']
+        fields = ['nom']
+        labels = {'nom': "Nom"}
+        widgets = {'nom': forms.TextInput(attrs={'autocomplete': 'off', 'placeholder': "ex. Lycée Fermat, Toulouse"})}
+        error_messages = {'nom': {'unique': "Cet établissement existe déjà."}}
 
-class SemaineForm(forms.ModelForm):
-    base = date.today()
-    base = base-timedelta(days=base.weekday())
-    # utilisation d'une fonction lambda car en python 3 les compréhensions on leur propre espace de nom, et les variables d'une classe englobante y sont invisibles
-    liste1 = (lambda y:[y+timedelta(days=7*x) for x in range(-40,60)])(base)
-    liste2 = [d.strftime('%d %B %Y') for d in liste1]
-    LISTE_LUNDIS = zip(liste1,liste2)
-    lundi = forms.ChoiceField(label="lundi", choices=LISTE_LUNDIS)
 
-    class Meta:
-        model = Semaine
-        fields=['numero']
+class SemaineForm(forms.Form):
+    """Ajout ou modification d'une semaine de colle. Formulaire simple (pas ModelForm) : le
+    modèle limite les numéros à 36 (choix), alors que la génération en crée jusqu'à 40."""
+    numero = forms.IntegerField(label="Numéro", min_value=1, max_value=52)
+    lundi = forms.DateField(label="Lundi", widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+                            help_text="Premier jour de la semaine (un lundi).")
+
+    def __init__(self, *args, instance=None, **kwargs):
+        self.instance = instance or Semaine()
+        if instance is not None:
+            kwargs.setdefault('initial', {'numero': instance.numero, 'lundi': instance.lundi})
+        super().__init__(*args, **kwargs)
+
+    def clean_numero(self):
+        numero = self.cleaned_data['numero']
+        if Semaine.objects.filter(numero=numero).exclude(pk=self.instance.pk).exists():
+            raise ValidationError("La semaine n°{} existe déjà.".format(numero))
+        return numero
+
+    def clean_lundi(self):
+        lundi = self.cleaned_data['lundi']
+        if lundi.weekday():
+            raise ValidationError("Le {} n'est pas un lundi.".format(lundi.strftime('%d/%m/%Y')))
+        if Semaine.objects.filter(lundi=lundi).exclude(pk=self.instance.pk).exists():
+            raise ValidationError("Une semaine commence déjà ce lundi.")
+        return lundi
 
     def save(self):
-        self.instance.lundi = self.cleaned_data['lundi']
         self.instance.numero = self.cleaned_data['numero']
+        self.instance.lundi = self.cleaned_data['lundi']
         self.instance.save()
+        return self.instance
 
-def get_semaines():
-    try:
-        return [ (semaine.numero, "S{}".format(semaine.numero))  for semaine in Semaine.objects.order_by("numero")]
-    except Exception:
-        return []
 
 class SemestreForm(forms.Form):
-    semestre = forms.ChoiceField(label="début du second semestre", choices = get_semaines, required = False)
+    semestre = forms.TypedChoiceField(label="Première semaine du second semestre", coerce=int, empty_value=0,
+                                      required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['semestre'].choices = [(0, "Pas de second semestre")] + [
+            (s.numero, "S{} · semaine du {}".format(s.numero, date_format(s.lundi, "j F Y")))
+            for s in Semaine.objects.order_by('numero')]
 
     def save(self):
-        Config.objects.all().update(semestre2 = self.cleaned_data['semestre'])
-        
+        Config.objects.all().update(semestre2=self.cleaned_data['semestre'] or 0)
+
+
+def lundi_de(jour):
+    return jour - timedelta(days=jour.weekday())
+
+
 class GenereSemainesForm(forms.Form):
-    base = date.today()
-    base = base-timedelta(days=base.weekday())
-    # utilisation d'une fonction lambda car en python 3 les compréhensions on leur propre espace de nom, et les variables d'une classe englobante y sont invisibles
-    liste1 = (lambda y:[y+timedelta(days=7*x) for x in range(-40,60)])(base)
-    liste2 = [d.strftime('%d %B %Y') for d in liste1]
-    LISTE_LUNDIS = list(zip(liste1,liste2))
-    premiere_semaine = forms.ChoiceField(label = "première semaine", choices=LISTE_LUNDIS, required = True)
-    nb_semaines = forms.ChoiceField(label = "nombre de semaines", choices = zip(range(1,41),range(1,41)), required = True)
-    no_semaines = forms.MultipleChoiceField(label = "semaines à retirer (vacances)", help_text="Maintenir CTRL enfoncé pour sélection multiple", choices = LISTE_LUNDIS, required = False, widget=forms.SelectMultiple(attrs={'size':'20'}))
+    """Génération de toutes les semaines de colle de l'année : première semaine, nombre de
+    semaines de colle et semaines de vacances (cochées dans la liste des lundis qui suivent)."""
+    NB_LUNDIS = 60  # lundis proposés après la première semaine (vacances)
+    premiere_semaine = forms.DateField(label="Première semaine de colle", widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+                                       help_text="N'importe quel jour de la semaine : on retient son lundi.")
+    nb_semaines = forms.IntegerField(label="Nombre de semaines de colle", min_value=1, max_value=40,
+                                     widget=forms.NumberInput(attrs={'class': 'ec-champ-court'}))
+    vacances = forms.MultipleChoiceField(label="Semaines sans colle (vacances)", required=False,
+                                         widget=forms.CheckboxSelectMultiple)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.lundis = []
+        premiere = self['premiere_semaine'].value()
+        try:
+            premiere = premiere if isinstance(premiere, date) else date.fromisoformat(premiere)
+        except (TypeError, ValueError):
+            premiere = None
+        if premiere is not None:
+            premiere = lundi_de(premiere)
+            self.lundis = [premiere + timedelta(days=7 * i) for i in range(self.NB_LUNDIS)]
+        self.fields['vacances'].choices = [(l.isoformat(), l.isoformat()) for l in self.lundis]
+
+    def apercu(self):
+        """Pour l'aperçu de la page : chaque lundi depuis la première semaine jusqu'à la dernière
+        semaine de colle (plus deux après), avec le numéro de la semaine de colle ou None (vacances
+        cochées, ou après la fin), et un résumé."""
+        try:
+            nombre = max(0, min(int(self['nb_semaines'].value()), 40))
+        except (TypeError, ValueError):
+            nombre = 0
+        vacances = set(self['vacances'].value() or [])
+        lignes, numero, apres = [], 0, 0
+        for lundi in self.lundis:
+            if numero >= nombre:
+                if apres >= 2:
+                    break
+                apres += 1
+            vacance = lundi.isoformat() in vacances and numero < nombre
+            if not vacance and numero < nombre:
+                numero += 1
+                lignes.append({'lundi': lundi, 'samedi': lundi + timedelta(days=5), 'numero': numero, 'vacances': False, 'apres': False})
+            else:
+                lignes.append({'lundi': lundi, 'samedi': lundi + timedelta(days=5), 'numero': None, 'vacances': vacance, 'apres': not vacance})
+        colles = [ligne for ligne in lignes if ligne['numero']]
+        return {'lignes': lignes, 'premiere': colles[0] if colles else None, 'derniere': colles[-1] if colles else None,
+                'nb_vacances': sum(1 for ligne in lignes if ligne['vacances']), 'complet': numero == nombre and nombre > 0}
+
+    def clean(self):
+        donnees = super().clean()
+        if donnees.get('premiere_semaine') and donnees.get('nb_semaines') and not self.apercu()['complet']:
+            raise ValidationError("Trop de semaines de vacances cochées : le calendrier dépasse {} semaines.".format(self.NB_LUNDIS))
+        return donnees
 
     def save(self):
-        semaines = []
-        nombre_semaines = 0
-        nombre_total = int(self.cleaned_data['nb_semaines'])
-        semaine_courante = self.cleaned_data['premiere_semaine']
-        diff_semaines = self.cleaned_data['no_semaines']
-        while diff_semaines and diff_semaines[0] < semaine_courante:
-            diff_semaines.pop(0)
-        semaine_courante = date.fromisoformat(semaine_courante) # on convertit la date AAAA-MM-JJ en objet date
-        diff_semaine = False
-        if diff_semaines:
-            diff_semaine = date.fromisoformat(diff_semaines.pop(0)) # on convertit la date AAAA-MM-JJ en objet date
-        while nombre_semaines < nombre_total: # so on n'a pas encore toutes nos semaines de colle
-            if diff_semaine and diff_semaine == semaine_courante: # si on tombe sur une semaine à éviter
-                diff_semaine = False if not diff_semaines else date.fromisoformat(diff_semaines.pop(0)) # on passe à la semaine suivante à éviter et on ne garde pas la semaine en question
-            else:
-                semaines.append(Semaine(numero = nombre_semaines+1, lundi = semaine_courante))
-                nombre_semaines += 1
-            semaine_courante = semaine_courante + timedelta(days = 7)
+        premiere = lundi_de(self.cleaned_data['premiere_semaine'])
+        vacances = {date.fromisoformat(x) for x in self.cleaned_data['vacances']}
+        semaines, lundi = [], premiere
+        while len(semaines) < self.cleaned_data['nb_semaines']:
+            if lundi not in vacances:
+                semaines.append(Semaine(numero=len(semaines) + 1, lundi=lundi))
+            lundi += timedelta(days=7)
         Semaine.objects.bulk_create(semaines)
+        return semaines
 
 
 class JourFerieForm(forms.ModelForm):
@@ -962,51 +1057,62 @@ class CsvColleurForm(forms.Form):
                 User.objects.bulk_create(self.users)
 
 class PhotoImportForm(forms.Form):
-    def __init__(self,classe,*args,**kwargs):
-        super().__init__(*args,**kwargs)
+    """Import des photos des élèves d'une classe : archive zip de fichiers NOM_Prenom.jpg (ou .png)."""
+    EXTENSIONS = ("png", "jpg", "jpeg")
+    fichier = forms.FileField(label="Archive zip des photos", help_text=(
+        "Une photo par élève, nommée NOM_Prénom.jpg (ou .jpeg, .png), accents permis. La photo "
+        "d'un élève qui en a déjà une est remplacée."), widget=forms.ClearableFileInput(attrs={'accept': '.zip'}))
+
+    def __init__(self, classe, *args, **kwargs):
+        super().__init__(*args, **kwargs)
         self.classe = classe
         self.eleves_non_reconnus = []
-        self.fields['fichier'] = forms.FileField(label="fichier zip", help_text="""Le fichier au format zip doit contenir les photos des élèves de la classe, nommés selon la convention NOM_Prenom.*, sans accent ni cédille, où * est à remplacer par png,jpg ou jpeg selon le type de fichier.
-        Dans le cas où une photo existe déjà pour un(e) étudiant(e), elle sera écrasée sans avertissement par la nouvelle photo""", required=True)
 
+    def clean_fichier(self):
+        fichier = self.cleaned_data['fichier']
+        if not fichier.name.lower().endswith(".zip"):
+            raise ValidationError("Il faut déposer une archive zip (extension .zip).")
+        try:
+            with ZipFile(fichier) as archive:
+                archive.namelist()
+        except Exception:
+            raise ValidationError("Ce fichier n'est pas une archive zip lisible.")
+        fichier.seek(0)
+        return fichier
 
-    def clean(self):
-        super().clean()
-        print(self.cleaned_data)
-        fich = self.cleaned_data['fichier']
-        if fich.name.split(".")[-1] != "zip":
-            raise ValidationError("il faut téléverser une archise zip avec une extension .zip")
-            
     def save(self):
-        fich = self.cleaned_data['fichier']
+        """Enregistre les photos reconnues ; renvoie leur nombre (noms non reconnus dans
+        self.eleves_non_reconnus)."""
         self.eleves_non_reconnus = []
-        liste_photos = []
-        dico_eleve = {(unidecode(eleve.user.last_name.lower()),unidecode(eleve.user.first_name.lower())):eleve for eleve in Eleve.objects.filter(classe = self.classe)}
-        print(dico_eleve)
-        with ZipFile(fich, 'r') as myzip:
-            for nomfichier in myzip.namelist():
-                eleve, extension = nomfichier.split(".")
-                if extension not in ["png","jpg","jpeg"]:
-                    raise ValidationError("le fichier {} de l'archive zip n'a pas la bonne extension".format(nomfichier))
-                cle = tuple(unidecode(eleve).lower().split("_"))
-                if cle not in dico_eleve:
-                    self.eleves_non_reconnus.append(eleve)
-                else:
-                    eleve = dico_eleve[cle]
-                    with myzip.open(nomfichier) as myfile:
-                        fichier=path.join(MEDIA_ROOT,eleve.photo.name)
-                        if path.isfile(fichier):
-                            remove(fichier)
-                        eleve.photo.save(eleve.update_photo(nomfichier),ContentFile(myfile.read()),save=False)
-                        eleve.save()
-
-        print("non reconnus", self.eleves_non_reconnus)
-
-
-
-
-
-
-
-
-
+        eleves = {(unidecode(eleve.user.last_name.lower()), unidecode(eleve.user.first_name.lower())): eleve
+                  for eleve in Eleve.objects.filter(classe=self.classe).select_related('user')}
+        nombre = 0
+        with ZipFile(self.cleaned_data['fichier'], 'r') as archive:
+            for nomfichier in archive.namelist():
+                base = path.basename(nomfichier)
+                if not base or base.startswith(".") or "." not in base:  # dossiers, fichiers cachés
+                    continue
+                nom, extension = base.rsplit(".", 1)
+                if extension.lower() not in self.EXTENSIONS:
+                    self.eleves_non_reconnus.append(base)
+                    continue
+                cle = tuple(unidecode(nom).lower().split("_", 1))
+                eleve = eleves.get(cle)
+                if eleve is None:
+                    self.eleves_non_reconnus.append(base)
+                    continue
+                contenu = archive.read(nomfichier)
+                try:
+                    with PILImage.open(BytesIO(contenu)) as image:
+                        image.verify()
+                except Exception:
+                    self.eleves_non_reconnus.append(base + " (pas une image lisible)")
+                    continue
+                if eleve.photo:
+                    ancienne = path.join(MEDIA_ROOT, eleve.photo.name)
+                    if path.isfile(ancienne):
+                        remove(ancienne)
+                eleve.photo.save(eleve.update_photo(base), ContentFile(contenu), save=False)
+                eleve.save()
+                nombre += 1
+        return nombre

@@ -1,0 +1,19 @@
+{% comment %}
+Carte « Second semestre » de la marge des semaines (administrateur.views.semestre). Renvoyée
+par htmx avec la liste des semaines hors bande ; elle-même hors bande (marge_hors_bande) après un
+ajout ou une suppression de semaine, dont dépend la liste des choix.
+{% endcomment %}<section class="card ec-carte-formulaire mb-4" id="semestre-formulaire" aria-labelledby="semestre-formulaire-titre"{% if marge_hors_bande %} hx-swap-oob="true"{% endif %}>
+	<div class="card-header">
+		<h2 class="h6 mb-0" id="semestre-formulaire-titre"><i class="bi bi-signpost-split me-2"></i>Second semestre</h2>
+	</div>
+	<div class="card-body">
+		<form method="post" action="{% url 'semestre_admin' %}"
+			hx-post="{% url 'semestre_admin' %}" hx-target="#semestre-formulaire" hx-swap="outerHTML"
+			hx-disabled-elt="find button[type='submit']">
+			{% csrf_token %}
+			{{ form_semestre }}
+			<button type="submit" class="btn btn-outline-primary"><span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-check-lg"></i>Enregistrer</button>
+		</form>
+	</div>
+</section>
+{% if liste_hors_bande %}{% include g.liste %}{% endif %}

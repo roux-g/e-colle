@@ -1,0 +1,32 @@
+{% comment %}Liste des matières (administrateur/gestion.py, GestionMatieres).{% endcomment %}<section id="matiere-liste" aria-label="Liste des matières"{% if liste_hors_bande %} hx-swap-oob="true"{% endif %}>
+	{% if objets %}
+	<div class="ec-notes-cadre ec-cadre-ajuste">
+		<table class="table table-hover align-middle mb-0 ec-tableau-notes ec-tableau-gestion">
+			<thead>
+				<tr>
+					<th scope="col">Matière <span class="badge rounded-pill text-bg-secondary ms-1">{{ objets|length }}</span></th>
+					<th scope="col" class="text-center">Langue</th>
+					<th scope="col" class="text-center">Durée par élève</th>
+					<th scope="col" class="text-center">Planches</th>
+					<th scope="col">Utilisée par</th>
+					<th scope="col"><span class="visually-hidden">Actions</span></th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for o in objets %}
+				<tr class="{% if mis_a_jour and o.pk == mis_a_jour.pk %}ec-mis-a-jour{% endif %}{% if objet and o.pk == objet.pk %} ec-en-modification{% endif %}">
+					<th scope="row" class="fw-semibold text-nowrap"><span class="ec-puce me-2" style="background:{{ o.couleur }}"></span>{{ o.nom|title }}</th>
+					<td class="text-center">{% if o.lv %}LV{{ o.lv }}{% else %}<span class="text-body-secondary">–</span>{% endif %}</td>
+					<td class="text-center text-nowrap">{{ o.temps }} min</td>
+					<td class="text-center">{% if o.planche %}<i class="bi bi-check-lg text-success" title="Planches"></i><span class="visually-hidden">oui</span>{% endif %}</td>
+					<td class="text-body-secondary small">{% if o.nb_classes or o.nb_colleurs %}{{ o.nb_classes }} classe{{ o.nb_classes|pluralize }} · {{ o.nb_colleurs }} colleur{{ o.nb_colleurs|pluralize }}{% else %}–{% endif %}</td>
+					<td class="ec-cellule-actions">{% include 'administrateur/partials/actions_ligne.html' %}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<p class="text-body-secondary">Aucune matière pour l'instant : ajoutez-en avec le formulaire, ou créez une classe à partir d'un modèle.</p>
+	{% endif %}
+</section>

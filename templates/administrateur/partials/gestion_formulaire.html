@@ -1,0 +1,25 @@
+{% comment %}
+Carte de la marge d'une page de gestion (administrateur/gestion.py) : ajout, ou modification de
+`objet`. Renvoyée seule par htmx (crayon d'une ligne, Annuler, envoi du formulaire) ; après un
+enregistrement, la liste (et la carte placée au-dessus, s'il y en a une) suivent hors bande.
+{% endcomment %}<section class="card ec-carte-formulaire{% if objet %} ec-carte-modification{% endif %}" id="{{ g.prefixe }}-formulaire" aria-labelledby="{{ g.prefixe }}-formulaire-titre">
+	<div class="card-header">
+		<h2 class="h6 mb-0" id="{{ g.prefixe }}-formulaire-titre">{% if objet %}<i class="bi bi-pencil me-2"></i>Modifier {{ g.le_nom }} « {{ objet_libelle }} »{% else %}<i class="bi bi-plus-lg me-2"></i>Ajouter {{ g.un_nom }}{% endif %}</h2>
+	</div>
+	<div class="card-body">
+		<form method="post" action="{{ url_formulaire }}"
+			hx-post="{{ url_formulaire }}" hx-target="#{{ g.prefixe }}-formulaire" hx-swap="outerHTML"
+			hx-disabled-elt="find button[type='submit']">
+			{% csrf_token %}
+			{% include g.champs %}
+			<div class="d-flex flex-wrap gap-2">
+				<button type="submit" class="btn btn-primary">
+					<span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span>{% if objet %}<i class="bi bi-check-lg"></i>Enregistrer{% else %}<i class="bi bi-plus-lg"></i>Ajouter{% endif %}
+				</button>
+				{% if objet %}<a class="btn btn-outline-secondary" href="{% url g.url_liste %}"
+					hx-get="{% url g.url_liste %}" hx-target="#{{ g.prefixe }}-formulaire" hx-swap="outerHTML">Annuler</a>{% endif %}
+			</div>
+		</form>
+	</div>
+</section>
+{% if liste_hors_bande %}{% include g.liste %}{% if g.marge_avant %}{% include g.marge_avant with marge_hors_bande=True liste_hors_bande=False %}{% endif %}{% endif %}

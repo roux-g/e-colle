@@ -1,0 +1,276 @@
+"""Pages « liste + marge » de l'administrateur (lot 5a, administrateur/gestion.py) : matières,
+classes (avec modèle, photos), établissements, semaines de colle (second semestre, génération).
+Les jours fériés, qui suivent le même modèle, sont dans test_feries."""
+import io
+import os
+import tempfile
+import zipfile
+from unittest import mock
+from datetime import date, timedelta
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from PIL import Image
+from django.urls import reverse
+
+from accueil.models import Classe, Colleur, Config, Eleve, Etablissement, Matiere, Note, Semaine, User
+
+from .outils import ADMIN, COLLEUR, TestAvecDonnees
+
+
+class GestionTests(TestAvecDonnees):
+
+    def setUp(self):
+        self.connecter(ADMIN)
+
+    def contenu(self, url):
+        reponse = self.client.get(url)
+        self.assertEqual(reponse.status_code, 200)
+        return reponse.content.decode()
+
+    def assertSansHeritage(self, contenu):
+        for ancien in ("tableausimple", 'class="accueil"', "suppression.js", "gabarit.js", "matiere.js"):
+            self.assertNotIn(ancien, contenu)
+
+    # ---------- matières ----------
+
+    def test_matieres_affichage(self):
+        contenu = self.contenu(reverse("gestion_matiere"))
+        self.assertSansHeritage(contenu)
+        for texte in ('id="matiere-formulaire"', 'id="matiere-liste"', "Ajouter une matière", "data-ec-couleurs",
+                      "Mathématiques", "bi-pencil", "bi-trash", "data-ec-confirmer"):
+            self.assertIn(texte, contenu)
+        # la matière la plus utilisée annonce ce que la suppression retirera
+        self.assertIn("Elle sera retirée de 2 classes", contenu)
+        # plus de suppression par lien
+        maths = Matiere.objects.get(nom="mathématiques")
+        self.assertNotIn('href="{}"'.format(reverse("suppr_matiere", args=(maths.pk,))), contenu)
+
+    def test_matiere_ajout_htmx(self):
+        reponse = self.post_htmx(reverse("gestion_matiere"), {"nom": "chimie", "lv": 0, "temps": 30,
+                                                               "couleur": "#FF6347", "planche": "on"})
+        self.assertFragment(reponse, 'id="matiere-formulaire"', "Ajouter une matière", 'hx-swap-oob="true"', "Chimie")
+        self.assertNotification(reponse, "Matière ajoutée : Chimie(30min).")
+        chimie = Matiere.objects.get(nom="chimie")
+        self.assertEqual((chimie.temps, chimie.couleur, chimie.planche, chimie.nomcomplet), (30, "#FF6347", True, "Chimie(30min)"))
+        # doublon : refusé, avec un message clair
+        reponse = self.post_htmx(reverse("gestion_matiere"), {"nom": "chimie", "lv": 0, "temps": 30, "couleur": "#FF6347"})
+        self.assertFragment(reponse, "Cette matière existe déjà")
+        self.assertEqual(Matiere.objects.filter(nom="chimie").count(), 1)
+
+    def test_matiere_modification(self):
+        physique = Matiere.objects.get(nom="physique")
+        url = reverse("modif_matiere", args=(physique.pk,))
+        self.assertFragment(self.get_htmx(url), "Modifier la matière « {} »".format(physique.nomcomplet), 'value="physique"', "Annuler")
+        reponse = self.post_htmx(url, {"nom": "physique-chimie", "lv": 0, "temps": 20, "couleur": "#4169E1"})
+        self.assertNotification(reponse, "Matière modifiée : Physique-Chimie(20min).")
+        physique.refresh_from_db()
+        self.assertEqual((physique.nom, physique.nomcomplet), ("physique-chimie", "Physique-Chimie(20min)"))
+
+    def test_matiere_suppression(self):
+        # utilisée par des notes : refusée, avec la raison
+        maths = Matiere.objects.get(nom="mathématiques")
+        nb_notes = Note.objects.filter(matiere=maths).count()
+        self.assertGreater(nb_notes, 0)
+        reponse = self.post_htmx(reverse("suppr_matiere", args=(maths.pk,)))
+        self.assertFragment(reponse, 'id="matiere-liste"')
+        self.assertNotification(reponse, "Impossible de supprimer la matière « {} » : {} notes".format(maths.nomcomplet, nb_notes))
+        self.assertTrue(Matiere.objects.filter(pk=maths.pk).exists())
+        # par lien (GET) : rien ne se passe
+        chimie = Matiere.objects.create(nom="chimie", temps=20, nomcomplet="Chimie(20min)")
+        self.assertRedirects(self.client.get(reverse("suppr_matiere", args=(chimie.pk,))), reverse("gestion_matiere"))
+        self.assertTrue(Matiere.objects.filter(pk=chimie.pk).exists())
+        reponse = self.post_htmx(reverse("suppr_matiere", args=(chimie.pk,)))
+        self.assertNotification(reponse, "Matière supprimée : Chimie(20min).")
+        self.assertFalse(Matiere.objects.filter(pk=chimie.pk).exists())
+
+    # ---------- établissements ----------
+
+    def test_etablissements(self):
+        url = reverse("gestion_etab")
+        self.assertSansHeritage(self.contenu(url))
+        reponse = self.post_htmx(url, {"nom": "Lycée Fermat"})
+        self.assertNotification(reponse, "Établissement ajouté : Lycée Fermat.")
+        fermat = Etablissement.objects.get(nom="Lycée Fermat")
+        self.assertFragment(self.post_htmx(url, {"nom": "Lycée Fermat"}), "Cet établissement existe déjà.")
+        # utilisé par un colleur : suppression refusée
+        colleur = Colleur.objects.get(user__username=COLLEUR)
+        colleur.etablissement = fermat
+        colleur.save()
+        reponse = self.post_htmx(reverse("suppr_etab", args=(fermat.pk,)))
+        self.assertNotification(reponse, "Impossible de supprimer l&#x27;établissement « Lycée Fermat » : 1 colleur y fait référence.")
+        colleur.etablissement = None
+        colleur.save()
+        self.assertNotification(self.post_htmx(reverse("suppr_etab", args=(fermat.pk,))), "Établissement supprimé : Lycée Fermat.")
+
+    # ---------- classes ----------
+
+    def test_classes_affichage(self):
+        contenu = self.contenu(reverse("gestion_classe"))
+        self.assertSansHeritage(contenu)
+        mpsi = Classe.objects.get(nom="MPSI")
+        for texte in ("data-ec-menu-cases", "À partir d&#x27;un modèle de classe", "data-ec-si-coche", "administrateur.js",
+                      reverse("photo_classe", args=(mpsi.pk,)), "{}?classe={}".format(reverse("gestion_eleve"), mpsi.pk)):
+            self.assertIn(texte, contenu)
+
+    def test_classe_ajout_libre_et_options(self):
+        maths, physique = Matiere.objects.get(nom="mathématiques"), Matiere.objects.get(nom="physique")
+        francais = Matiere.objects.get(nom="français")
+        donnees = {"nom": "PCSI", "annee": 1, "matieres": [maths.pk, physique.pk], "option1": francais.pk}
+        # option hors des matières de la classe : refusée sous le champ
+        reponse = self.post_htmx(reverse("gestion_classe"), donnees)
+        self.assertFragment(reponse, "Cette option doit faire partie des matières de la classe.")
+        self.assertFalse(Classe.objects.filter(nom="PCSI").exists())
+        donnees["matieres"].append(francais.pk)
+        reponse = self.post_htmx(reverse("gestion_classe"), donnees)
+        self.assertNotification(reponse, "Classe ajoutée : PCSI.")
+        pcsi = Classe.objects.get(nom="PCSI")
+        self.assertEqual((set(pcsi.matieres.all()), pcsi.option1), ({maths, physique, francais}, francais))
+
+    def test_classe_ajout_avec_modele(self):
+        reponse = self.client.post(reverse("gestion_classe"), {"nom": "PCSI 2", "gabarit": "on", "modele": ""})
+        self.assertContains(reponse, "Choisissez un modèle de classe.")
+        reponse = self.client.post(reverse("gestion_classe"), {"nom": "PCSI 2", "gabarit": "on", "modele": "PCSI_1", "annee": 1})
+        self.assertRedirects(reponse, reverse("gestion_classe"), fetch_redirect_response=False)
+        classe = Classe.objects.get(nom="PCSI 2")
+        self.assertEqual(classe.annee, 1)
+        self.assertTrue(classe.matieres.filter(nom__iexact="mathématiques").exists())
+
+    def test_classe_modification_matiere_notee(self):
+        mpsi = Classe.objects.get(nom="MPSI")
+        url = reverse("modif_classe", args=(mpsi.pk,))
+        contenu = self.get_htmx(url).content.decode()
+        self.assertNotIn("gabarit", contenu)  # pas de modèle à la modification
+        matieres = [m.pk for m in mpsi.matieres.exclude(nom="mathématiques")]
+        reponse = self.post_htmx(url, {"nom": "MPSI", "annee": 1, "matieres": matieres})
+        self.assertFragment(reponse, "Impossible de retirer Mathématiques : cette matière a des notes dans cette classe.")
+        self.assertTrue(mpsi.matieres.filter(nom="mathématiques").exists())
+
+    def test_classe_suppression(self):
+        mpsi = Classe.objects.get(nom="MPSI")
+        nb = Eleve.objects.filter(classe=mpsi).count()
+        reponse = self.post_htmx(reverse("suppr_classe", args=(mpsi.pk,)))
+        self.assertNotification(reponse, "Impossible de supprimer la classe « MPSI » : elle contient {} élèves.".format(nb))
+        vide = Classe.objects.create(nom="BCPST")
+        self.assertNotification(self.post_htmx(reverse("suppr_classe", args=(vide.pk,))), "Classe supprimée : BCPST.")
+
+    def test_photos(self):
+        mpsi = Classe.objects.get(nom="MPSI")
+        eleve = Eleve.objects.filter(classe=mpsi).select_related("user").first()
+        url = reverse("photo_classe", args=(mpsi.pk,))
+        self.assertSansHeritage(self.contenu(url))
+        image = io.BytesIO()
+        Image.new("RGB", (3, 4), "white").save(image, "PNG")
+        tampon = io.BytesIO()
+        with zipfile.ZipFile(tampon, "w") as archive:
+            archive.writestr("{}_{}.PNG".format(eleve.user.last_name.upper(), eleve.user.first_name.title()), image.getvalue())
+            archive.writestr("INCONNU_Personne.png", image.getvalue())
+            archive.writestr("{}_{}.jpg".format(eleve.user.last_name, eleve.user.first_name), b"pas une image")
+            archive.writestr("dossier/", b"")
+        fichier = SimpleUploadedFile("photos.zip", tampon.getvalue(), content_type="application/zip")
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media),                 mock.patch("administrateur.forms.MEDIA_ROOT", media):
+            reponse = self.client.post(url, {"fichier": fichier}, follow=True)
+            self.assertContains(reponse, "1 photo importée pour la classe MPSI.")
+            self.assertContains(reponse, "INCONNU_Personne.png")
+            self.assertContains(reponse, "pas une image lisible")
+            eleve.refresh_from_db()
+            self.assertTrue(eleve.photo.name.startswith("photos/photo"))
+            self.assertTrue(os.path.isfile(os.path.join(media, eleve.photo.name)))
+        # pas une archive zip
+        reponse = self.client.post(url, {"fichier": SimpleUploadedFile("photo.jpg", b"x")})
+        self.assertContains(reponse, "Il faut déposer une archive zip")
+
+    # ---------- semaines ----------
+
+    def test_semaines_affichage(self):
+        premiere = Semaine.objects.order_by("lundi").first()
+        # une semaine de vacances entre la 1re et la 2e
+        for semaine in Semaine.objects.exclude(pk=premiere.pk).order_by("-lundi"):
+            semaine.lundi += timedelta(days=7)
+            semaine.save()
+        contenu = self.contenu(reverse("gestion_semaine"))
+        self.assertSansHeritage(contenu)
+        for texte in ('id="semestre-formulaire"', 'id="semaine-formulaire"', "1 semaine sans colle", 'type="date"'):
+            self.assertIn(texte, contenu)
+        # proposition : la semaine qui suit la dernière
+        derniere = Semaine.objects.order_by("-lundi").first()
+        self.assertIn('value="{}"'.format((derniere.lundi + timedelta(days=7)).isoformat()), contenu)
+
+    def test_semaine_ajout_refuse(self):
+        url = reverse("gestion_semaine")
+        derniere = Semaine.objects.order_by("-lundi").first()
+        mardi = derniere.lundi + timedelta(days=8)
+        reponse = self.post_htmx(url, {"numero": 50, "lundi": mardi.isoformat()})
+        self.assertFragment(reponse, "n&#x27;est pas un lundi")
+        reponse = self.post_htmx(url, {"numero": derniere.numero, "lundi": (mardi - timedelta(days=1)).isoformat()})
+        self.assertFragment(reponse, "La semaine n°{} existe déjà.".format(derniere.numero))
+        reponse = self.post_htmx(url, {"numero": 50, "lundi": (mardi - timedelta(days=1)).isoformat()})
+        self.assertNotification(reponse, "Semaine ajoutée : S50")
+        self.assertTrue(Semaine.objects.filter(numero=50).exists())
+
+    def test_semaine_suppression_protegee(self):
+        semaine = Semaine.objects.filter(semainenote__isnull=False).first()
+        reponse = self.post_htmx(reverse("suppr_semaine", args=(semaine.pk,)))
+        self.assertNotification(reponse, "Impossible de supprimer la semaine « S{}".format(semaine.numero))
+        self.assertFragment(reponse, 'id="semestre-formulaire" aria-labelledby="semestre-formulaire-titre" hx-swap-oob="true"')
+
+    def test_second_semestre(self):
+        reponse = self.post_htmx(reverse("semestre_admin"), {"semestre": 15})
+        self.assertFragment(reponse, 'id="semestre-formulaire"', 'id="semaine-liste"', "début du 2<sup>nd</sup> semestre")
+        self.assertNotification(reponse, "Second semestre : à partir de la semaine S15.")
+        self.assertEqual(Config.objects.get_config().semestre2, 15)
+        self.post_htmx(reverse("semestre_admin"), {"semestre": 0})
+        self.assertEqual(Config.objects.get_config().semestre2, 0)
+        reponse = self.post_htmx(reverse("semestre_admin"), {"semestre": 99})
+        self.assertNotification(reponse, "Choix du second semestre impossible")
+        # par lien : rien
+        self.assertRedirects(self.client.get(reverse("semestre_admin")), reverse("gestion_semaine"))
+
+    def test_generation_impossible_avec_des_semaines(self):
+        reponse = self.client.get(reverse("genere_semaines"), follow=True)
+        self.assertRedirects(reponse, reverse("gestion_semaine"))
+        self.assertContains(reponse, "Il existe déjà des semaines de colle")
+
+    # ---------- droits ----------
+
+    def test_reserve_a_l_administrateur(self):
+        self.client.logout()
+        self.connecter(COLLEUR)
+        mpsi = Classe.objects.get(nom="MPSI")
+        for url in (reverse("gestion_matiere"), reverse("gestion_classe"), reverse("gestion_semaine"),
+                    reverse("modif_classe", args=(mpsi.pk,)), reverse("photo_classe", args=(mpsi.pk,))):
+            self.assertTrue(self.client.get(url)["Location"].startswith(reverse("login_admin")), url)
+        self.client.post(reverse("suppr_classe", args=(Classe.objects.create(nom="X").pk,)))
+        self.assertTrue(Classe.objects.filter(nom="X").exists())
+
+
+class GenerationSemainesTests(TestCase):
+    """Génération du calendrier sur une base sans semaine (début d'année)."""
+
+    def setUp(self):
+        self.client.force_login(User.objects.get(username="admin"))
+        self.url = reverse("genere_semaines")
+
+    def test_page_et_apercu(self):
+        reponse = self.client.get(self.url)
+        self.assertContains(reponse, "Générer les semaines de colle")
+        self.assertNotContains(reponse, "tableausimple")
+        # aperçu (htmx) : 3 semaines à partir du mercredi 2 septembre 2026 (lundi 31 août), vacances la 2e
+        reponse = self.client.get(self.url, {"premiere_semaine": "2026-09-02", "nb_semaines": 3,
+                                             "vacances": ["2026-09-07"]}, HTTP_HX_REQUEST="true")
+        contenu = reponse.content.decode()
+        self.assertNotIn("<html", contenu)
+        self.assertIn("3 semaines de colle</strong>, du 31 août 2026 au 26 septembre 2026 · 1 semaine de vacances", contenu)
+        self.assertIn('value="2026-09-07" id="vacances-2" checked', contenu)
+
+    def test_creation(self):
+        reponse = self.client.post(self.url, {"premiere_semaine": "2026-09-02", "nb_semaines": 3,
+                                              "vacances": ["2026-09-07"]})
+        self.assertRedirects(reponse, reverse("gestion_semaine"), fetch_redirect_response=False)
+        self.assertEqual(list(Semaine.objects.order_by("numero").values_list("numero", "lundi")),
+                         [(1, date(2026, 8, 31)), (2, date(2026, 9, 14)), (3, date(2026, 9, 21))])
+
+    def test_creation_refusee(self):
+        reponse = self.client.post(self.url, {"premiere_semaine": "", "nb_semaines": 50})
+        self.assertContains(reponse, "is-invalid")
+        self.assertFalse(Semaine.objects.exists())

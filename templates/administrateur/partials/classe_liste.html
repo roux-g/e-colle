@@ -1,0 +1,41 @@
+{% comment %}Liste des classes (administrateur/gestion.py, GestionClasses) : matières en pastilles
+(options signalées), nombre d'élèves (lien vers la liste des élèves de la classe), import des photos.{% endcomment %}<section id="classe-liste" aria-label="Liste des classes"{% if liste_hors_bande %} hx-swap-oob="true"{% endif %}>
+	{% if objets %}
+	<div class="ec-notes-cadre ec-cadre-ajuste">
+		<table class="table table-hover align-middle mb-0 ec-tableau-notes ec-tableau-gestion">
+			<thead>
+				<tr>
+					<th scope="col">Classe <span class="badge rounded-pill text-bg-secondary ms-1">{{ objets|length }}</span></th>
+					<th scope="col">Année</th>
+					<th scope="col">Matières</th>
+					<th scope="col" class="text-center">Élèves</th>
+					<th scope="col"><span class="visually-hidden">Actions</span></th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for o in objets %}
+				<tr class="{% if mis_a_jour and o.pk == mis_a_jour.pk %}ec-mis-a-jour{% endif %}{% if objet and o.pk == objet.pk %} ec-en-modification{% endif %}">
+					<th scope="row" class="fw-semibold text-nowrap">{{ o.nom }}</th>
+					<td class="text-nowrap">{{ o.annee }}<sup>{% if o.annee == 1 %}re{% else %}e{% endif %}</sup> année</td>
+					<td>
+						<ul class="ec-matieres-classe">
+							{% for matiere in o.matieres.all %}
+							<li title="{{ matiere.nomcomplet|default:matiere }}"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span>{{ matiere.nom|title }}{% if matiere.lv %} <span class="text-body-secondary">LV{{ matiere.lv }}</span>{% endif %}{% if matiere == o.option1 or matiere == o.option2 %} <span class="badge text-bg-light border">option</span>{% endif %}</li>
+							{% empty %}<li class="text-body-secondary">Aucune matière</li>
+							{% endfor %}
+						</ul>
+					</td>
+					<td class="text-center"><a href="{% url 'gestion_eleve' %}?classe={{ o.pk }}" title="Voir les élèves de {{ o.nom }}">{{ o.nb_eleves }}</a></td>
+					<td class="ec-cellule-actions">
+						<a class="btn btn-sm ec-bouton-icone" href="{% url 'photo_classe' o.pk %}" title="Importer les photos des élèves"><i class="bi bi-images me-0"></i><span class="visually-hidden">Importer les photos des élèves de {{ o.nom }}</span></a>
+						{% include 'administrateur/partials/actions_ligne.html' %}
+					</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<p class="text-body-secondary">Aucune classe pour l'instant : ajoutez-en avec le formulaire.</p>
+	{% endif %}
+</section>

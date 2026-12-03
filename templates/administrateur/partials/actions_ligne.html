@@ -1,0 +1,13 @@
+{% comment %}
+Boutons crayon et poubelle d'une ligne de liste d'une page de gestion (administrateur/gestion.py) :
+le crayon charge le formulaire de modification dans la marge, la poubelle supprime après
+confirmation (POST). Variables : g, o (l'objet, avec o.ec_libelle et o.ec_question).
+{% endcomment %}<a class="btn btn-sm ec-bouton-icone" href="{% url g.url_modif o.pk %}"
+	hx-get="{% url g.url_modif o.pk %}" hx-target="#{{ g.prefixe }}-formulaire" hx-swap="outerHTML"
+	title="Modifier"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Modifier {{ o.ec_libelle }}</span></a>
+<form method="post" action="{% url g.url_suppr o.pk %}"
+	hx-post="{% url g.url_suppr o.pk %}" hx-target="#{{ g.prefixe }}-liste" hx-swap="outerHTML"
+	data-ec-confirmer="{{ o.ec_question }}" data-ec-confirmer-bouton="Supprimer">
+	{% csrf_token %}
+	<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-danger" title="Supprimer"><i class="bi bi-trash me-0"></i><span class="visually-hidden">Supprimer {{ o.ec_libelle }}</span></button>
+</form>

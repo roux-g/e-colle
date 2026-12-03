@@ -1,0 +1,1 @@
+{% comment %}Réponse htmx à une suppression (administrateur/gestion.py) : la liste, et la carte de la marge qui en dépend, hors bande.{% endcomment %}{% include g.liste %}{% if g.marge_avant %}{% include g.marge_avant with marge_hors_bande=True %}{% endif %}

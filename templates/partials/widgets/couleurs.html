@@ -1,0 +1,16 @@
+{% comment %}Widget accueil.widgets.ChoixCouleur : palette dans un menu déroulant (ecolle.js section 10).{% endcomment %}{% with id=widget.attrs.id %}
+<div class="dropdown ec-couleurs" data-ec-couleurs>
+	<button type="button" class="form-select text-start ec-couleurs-bouton{% if 'is-invalid' in widget.attrs.class %} is-invalid{% endif %}" data-bs-toggle="dropdown" aria-expanded="false"{% if id %} id="{{ id }}_bouton"{% endif %} data-ec-js>
+		{% for group, options, index in widget.optgroups %}{% for option in options %}{% if option.selected %}<span class="ec-puce" style="background:{{ option.value }}"></span><span class="ec-couleurs-nom">{{ option.label }}</span>{% endif %}{% endfor %}{% endfor %}
+	</button>
+	<div class="dropdown-menu ec-couleurs-menu">
+		{% for group, options, index in widget.optgroups %}{% for option in options %}
+		<label class="ec-couleur" title="{{ option.label }}">
+			<input type="radio" class="visually-hidden" name="{{ widget.name }}" value="{{ option.value }}" id="{{ option.attrs.id }}" data-nom="{{ option.label }}"{% if option.selected %} checked{% endif %}{% if widget.required %} required{% endif %}>
+			<span class="ec-couleur-pastille" style="background:{{ option.value }}"></span>
+			<span class="visually-hidden">{{ option.label }}</span>
+		</label>
+		{% endfor %}{% endfor %}
+	</div>
+</div>
+{% endwith %}

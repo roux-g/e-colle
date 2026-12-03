@@ -1,5 +1,6 @@
-"""Page témoin des fondations de l'interface : gestion des jours fériés par l'administrateur
-(liste, ajout et suppression avec htmx, modification, droits d'accès)."""
+"""Page témoin des fondations de l'interface (lot 0), passée au modèle « liste + marge » du lot 5
+(administrateur/gestion.py) : jours fériés (liste, ajout, modification et suppression avec htmx,
+droits d'accès). Les autres pages de ce modèle sont testées dans test_admin_gestion."""
 from datetime import date
 
 from django.urls import reverse
@@ -24,7 +25,7 @@ class FeriesTests(TestAvecDonnees):
     def test_affichage(self):
         reponse = self.client.get(LISTE)
         self.assertPageEntiere(reponse, "Jours fériés", "Noël", "Lundi de Pâques", 'id="ferie-liste"',
-                               'id="ferie-ajout"', 'class="form-control"', 'type="date"')
+                               'id="ferie-formulaire"', 'class="form-control"', 'type="date"')
         contenu = reponse.content.decode()
         self.assertNotIn("tableausimple", contenu)
         self.assertNotIn('class="accueil"', contenu)
@@ -49,11 +50,11 @@ class FeriesTests(TestAvecDonnees):
 
     def test_ajout_htmx(self):
         reponse = self.post_htmx(LISTE, {"date": "2030-05-08", "nom": "Victoire 1945"})
-        self.assertFragment(reponse, 'id="ferie-ajout"', "autofocus")
+        self.assertFragment(reponse, 'id="ferie-formulaire"', "Ajouter un jour férié", "autofocus")
         contenu = reponse.content.decode()
         # formulaire vidé, liste mise à jour hors bande avec la nouvelle ligne mise en évidence
         self.assertNotIn('value="Victoire 1945"', contenu)
-        self.assertIn('id="ferie-liste" aria-labelledby="ferie-liste-titre" hx-swap-oob="true"', contenu)
+        self.assertIn('id="ferie-liste" aria-label="Liste des jours fériés" hx-swap-oob="true"', contenu)
         self.assertIn('<tr class="ec-mis-a-jour">', contenu)
         self.assertNotification(reponse, "Jour férié ajouté : Victoire 1945 (mercredi 8 mai 2030)")
         self.assertEqual(JourFerie.objects.count(), 3)
@@ -73,7 +74,12 @@ class FeriesTests(TestAvecDonnees):
 
     def test_modification(self):
         url = reverse("modif_ferie", args=(self.noel.pk,))
-        self.assertPageEntiere(self.client.get(url), "Modifier un jour férié", 'value="2030-12-25"', 'value="Noël"')
+        # sans JavaScript : la page de la liste, avec le formulaire de modification dans la marge
+        self.assertPageEntiere(self.client.get(url), "Modifier le jour férié « Noël (mercredi 25 décembre 2030) »",
+                               'value="2030-12-25"', 'value="Noël"', 'id="ferie-liste"', "ec-en-modification")
+        # avec htmx (crayon) : la carte de la marge seule, curseur dans le premier champ, bouton Annuler
+        self.assertFragment(self.get_htmx(url), "Modifier le jour férié", "autofocus", "Annuler", 'hx-post="{}"'.format(url))
+        self.assertFragment(self.get_htmx(LISTE), "Ajouter un jour férié")
         reponse = self.client.post(url, {"date": "2030-12-26", "nom": "Saint-Étienne"})
         self.assertRedirects(reponse, LISTE)
         self.noel.refresh_from_db()
@@ -113,7 +119,7 @@ class FeriesTests(TestAvecDonnees):
         self.noel.delete()
         reponse = self.post_htmx(reverse("suppr_ferie", args=(pk,)))
         self.assertFragment(reponse, "Lundi de Pâques")
-        self.assertNotification(reponse, "Ce jour férié n&#x27;existe plus")
+        self.assertNotification(reponse, "Le jour férié n&#x27;existe plus")
         self.assertIn("ec-toast-alerte", reponse.content.decode())
 
     # ---------- droits ----------

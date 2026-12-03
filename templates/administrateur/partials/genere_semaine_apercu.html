@@ -1,0 +1,31 @@
+{% comment %}Aperçu des semaines générées (genere_semaine.html), renvoyé seul par htmx à chaque changement.{% endcomment %}{% with apercu=form.apercu %}
+<section id="generation-apercu" aria-live="polite" aria-label="Aperçu des semaines">
+	{% if apercu.lignes %}
+	<p class="text-center mb-2">
+		{% if apercu.derniere %}<strong>{{ apercu.derniere.numero }} semaine{{ apercu.derniere.numero|pluralize }} de colle</strong>, du {{ apercu.premiere.lundi|date:"j F Y" }} au {{ apercu.derniere.samedi|date:"j F Y" }}{% if apercu.nb_vacances %} · {{ apercu.nb_vacances }} semaine{{ apercu.nb_vacances|pluralize }} de vacances{% endif %}{% else %}Indiquez le nombre de semaines de colle.{% endif %}
+	</p>
+	<div class="ec-notes-cadre ec-cadre-ajuste">
+		<table class="table align-middle mb-0 ec-tableau-notes ec-tableau-gestion">
+			<thead>
+				<tr>
+					<th scope="col" class="text-center">Vacances</th>
+					<th scope="col" class="text-center">Semaine</th>
+					<th scope="col">Dates</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for ligne in apercu.lignes %}
+				<tr class="{% if ligne.vacances %}ec-ligne-vacances{% elif ligne.apres %}ec-ligne-apres{% endif %}">
+					<td class="text-center">{% if not ligne.apres %}<input class="form-check-input" type="checkbox" name="vacances" value="{{ ligne.lundi|date:'Y-m-d' }}" id="vacances-{{ forloop.counter }}"{% if ligne.vacances %} checked{% endif %} aria-label="Semaine du {{ ligne.lundi|date:'j F' }} : vacances">{% endif %}</td>
+					<th scope="row" class="text-center">{% if ligne.numero %}S{{ ligne.numero }}{% elif ligne.vacances %}<i class="bi bi-sun" title="Vacances"></i><span class="visually-hidden">vacances</span>{% else %}–{% endif %}</th>
+					<td class="text-nowrap"><label for="vacances-{{ forloop.counter }}" class="mb-0">du {{ ligne.lundi|date:"D j F" }} au {{ ligne.samedi|date:"D j F Y" }}</label></td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<p class="text-body-secondary">Choisissez la première semaine de colle.</p>
+	{% endif %}
+</section>
+{% endwith %}

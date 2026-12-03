@@ -1,0 +1,19 @@
+{% comment %}
+Champs du formulaire d'une classe (administrateur/gestion.py, GestionClasses ; ClasseForm). À l'ajout,
+la case « À partir d'un modèle » montre le choix du modèle à la place de l'année, des matières et des
+options (administrateur.js : data-ec-si-coche / data-ec-si-decoche).
+{% endcomment %}{% include "partials/formulaire/erreurs.html" with errors=form.non_field_errors %}
+{{ form.nom.as_field_group }}
+{% if form.gabarit %}
+{{ form.gabarit.as_field_group }}
+<div data-ec-si-coche="{{ form.gabarit.id_for_label }}">{{ form.modele.as_field_group }}</div>
+<div data-ec-si-decoche="{{ form.gabarit.id_for_label }}">
+{% endif %}
+{{ form.annee.as_field_group }}
+{{ form.matieres.as_field_group }}
+<div class="row g-2">
+	<div class="col-6">{{ form.option1.as_field_group }}</div>
+	<div class="col-6">{{ form.option2.as_field_group }}</div>
+</div>
+<p class="form-text mt-n2">Options : à choisir parmi les matières cochées.</p>
+{% if form.gabarit %}</div>{% endif %}

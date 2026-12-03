@@ -1,0 +1,38 @@
+{% comment %}Liste des semaines de colle (administrateur/gestion.py, GestionSemaines) : vacances
+entre deux semaines, semaine en cours, début du second semestre. Sans semaine : génération.{% endcomment %}<section id="semaine-liste" aria-label="Liste des semaines de colle"{% if liste_hors_bande %} hx-swap-oob="true"{% endif %}>
+	{% if objets %}
+	<div class="ec-notes-cadre ec-cadre-ajuste">
+		<table class="table table-hover align-middle mb-0 ec-tableau-notes ec-tableau-gestion">
+			<thead>
+				<tr>
+					<th scope="col" class="text-center">Semaine</th>
+					<th scope="col">Dates <span class="badge rounded-pill text-bg-secondary ms-1">{{ objets|length }} semaine{{ objets|length|pluralize }}</span></th>
+					<th scope="col"><span class="visually-hidden">Repères</span></th>
+					<th scope="col"><span class="visually-hidden">Actions</span></th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for o in objets %}
+				{% if o.vacances > 0 %}
+				<tr class="ec-ligne-vacances"><td colspan="4"><i class="bi bi-sun me-2"></i>{{ o.vacances }} semaine{{ o.vacances|pluralize }} sans colle</td></tr>
+				{% endif %}
+				<tr class="{% if mis_a_jour and o.pk == mis_a_jour.pk %}ec-mis-a-jour{% endif %}{% if objet and o.pk == objet.pk %} ec-en-modification{% endif %}{% if o.en_cours %} ec-semaine-en-cours{% endif %}">
+					<th scope="row" class="text-center">S{{ o.numero }}</th>
+					<td class="text-nowrap">du {{ o.lundi|date:"D j F" }} au {{ o.samedi|date:"D j F Y" }}</td>
+					<td class="text-nowrap">{% if o.en_cours %}<span class="badge text-bg-primary">en cours</span> {% endif %}{% if o.debut_s2 %}<span class="badge text-bg-info">début du 2<sup>nd</sup> semestre</span>{% endif %}</td>
+					<td class="ec-cellule-actions">{% include 'administrateur/partials/actions_ligne.html' %}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<div class="card ec-cadre-ajuste">
+		<div class="card-body text-center p-4">
+			<i class="bi bi-calendar-plus fs-2 text-primary"></i>
+			<p class="mt-2 mb-3">Aucune semaine de colle pour l'instant.<br>Créez tout le calendrier de l'année d'un coup, ou ajoutez les semaines une à une avec le formulaire.</p>
+			<a class="btn btn-primary" href="{% url 'genere_semaines' %}"><i class="bi bi-magic"></i>Générer les semaines de l'année</a>
+		</div>
+	</div>
+	{% endif %}
+</section>

@@ -1,14 +1,34 @@
-{% extends 'administrateur/action.html' %}{% load static %}
-{% load static %}
-{% load customfilter %}
+{% extends 'base.html' %}
+{% comment %}Import des photos des élèves d'une classe (administrateur.views.photoimport, PhotoImportForm).{% endcomment %}
+{% block title %}Photos de {{ classe.nom }} · e-colle{% endblock %}
 {% block body %}
-	<table class="accueil"><tr><td>Import de photos des étudiants de {{classe}}</td></tr></table>
-	<form method="POST" enctype="multipart/form-data">
-	{% csrf_token %}
-	<table class="tableausimple">
-	{{ form.as_table }}
-	<tr><td colspan="2"><input type="submit" value="Envoyer" name = "photoimport"/></td></tr>
-	</table>
-	</form>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_admin' %}">Administration</a></li>
+		<li class="breadcrumb-item"><a href="{% url 'gestion_classe' %}">Classes</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Photos de {{ classe.nom }}</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Photos des élèves de {{ classe.nom }}</h1>
+		<p class="ec-sous-titre">Importer d'un coup les photos de la classe, à partir d'une archive zip.</p>
+	</div>
+</div>
+<div class="row">
+	<div class="col-md-9 col-lg-7 col-xl-6">
+		<section class="card ec-carte-formulaire">
+			<div class="card-body">
+				<form method="post" enctype="multipart/form-data">
+					{% csrf_token %}
+					{{ form }}
+					<div class="d-flex flex-wrap gap-2">
+						<button type="submit" class="btn btn-primary"><i class="bi bi-upload"></i>Importer les photos</button>
+						<a class="btn btn-outline-secondary" href="{% url 'gestion_classe' %}">Annuler</a>
+					</div>
+				</form>
+			</div>
+		</section>
+	</div>
+</div>
 {% endblock %}
-	

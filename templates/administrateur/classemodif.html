@@ -1,8 +1,0 @@
-{% extends 'administrateur/action.html' %}
-{% block body %}
-	<table class="accueil"><tr><td>Modification de la classe {{classe.nom}}</td></tr></table>
-	<form method="post">
-	{% csrf_token %}
-	{% include 'administrateur/classe_form.html' %}
-	</form>
-{% endblock %}

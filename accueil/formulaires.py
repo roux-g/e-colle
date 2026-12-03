@@ -31,11 +31,14 @@ class RenduEcolle(TemplatesSetting):
 
 def type_champ(champ):
     """Catégorie d'affichage d'un champ lié (BoundField) :
-    « cache », « case » (case à cocher seule), « choix » (boutons radio ou cases multiples),
+    « cache », « personnalise » (widget du projet qui a son propre gabarit : palette de couleurs,
+    menu de cases), « case » (case à cocher seule), « choix » (boutons radio ou cases multiples),
     « groupe » (plusieurs listes, par exemple jour / mois / année) ou « simple »."""
     widget = champ.field.widget
     if widget.is_hidden:
         return "cache"
+    if getattr(widget, "ec_personnalise", False):  # widget à gabarit propre (accueil/widgets.py)
+        return "personnalise"
     if isinstance(widget, forms.CheckboxInput):
         return "case"
     if isinstance(widget, (forms.RadioSelect, forms.CheckboxSelectMultiple)):

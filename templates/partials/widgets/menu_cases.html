@@ -1,0 +1,17 @@
+{% comment %}Widget accueil.widgets.MenuCases : cases à cocher dans un menu déroulant (ecolle.js section 10).{% endcomment %}
+<div class="dropdown ec-menu-cases" data-ec-menu-cases data-vide="{{ widget.vide }}">
+	<button type="button" class="form-select text-start ec-menu-cases-bouton{% if 'is-invalid' in widget.attrs.class %} is-invalid{% endif %}" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-ec-js>
+		<span class="ec-menu-cases-resume">{% for group, options, index in widget.optgroups %}{% for option in options %}{% if option.selected %}{{ option.label }}, {% endif %}{% endfor %}{% endfor %}</span>
+	</button>
+	<div class="dropdown-menu ec-menu-cases-menu">
+		{% for group, options, index in widget.optgroups %}{% for option in options %}
+		<label class="dropdown-item ec-menu-cases-option">
+			<input type="checkbox" class="form-check-input" name="{{ widget.name }}" value="{{ option.value }}" id="{{ option.attrs.id }}"{% if option.selected %} checked{% endif %}>
+			{% if option.couleur %}<span class="ec-puce" style="background:{{ option.couleur }}"></span>{% endif %}
+			<span>{{ option.label }}</span>
+		</label>
+		{% endfor %}
+		{% empty %}<span class="dropdown-item-text text-body-secondary">Aucun choix possible.</span>
+		{% endfor %}
+	</div>
+</div>

@@ -10,6 +10,12 @@ Variables : field (BoundField) ; en_ligne (facultatif) pour les formulaires de f
 		<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="ec-requis" aria-hidden="true">*</span>{% endif %}</label>
 		{% include "partials/formulaire/aide_erreurs.html" %}
 	</div>
+{% elif genre == "personnalise" %}
+	<fieldset{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %}>
+		{% if field.label %}<legend class="form-label {% if en_ligne %}small mb-1{% else %}fs-6{% endif %}">{{ field.label }}{% if field.field.required %}<span class="ec-requis" aria-hidden="true">*</span>{% endif %}</legend>{% endif %}
+		{{ field|widget_bootstrap }}
+		{% include "partials/formulaire/aide_erreurs.html" %}
+	</fieldset>
 {% elif genre == "choix" or genre == "groupe" %}
 	<fieldset{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %}>
 		{% if field.label %}<legend class="form-label {% if en_ligne %}small mb-1{% else %}fs-6{% endif %}">{{ field.label }}{% if field.field.required %}<span class="ec-requis" aria-hidden="true">*</span>{% endif %}</legend>{% endif %}
