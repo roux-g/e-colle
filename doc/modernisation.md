@@ -680,11 +680,14 @@ les professeurs) ; colloscopes (lots 4a et 4b). Aucune donnée ni migration modi
   « Total <catégorie> » (cases fusionnées dans Excel, première ligne du groupe seulement dans le
   CSV). `reponse_xlsx` (`accueil/exports.py`) accepte pour cela des cases fusionnées (`fusions`) et
   des lignes en gras (`gras`). `MoisForm` et l'usage de `Ramassage.objects.decompte` par la page
-  disparaissent (le manager est conservé).
+  disparaissent (le manager est conservé). Mois proposés : du mois de la première semaine de colle
+  à celui de la dernière (`heures.bornes_mois`, élargi aux dates de colle des notes) ; la fonction
+  d'origine `ramassage.mois` ajoutait un mois, qui laissait croire que le mois de fin était exclu.
 - **Ramassage** (`secretariat/ramassages.py`, `secretariat/ramassage.html`) : bandeau de création
   (date au calendrier ; mêmes contrôles), liste du plus récent au plus ancien avec la période
   couverte, et quatre colonnes « Par colleur », « Par année/effectif », « Par classe », « Par
-  classe avec totaux » portant chacune les fichiers PDF, CSV et Excel. Nouveaux : CSV par colleur
+  classe avec totaux » portant chacune les fichiers PDF, CSV et Excel (icônes orange, grise et
+  verte, `.ec-fichier-<format>`). Nouveaux : CSV par colleur
   et toutes les versions Excel (lignes de totaux en gras). Options « Détail par mois » et
   « Depuis le début de l'année » en interrupteurs (GET + htmx, retenues en session) : les liens
   sont calculés par le serveur (`parmois.js` supprimé). Une seule adresse de fichier
@@ -702,6 +705,10 @@ les professeurs) ; colloscopes (lots 4a et 4b). Aucune donnée ni migration modi
   erreur 500 (`messages` non importé).
 - `periode.js` gère aussi des listes déroulantes (mois du récapitulatif). Une ancienne règle CSS
   des cases à cocher réduisait les interrupteurs Bootstrap (`form-switch`) : corrigé.
+- Marges collantes (`.ec-notes-cote`, `.ec-compte-cote` : notes, résultats, Mon compte, pages de
+  l'administrateur) : plus hautes que l'écran, elles restaient accrochées en haut et leur fin
+  n'apparaissait qu'au bout de la page. `ecolle.js` (section 11) leur donne alors un décalage
+  négatif : elles défilent d'abord avec la page jusqu'à montrer leur bas.
 
 Tests : `tests/test_secretariat.py` (et `tests/test_exports.py`, adapté aux nouvelles adresses).
 

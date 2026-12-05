@@ -478,7 +478,8 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-avatar-grand { width: 3rem; height: 3rem; font-size: 1.05rem; flex-shrink: 0; }
 .min-w-0 { min-width: 0; }
 .ec-ancre { scroll-margin-top: 5rem; }
-@media (min-width: 992px) { .ec-compte-cote { position: sticky; top: 5rem; } }
+/* marge collante ; plus haute que l'écran, elle défile d'abord avec la page (ecolle.js, section 11) */
+@media (min-width: 992px) { .ec-compte-cote { position: sticky; top: var(--ec-cote-haut, 5rem); } }
 .ec-solidite-barre { display: grid; grid-template-columns: repeat(5, 1fr); gap: .25rem; }
 .ec-solidite-barre span { height: .35rem; border-radius: 1rem; background: var(--bs-secondary-bg); border: 1px solid var(--ec-bordure); transition: background-color .2s; }
 .ec-solidite[data-niveau="1"] .ec-solidite-barre span:nth-child(-n+1) { background: var(--bs-danger); border-color: var(--bs-danger); }
@@ -501,7 +502,7 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-entete-auto { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; }
 
 /* 3.n Notes de l'élève (eleve/notes.html) : marge des options, bilan et détail (cadre de 3.j) */
-@media (min-width: 992px) { .ec-notes-cote { position: sticky; top: 5rem; } }
+@media (min-width: 992px) { .ec-notes-cote { position: sticky; top: var(--ec-cote-haut, 5rem); } }
 .ec-periode { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .25rem .75rem; }
 .ec-periode > label { margin: 0; font-weight: 500; }
 .ec-periode .ec-semaine-dates { min-width: 0; font-size: .85rem; }
@@ -669,14 +670,20 @@ html:not(.ec-js) .ec-action-choix { display: flex; }
 .ec-tableau-ramassages td, .ec-tableau-ramassages th { white-space: nowrap; }
 .ec-ramassage-details { display: block; font-weight: 400; font-size: .8rem; color: var(--ec-texte-doux); }
 .ec-tableau-ramassages thead th { white-space: normal; }
-.ec-fichiers { display: inline-flex; gap: .15rem; }
+.ec-fichiers { display: inline-flex; gap: .3rem; }
+/* icône de la couleur du format (PDF orange, CSV gris, Excel vert), teinte en fond, plus marquée au survol */
 .ec-fichier {
 	display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem;
 	border-radius: .4rem; font-size: 1.15rem; text-decoration: none; color: var(--ec-texte-doux);
+	background: color-mix(in srgb, currentColor 13%, transparent);
 }
-.ec-fichier:hover, .ec-fichier:focus-visible { background: var(--ec-survol); }
-.ec-fichier-pdf { color: var(--bs-danger-text-emphasis); }
-.ec-fichier-xlsx { color: var(--bs-success-text-emphasis); }
+.ec-fichier:hover, .ec-fichier:focus-visible { background: color-mix(in srgb, currentColor 26%, transparent); }
+.ec-fichier-pdf { color: #e8590c; }
+.ec-fichier-csv { color: #6c757d; }
+.ec-fichier-xlsx { color: #198754; }
+[data-bs-theme="dark"] .ec-fichier-pdf { color: #ff922b; }
+[data-bs-theme="dark"] .ec-fichier-csv { color: #adb5bd; }
+[data-bs-theme="dark"] .ec-fichier-xlsx { color: #40c057; }
 
 .ec-tableau-notes-secret .ec-puce { margin-right: .4rem; }
 .ec-tableau-notes-secret td { white-space: nowrap; }

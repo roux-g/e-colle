@@ -16,12 +16,11 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from django import forms
-from django.db.models import Count, Sum
+from django.db.models import Count, Max, Min, Sum
 from django.db.models.functions import Lower
 
 from accueil.exports import nom_de_fichier, reponse_csv, reponse_xlsx
-from accueil.models import Classe, Colleur, Note
-from accueil.models.ramassage import mois as bornes_mois
+from accueil.models import Classe, Colleur, Note, Semaine
 
 NOMS_MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
              "octobre", "novembre", "décembre"]
@@ -69,9 +68,25 @@ def categories_des_classes():
 
 # ---------- période (mois) ----------
 
+def bornes_mois():
+    """Premier et dernier jour à couvrir : du lundi de la première semaine de colle au samedi de
+    la dernière, élargis aux dates de colle des notes qui en sortiraient (rattrapages). Le
+    dernier mois proposé est donc celui de la dernière colle possible, et non le suivant (comme
+    le faisait `accueil.models.ramassage.mois`, qui ajoute cinq semaines). Sans semaine ni note :
+    le mois courant."""
+    semaines = Semaine.objects.aggregate(Min('lundi'), Max('lundi'))
+    notes = Note.objects.aggregate(Min('date_colle'), Max('date_colle'))
+    debuts = [d for d in (semaines['lundi__min'], notes['date_colle__min']) if d]
+    fins = [d for d in (semaines['lundi__max'] and semaines['lundi__max'] + timedelta(days=5),
+                        notes['date_colle__max']) if d]
+    if not debuts:
+        return date.today(), date.today()
+    return min(debuts), max(fins)
+
+
 def mois_disponibles():
-    """Mois de l'année de colle (du mois de la première semaine au mois qui suit la dernière),
-    sous forme de (« AAAA-MM », « septembre 2026 », premier jour, dernier jour)."""
+    """Mois de l'année de colle (du mois de la première semaine à celui de la dernière, voir
+    `bornes_mois`), sous forme de (« AAAA-MM », « septembre 2026 », premier jour, dernier jour)."""
     premier, dernier = bornes_mois()
     liste = []
     annee, numero = premier.year, premier.month

@@ -44,6 +44,15 @@ class RecapitulatifTests(TestAvecDonnees):
         self.url = reverse("recapitulatif")
         self.mois = heures.mois_disponibles()
 
+    def test_mois_proposes(self):
+        """Les mois proposés vont du mois de la première semaine de colle à celui de la dernière
+        (inclus), sans mois supplémentaire après (le mois de fin est compté dans le décompte)."""
+        premiere = Semaine.objects.order_by('lundi').first().lundi
+        derniere = Semaine.objects.order_by('lundi').last().lundi
+        self.assertEqual(self.mois[0][0], premiere.strftime("%Y-%m"))
+        self.assertEqual(self.mois[-1][0], derniere.strftime("%Y-%m"))
+        self.assertGreater(self.mois[-1][3].day, 27)  # dernier jour du mois
+
     def test_calcul_des_totaux(self):
         """Totaux par groupe et total général : sommes des notes de la période, catégorie par
         catégorie (jamais d'une catégorie à l'autre), quel que soit le regroupement."""

@@ -8,7 +8,8 @@
    7. Listes filtrables : <select data-ec-liste>
    8. Sélecteur de semaine : .ec-semaine (partials/semaine.html)
    9. Choix de la matière courante d'un colleur (partials/choix_matiere.html)
-   10. Widgets : palette de couleurs, menu de cases (accueil/widgets.py) */
+   10. Widgets : palette de couleurs, menu de cases (accueil/widgets.py)
+   11. Marges collantes plus hautes que l'écran (.ec-notes-cote, .ec-compte-cote) */
 (function () {
 	'use strict';
 
@@ -639,4 +640,30 @@
 			majMenuCases(menu);
 		}
 	});
+
+	/* ---------- 11. Marges collantes ----------
+	   Une marge collante (position: sticky, sous la barre de navigation) plus haute que l'écran
+	   resterait accrochée en haut : sa fin ne serait visible qu'au bout de la page. On lui donne
+	   alors un décalage négatif (variable --ec-cote-haut) : elle défile d'abord avec la page,
+	   jusqu'à ce que son bas apparaisse, puis reste en place pendant que le contenu continue. */
+	var observateur = window.ResizeObserver ? new ResizeObserver(placerMarges) : null;
+	var marges = [];
+	function placerMarges() {
+		var haut = 5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+		marges.forEach(function (marge) {
+			var decalage = Math.min(haut, window.innerHeight - marge.offsetHeight - 16);
+			marge.style.setProperty('--ec-cote-haut', decalage + 'px');
+		});
+	}
+	function chercherMarges() {  // aussi après htmx, qui peut remplacer la marge entière
+		marges = Array.prototype.slice.call(document.querySelectorAll('.ec-notes-cote, .ec-compte-cote'));
+		if (observateur) {
+			observateur.disconnect();
+			marges.forEach(function (marge) { observateur.observe(marge); });
+		}
+		placerMarges();
+	}
+	chercherMarges();
+	window.addEventListener('resize', placerMarges);
+	document.addEventListener('htmx:afterSettle', chercherMarges);
 })();
