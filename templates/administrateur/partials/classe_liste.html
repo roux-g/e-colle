@@ -19,8 +19,8 @@
 					<td class="text-nowrap">{{ o.annee }}<sup>{% if o.annee == 1 %}re{% else %}e{% endif %}</sup> année</td>
 					<td>
 						<ul class="ec-matieres-classe">
-							{% for matiere in o.matieres.all %}
-							<li title="{{ matiere.nomcomplet|default:matiere }}"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span>{{ matiere.nom|title }}{% if matiere.lv %} <span class="text-body-secondary">LV{{ matiere.lv }}</span>{% endif %}{% if matiere == o.option1 or matiere == o.option2 %} <span class="badge text-bg-light border">option</span>{% endif %}</li>
+							{% for matiere, etiquette in o.etiquettes %}
+							<li title="{{ matiere.nom_affiche }} ({{ matiere.temps }} min)"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span>{{ etiquette }}{% if matiere.lv %} <span class="text-body-secondary">LV{{ matiere.lv }}</span>{% endif %}{% if matiere == o.option1 or matiere == o.option2 %} <span class="badge text-bg-light border">option</span>{% endif %}</li>
 							{% empty %}<li class="text-body-secondary">Aucune matière</li>
 							{% endfor %}
 						</ul>

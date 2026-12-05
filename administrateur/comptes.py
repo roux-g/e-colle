@@ -20,7 +20,7 @@ from django.urls import reverse
 
 from accueil.htmx import est_htmx, rediriger, rendre
 from accueil.models import Classe, Colleur, Eleve, Groupe, Matiere, User
-from administrateur.forms import libelle_matiere
+from administrateur.forms import etiquettes_matieres, libelle_matiere
 from administrateur.gestion import decompte_objets
 
 PAR_PAGE = 100
@@ -143,6 +143,7 @@ def contexte_colleurs(request, donnees):
     page, filtres = _filtres_et_page(request, form, colleurs, parametres)
     for colleur in page.object_list:
         colleur.nom_grade = GRADES.get(colleur.grade, "")
+        colleur.etiquettes = etiquettes_matieres(colleur.matieres.all())  # durée précisée pour deux matières de même nom
     return {'filtre': form, 'page': page, 'colleurs': page.object_list, 'matiere': matiere, 'classe': classe,
             'filtres': filtres, 'filtres_url': filtres.urlencode()}
 

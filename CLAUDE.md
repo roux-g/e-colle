@@ -320,6 +320,10 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   (`rester_connecte`, `SessionLongueMiddleware`), un an pour l'application mobile.
 - Les fichiers sont en LF (`.gitattributes`), sauf les configurations Apache Windows
   (`e-collewin*.conf`) et les bibliothèques de `public/vendor/` et `public/katex/`.
+- `Matiere.nomcomplet` contient souvent le libellé automatique de la version d'origine
+  (« Mathématiques(20min) ») : pour afficher une matière, utiliser `matiere.nom_affiche` (ou les
+  filtres `nom_matiere`, `matiere_duree`), jamais `nomcomplet` directement. Dans une liste de
+  matières, `etiquettes_matieres` (`administrateur/forms.py`) ajoute la durée aux homonymes.
 - Les classes d'affichage de Bootstrap (`d-flex`, `d-block`…, en `!important`) l'emportent sur
   l'attribut `hidden` : pour masquer un tel élément en JavaScript, basculer `d-none`.
 - L'indentation varie selon les fichiers (tabulations dans certaines vues, espaces ailleurs) :

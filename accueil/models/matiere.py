@@ -1,3 +1,5 @@
+import re
+
 from django.db import models
 
 class Matiere(models.Model):
@@ -61,5 +63,14 @@ class Matiere(models.Model):
         unique_together = (('nom','lv','temps'))
 
     def __str__(self):
-        return self.nom.title() + "({})".format("/".join((["LV{}".format(self.lv)] if self.lv else []) + ["{}min".format(self.temps)])) 
+        return self.nom.title() + "({})".format("/".join((["LV{}".format(self.lv)] if self.lv else []) + ["{}min".format(self.temps)]))
+
+    @property
+    def nom_affiche(self):
+        """Nom à afficher, sans durée ni langue : le nom complet (« Physique-Chimie »), sinon le nom.
+        La version d'origine remplissait le nom complet avec le libellé automatique
+        « Mathématiques(20min) » ou « Anglais(LV1/20min) » (`__str__`) : ce suffixe est retiré."""
+        complet = re.sub(r"\s*\((LV\d/)?\d+min\)\s*$", "", self.nomcomplet or "").strip()
+        return complet or self.nom.title()
+
 

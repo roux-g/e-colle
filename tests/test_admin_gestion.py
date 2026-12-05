@@ -50,9 +50,13 @@ class GestionTests(TestAvecDonnees):
         reponse = self.post_htmx(reverse("gestion_matiere"), {"nom": "chimie", "lv": 0, "temps": 30,
                                                                "couleur": "#FF6347", "planche": "on"})
         self.assertFragment(reponse, 'id="matiere-formulaire"', "Ajouter une matière", 'hx-swap-oob="true"', "Chimie")
-        self.assertNotification(reponse, "Matière ajoutée : Chimie(30min).")
+        self.assertNotification(reponse, "Matière ajoutée : Chimie (30 min).")
         chimie = Matiere.objects.get(nom="chimie")
-        self.assertEqual((chimie.temps, chimie.couleur, chimie.planche, chimie.nomcomplet), (30, "#FF6347", True, "Chimie(30min)"))
+        # nom complet : le nom, sans la durée (la version d'origine écrivait « Chimie(30min) »)
+        self.assertEqual((chimie.temps, chimie.couleur, chimie.planche, chimie.nomcomplet), (30, "#FF6347", True, "Chimie"))
+        self.post_htmx(reverse("gestion_matiere"), {"nom": "physique", "nomcomplet": "Physique-Chimie", "lv": 0, "temps": 30,
+                                                    "couleur": "#FF6347"})
+        self.assertEqual(Matiere.objects.get(nom="physique", temps=30).nomcomplet, "Physique-Chimie")
         # doublon : refusé, avec un message clair
         reponse = self.post_htmx(reverse("gestion_matiere"), {"nom": "chimie", "lv": 0, "temps": 30, "couleur": "#FF6347"})
         self.assertFragment(reponse, "Cette matière existe déjà")
@@ -61,11 +65,51 @@ class GestionTests(TestAvecDonnees):
     def test_matiere_modification(self):
         physique = Matiere.objects.get(nom="physique")
         url = reverse("modif_matiere", args=(physique.pk,))
-        self.assertFragment(self.get_htmx(url), "Modifier la matière « {} »".format(physique.nomcomplet), 'value="physique"', "Annuler")
+        self.assertFragment(self.get_htmx(url), "Modifier la matière « Physique-Chimie (20 min) »", 'value="physique"',
+                            'value="Physique-Chimie"', "Annuler")
         reponse = self.post_htmx(url, {"nom": "physique-chimie", "lv": 0, "temps": 20, "couleur": "#4169E1"})
-        self.assertNotification(reponse, "Matière modifiée : Physique-Chimie(20min).")
+        self.assertNotification(reponse, "Matière modifiée : Physique-Chimie (20 min).")
         physique.refresh_from_db()
-        self.assertEqual((physique.nom, physique.nomcomplet), ("physique-chimie", "Physique-Chimie(20min)"))
+        self.assertEqual((physique.nom, physique.nomcomplet), ("physique-chimie", "Physique-Chimie"))
+
+    def test_nom_complet_de_la_version_d_origine(self):
+        """Nom complet « Mathématiques(20min) » écrit par la version d'origine : affiché sans la
+        durée (plus de « Mathématiques(20min) (20 min) » dans la barre du colleur), et proposé vide
+        à la modification."""
+        maths = Matiere.objects.get(nom="mathématiques")
+        maths.nomcomplet = str(maths)
+        maths.save()
+        self.assertEqual(maths.nom_affiche, "Mathématiques")
+        anglais = Matiere.objects.get(nom="anglais")
+        anglais.nomcomplet = str(anglais)  # « Anglais(LV1/20min) »
+        self.assertEqual(anglais.nom_affiche, "Anglais")
+        contenu = self.get_htmx(reverse("modif_matiere", args=(maths.pk,))).content.decode()
+        self.assertIn('name="nomcomplet"', contenu)
+        self.assertNotIn('value="Mathématiques(20min)"', contenu)
+        self.client.logout()
+        self.connecter(COLLEUR)
+        contenu = self.client.get(reverse("action_colleur")).content.decode()
+        self.assertNotIn("(20min)", contenu)
+        self.assertIn("Mathématiques (20 min)", contenu)
+
+    def test_matieres_homonymes(self):
+        """Deux matières de (presque) même nom et de durées différentes : durée précisée dans les
+        listes des classes et des colleurs."""
+        from administrateur.forms import etiquettes_matieres, noms_proches
+        self.assertTrue(noms_proches("Mathématiques", "Mathematiques"))
+        self.assertTrue(noms_proches("Mathématiques", "Mathématique"))
+        self.assertFalse(noms_proches("Physique", "Chimie"))
+        maths = Matiere.objects.get(nom="mathématiques")
+        maths30 = Matiere.objects.create(nom="mathematiques", temps=30, nomcomplet="Mathematiques")
+        physique = Matiere.objects.get(nom="physique")
+        self.assertEqual([e for _, e in etiquettes_matieres([maths, maths30, physique])],
+                         ["Mathématiques (20 min)", "Mathematiques (30 min)", "Physique-Chimie"])
+        mpsi = Classe.objects.get(nom="MPSI")
+        mpsi.matieres.add(maths30)
+        martin = Colleur.objects.get(user__username=COLLEUR)
+        martin.matieres.add(maths30)
+        self.assertIn("Mathematiques (30 min)", self.client.get(reverse("gestion_classe")).content.decode())
+        self.assertIn("Mathématiques (20 min)", self.client.get(reverse("gestion_colleur"), {"q": "martin"}).content.decode())
 
     def test_matiere_suppression(self):
         # utilisée par des notes : refusée, avec la raison
@@ -74,14 +118,14 @@ class GestionTests(TestAvecDonnees):
         self.assertGreater(nb_notes, 0)
         reponse = self.post_htmx(reverse("suppr_matiere", args=(maths.pk,)))
         self.assertFragment(reponse, 'id="matiere-liste"')
-        self.assertNotification(reponse, "Impossible de supprimer la matière « {} » : {} notes".format(maths.nomcomplet, nb_notes))
+        self.assertNotification(reponse, "Impossible de supprimer la matière « Mathématiques (20 min) » : {} notes".format(nb_notes))
         self.assertTrue(Matiere.objects.filter(pk=maths.pk).exists())
         # par lien (GET) : rien ne se passe
         chimie = Matiere.objects.create(nom="chimie", temps=20, nomcomplet="Chimie(20min)")
         self.assertRedirects(self.client.get(reverse("suppr_matiere", args=(chimie.pk,))), reverse("gestion_matiere"))
         self.assertTrue(Matiere.objects.filter(pk=chimie.pk).exists())
         reponse = self.post_htmx(reverse("suppr_matiere", args=(chimie.pk,)))
-        self.assertNotification(reponse, "Matière supprimée : Chimie(20min).")
+        self.assertNotification(reponse, "Matière supprimée : Chimie (20 min).")
         self.assertFalse(Matiere.objects.filter(pk=chimie.pk).exists())
 
     # ---------- établissements ----------
@@ -109,7 +153,7 @@ class GestionTests(TestAvecDonnees):
         contenu = self.contenu(reverse("gestion_classe"))
         self.assertSansHeritage(contenu)
         mpsi = Classe.objects.get(nom="MPSI")
-        for texte in ("data-ec-menu-cases", "À partir d&#x27;un modèle de classe", "data-ec-si-coche", "administrateur.js",
+        for texte in ("data-ec-menu-cases", "Mêmes matières qu&#x27;une autre classe", "data-ec-si-coche", "administrateur.js",
                       reverse("photo_classe", args=(mpsi.pk,)), "{}?classe={}".format(reverse("gestion_eleve"), mpsi.pk)):
             self.assertIn(texte, contenu)
 
@@ -128,13 +172,16 @@ class GestionTests(TestAvecDonnees):
         self.assertEqual((set(pcsi.matieres.all()), pcsi.option1), ({maths, physique, francais}, francais))
 
     def test_classe_ajout_avec_modele(self):
-        reponse = self.client.post(reverse("gestion_classe"), {"nom": "PCSI 2", "gabarit": "on", "modele": ""})
-        self.assertContains(reponse, "Choisissez un modèle de classe.")
-        reponse = self.client.post(reverse("gestion_classe"), {"nom": "PCSI 2", "gabarit": "on", "modele": "PCSI_1", "annee": 1})
+        """Nouvelle classe avec les matières (et les options) d'une classe existante."""
+        mpsi = Classe.objects.get(nom="MPSI")
+        mpsi.option1 = Matiere.objects.get(nom="informatique")
+        mpsi.save()
+        reponse = self.client.post(reverse("gestion_classe"), {"nom": "PCSI", "annee": 1, "gabarit": "on", "modele": ""})
+        self.assertContains(reponse, "Choisissez la classe dont reprendre les matières.")
+        reponse = self.client.post(reverse("gestion_classe"), {"nom": "MP", "annee": 2, "gabarit": "on", "modele": mpsi.pk})
         self.assertRedirects(reponse, reverse("gestion_classe"), fetch_redirect_response=False)
-        classe = Classe.objects.get(nom="PCSI 2")
-        self.assertEqual(classe.annee, 1)
-        self.assertTrue(classe.matieres.filter(nom__iexact="mathématiques").exists())
+        classe = Classe.objects.get(nom="MP")
+        self.assertEqual((classe.annee, set(classe.matieres.all()), classe.option1), (2, set(mpsi.matieres.all()), mpsi.option1))
 
     def test_classe_modification_matiere_notee(self):
         mpsi = Classe.objects.get(nom="MPSI")
@@ -143,7 +190,7 @@ class GestionTests(TestAvecDonnees):
         self.assertNotIn("gabarit", contenu)  # pas de modèle à la modification
         matieres = [m.pk for m in mpsi.matieres.exclude(nom="mathématiques")]
         reponse = self.post_htmx(url, {"nom": "MPSI", "annee": 1, "matieres": matieres})
-        self.assertFragment(reponse, "Impossible de retirer Mathématiques : cette matière a des notes dans cette classe.")
+        self.assertFragment(reponse, "Impossible de retirer Mathématiques (20 min) : cette matière a des notes dans cette classe.")
         self.assertTrue(mpsi.matieres.filter(nom="mathématiques").exists())
 
     def test_classe_suppression(self):

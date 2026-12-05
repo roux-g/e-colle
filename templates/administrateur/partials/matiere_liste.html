@@ -15,7 +15,7 @@
 			<tbody>
 				{% for o in objets %}
 				<tr class="{% if mis_a_jour and o.pk == mis_a_jour.pk %}ec-mis-a-jour{% endif %}{% if objet and o.pk == objet.pk %} ec-en-modification{% endif %}">
-					<th scope="row" class="fw-semibold text-nowrap"><span class="ec-puce me-2" style="background:{{ o.couleur }}"></span>{{ o.nom|title }}</th>
+					<th scope="row" class="fw-semibold text-nowrap"><span class="ec-puce me-2" style="background:{{ o.couleur }}"></span>{{ o.nom_affiche }}{% if o.nom_affiche|lower != o.nom|lower %} <span class="text-body-secondary fw-normal small">({{ o.nom }})</span>{% endif %}</th>
 					<td class="text-center">{% if o.lv %}LV{{ o.lv }}{% else %}<span class="text-body-secondary">–</span>{% endif %}</td>
 					<td class="text-center text-nowrap">{{ o.temps }} min</td>
 					<td class="text-center">{% if o.planche %}<i class="bi bi-check-lg text-success" title="Planches"></i><span class="visually-hidden">oui</span>{% endif %}</td>

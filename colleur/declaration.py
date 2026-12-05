@@ -397,7 +397,7 @@ class Declaration:
             raise ValidationError("Indiquez au moins un élève.")
         if len(utilises) > self.nb_blocs:
             raise ValidationError("Un seul élève par colle en {} (colle individuelle de {} min).".format(
-                (self.matiere.nomcomplet or self.matiere.nom).title(), self.matiere.temps))
+                self.matiere.nom_affiche.title(), self.matiere.temps))
         existants = {n.pk for n in self.notes}
         for f in utilises:
             if f.cleaned_data.get("id") and f.cleaned_data["id"] not in existants:

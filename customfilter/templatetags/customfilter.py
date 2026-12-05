@@ -71,7 +71,7 @@ def nom_matiere(matiere):
     """Nom affiché d'une matière : nom complet (sinon nom court), avec sa langue vivante
     (« Mathématiques », « Anglais LV1 »)."""
     from django.template.defaultfilters import title
-    nom = title(matiere.nomcomplet or matiere.nom)
+    nom = title(matiere.nom_affiche)
     return "{} LV{}".format(nom, matiere.lv) if matiere.lv else nom
 
 @register.filter

@@ -36,7 +36,7 @@ partials/eleves_zone.html.
 					<td class="small">{% if c.user.email %}<a href="mailto:{{ c.user.email }}">{{ c.user.email }}</a>{% endif %}</td>
 					<td class="small">{{ c.nom_grade }}</td>
 					<td class="small">{% if c.etablissement %}{{ c.etablissement.nom }}{% endif %}</td>
-					<td><ul class="ec-matieres-classe">{% for m in c.matieres.all %}<li title="{{ m.nomcomplet|default:m }}"><span class="ec-puce" style="background:{{ m.couleur }}"></span>{{ m.nom|title }}</li>{% endfor %}</ul></td>
+					<td><ul class="ec-matieres-classe">{% for m, etiquette in c.etiquettes %}<li title="{{ m.nom_affiche }} ({{ m.temps }} min)"><span class="ec-puce" style="background:{{ m.couleur }}"></span>{{ etiquette }}</li>{% endfor %}</ul></td>
 					<td class="small">{% for cl in c.classes.all %}{{ cl.nom }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
 					<td class="ec-cellule-actions">
 						<a class="btn btn-sm ec-bouton-icone" href="{% url 'rgpd_colleur' c.pk %}" title="Données personnelles (RGPD)"><i class="bi bi-shield-lock me-0"></i><span class="visually-hidden">Données personnelles de {{ c }}</span></a>

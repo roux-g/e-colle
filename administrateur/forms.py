@@ -7,9 +7,8 @@ from django.utils.formats import date_format
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from django.db.models import Q
-from ecolle.settings import RESOURCES_ROOT, MEDIA_ROOT
-from xml.etree import ElementTree as etree
-from random import choice
+from ecolle.settings import MEDIA_ROOT
+from difflib import SequenceMatcher
 from os import path, remove
 from datetime import date, timedelta
 import re
@@ -52,42 +51,47 @@ class AdminConnexionForm(forms.Form):
 def libelle_matiere(matiere):
     """« Anglais (LV1, 20 min) » : libellé d'une matière dans les listes de choix."""
     precisions = (["LV{}".format(matiere.lv)] if matiere.lv else []) + ["{} min".format(matiere.temps)]
-    return "{} ({})".format(matiere.nom.title(), ", ".join(precisions))
+    return "{} ({})".format(matiere.nom_affiche, ", ".join(precisions))
 
 
-def _lire_modeles_classes():
-    """Modèles de classes (resources/classes.xml) : arbre XML et choix groupés par type et année,
-    par exemple « MPSI » dans le groupe « Scientifique 1re année »."""
-    arbre = etree.parse(path.join(RESOURCES_ROOT, 'classes.xml')).getroot()
-    groupes = {}
-    for classe in arbre.findall("classe"):
-        groupes.setdefault((classe.get("type"), classe.get("annee")), []).append(
-            (classe.get("nom") + "_" + classe.get("annee"), classe.get("nom")))
-    choix = [("{} {}".format(type_, "1re année" if annee == "1" else "2e année"), sorted(options))
-             for (type_, annee), options in sorted(groupes.items())]
-    return arbre, choix
+def _comparable(nom):
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", unidecode(nom or "").lower()).split())
 
 
-ARBRE_CLASSES, MODELES_CLASSES = _lire_modeles_classes()
+def noms_proches(a, b):
+    """Deux noms de matières qui se ressemblent à plus de 90 % (accents, casse et ponctuation
+    ignorés) : « Mathématiques » et « Mathematiques », « S.V.T. » et « SVT »."""
+    a, b = _comparable(a), _comparable(b)
+    return a == b or SequenceMatcher(None, a, b).ratio() > 0.9
+
+
+def etiquettes_matieres(matieres):
+    """[(matière, libellé)] pour afficher les matières d'une classe ou d'un colleur : le nom
+    affiché, suivi de la durée quand une autre matière de la liste porte (presque) le même nom avec
+    une autre durée (« Mathématiques (20 min) », « Mathématiques (30 min) »)."""
+    matieres = list(matieres)
+    etiquettes = []
+    for m in matieres:
+        homonyme = any(o.pk != m.pk and o.temps != m.temps and noms_proches(o.nom_affiche, m.nom_affiche) for o in matieres)
+        etiquettes.append((m, "{} ({} min)".format(m.nom_affiche, m.temps) if homonyme else m.nom_affiche))
+    return etiquettes
 
 
 class ClasseForm(forms.ModelForm):
-    """Ajout (éventuellement à partir d'un modèle de resources/classes.xml) ou modification d'une
-    classe. Les champs `gabarit` et `modele` n'existent qu'à l'ajout."""
-    gabarit = forms.BooleanField(label="À partir d'un modèle de classe", required=False,
-                                 help_text="Crée la classe avec les matières habituelles de ce type de classe "
-                                           "(les matières manquantes sont ajoutées).")
-    modele = forms.ChoiceField(label="Modèle", choices=[("", "---------")] + MODELES_CLASSES, required=False)
+    """Ajout ou modification d'une classe. À l'ajout, la case `gabarit` permet de reprendre les
+    matières et les options d'une classe existante (`modele`) au lieu de les choisir."""
+    gabarit = forms.BooleanField(label="Mêmes matières qu'une autre classe", required=False)
+    modele = forms.ModelChoiceField(label="Classe modèle", queryset=Classe.objects.order_by('annee', 'nom'), required=False)
 
     class Meta:
         model = Classe
-        fields = ['nom', 'gabarit', 'modele', 'annee', 'matieres', 'option1', 'option2']
+        fields = ['nom', 'annee', 'gabarit', 'modele', 'matieres', 'option1', 'option2']
         labels = {'nom': "Nom", 'annee': "Année", 'matieres': "Matières", 'option1': "Option 1", 'option2': "Option 2"}
         widgets = {'matieres': MenuCases(vide="Aucune matière")}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if self.instance.pk:
+        if self.instance.pk or not Classe.objects.exists():
             del self.fields['gabarit'], self.fields['modele']
         self.fields['nom'].widget.attrs['autocomplete'] = 'off'
         self.fields['matieres'].queryset = Matiere.objects.order_by('nom', 'lv', 'temps')
@@ -96,10 +100,6 @@ class ClasseForm(forms.ModelForm):
             self.fields[champ].queryset = Matiere.objects.filter(lv=0).order_by('nom', 'temps')
             self.fields[champ].empty_label = "Aucune"
             self.fields[champ].label_from_instance = libelle_matiere
-
-    @property
-    def avec_gabarit(self):
-        return bool(getattr(self, 'cleaned_data', {}).get('gabarit'))
 
     def clean_matieres(self):
         """Pour une classe existante : on ne retire pas une matière qui a des notes ou des colles
@@ -110,11 +110,11 @@ class ClasseForm(forms.ModelForm):
         gardees = {x.pk for x in matieres}
         for modele, filtre, quoi in ((Note, {'classe': self.instance}, "des notes"),
                                      (Colle, {'creneau__classe': self.instance}, "des colles")):
-            utilisees = dict(modele.objects.filter(**filtre).values_list('matiere__pk', 'matiere__nomcomplet').distinct())
-            retirees = set(utilisees) - gardees
+            utilisees = set(modele.objects.filter(**filtre).values_list('matiere__pk', flat=True).distinct())
+            retirees = Matiere.objects.filter(pk__in=utilisees - gardees)
             if retirees:
                 raise ValidationError("Impossible de retirer {} : {} dans cette classe.".format(
-                    ", ".join(sorted(utilisees[x] for x in retirees)),
+                    ", ".join(sorted(libelle_matiere(m) for m in retirees)),
                     ("cette matière a " if len(retirees) == 1 else "ces matières ont ") + quoi))
         return matieres
 
@@ -122,7 +122,7 @@ class ClasseForm(forms.ModelForm):
         donnees = super().clean()
         if donnees.get('gabarit'):
             if not donnees.get('modele'):
-                self.add_error('modele', "Choisissez un modèle de classe.")
+                self.add_error('modele', "Choisissez la classe dont reprendre les matières.")
             return donnees
         matieres = donnees.get('matieres')
         if matieres is not None:
@@ -132,23 +132,13 @@ class ClasseForm(forms.ModelForm):
         return donnees
 
     def save(self, commit=True):
-        if not self.avec_gabarit:
+        modele = self.cleaned_data.get('modele') if self.cleaned_data.get('gabarit') else None
+        if modele is None:
             return super().save(commit)
-        nom, annee = self.cleaned_data['modele'].split("_")
-        modele = ARBRE_CLASSES.findall("classe[@nom='{}'][@annee='{}']".format(nom, annee)).pop()
         with transaction.atomic():
-            classe = Classe.objects.create(nom=self.cleaned_data['nom'], annee=int(annee))
-            matieres = []
-            for element in modele:  # les matières du modèle : existantes, sinon créées
-                temps, lv = int(element.get("temps")), int(element.get('lv') or 0)
-                matiere = Matiere.objects.filter(nom__iexact=element.get('nom'), temps=temps, lv=lv).first()
-                if matiere is None:
-                    matiere = Matiere(nom=element.get("nom"), temps=temps, lv=lv,
-                                      couleur=choice(list(zip(*Matiere.LISTE_COULEURS))[0]))
-                    matiere.nomcomplet = str(matiere)
-                    matiere.save()
-                matieres.append(matiere)
-            classe.matieres.add(*matieres)
+            classe = Classe.objects.create(nom=self.cleaned_data['nom'], annee=self.cleaned_data['annee'],
+                                           option1=modele.option1, option2=modele.option2)
+            classe.matieres.set(modele.matieres.all())
         self.instance = classe
         return classe
 
@@ -156,20 +146,31 @@ class ClasseForm(forms.ModelForm):
 class MatiereForm(forms.ModelForm):
     class Meta:
         model = Matiere
-        fields = ['nom', 'lv', 'temps', 'couleur', 'planche']
-        labels = {'nom': "Nom", 'lv': "Langue vivante", 'temps': "Durée de colle par élève",
+        fields = ['nom', 'nomcomplet', 'lv', 'temps', 'couleur', 'planche']
+        labels = {'nom': "Nom", 'nomcomplet': "Nom complet", 'lv': "Langue vivante", 'temps': "Durée de colle par élève",
                   'couleur': "Couleur", 'planche': "Planches"}
         help_texts = {
+            'nomcomplet': "Facultatif : nom affiché aux colleurs et aux élèves (par exemple « Physique-Chimie »). Vide : le nom.",
             'temps': "20 min : colles par groupes de trois élèves ; autre durée : colles élève par élève.",
             'planche': "Les colleurs peuvent proposer des planches (créneaux auxquels les élèves s'inscrivent).",
         }
-        widgets = {'couleur': ChoixCouleur, 'nom': forms.TextInput(attrs={'autocomplete': 'off'})}
+        widgets = {'couleur': ChoixCouleur, 'nom': forms.TextInput(attrs={'autocomplete': 'off'}),
+                   'nomcomplet': forms.TextInput(attrs={'autocomplete': 'off'})}
         error_messages = {NON_FIELD_ERRORS: {
             'unique_together': "Cette matière existe déjà (même nom, même langue et même durée)."}}
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['nomcomplet'].required = False
+        # nom complet de la version d'origine (« Mathématiques(20min) ») : montré sans la durée,
+        # et vide s'il ne dit rien de plus que le nom
+        if self.instance.pk and not self.is_bound:
+            affiche = self.instance.nom_affiche
+            self.initial['nomcomplet'] = "" if affiche.lower() == self.instance.nom.lower() else affiche
+
     def save(self, commit=True):
         matiere = super().save(commit=False)
-        matiere.nomcomplet = str(matiere)
+        matiere.nomcomplet = (self.cleaned_data.get('nomcomplet') or "").strip() or matiere.nom.title()
         if commit:
             matiere.save()
         return matiere

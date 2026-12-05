@@ -637,6 +637,24 @@ nouvelle année.
   sur place (`profprincipal.js` supprimé) ; informations d'accueil de l'administrateur et du
   secrétariat en cartes (`mixte/informations.py`), suppression en POST, chacun limité à ses
   propres informations (point M9 de [securite.md](securite.md)).
+- **Retouches** (commit « Lot 5 : retouches… ») :
+  - Nom des matières : la version d'origine écrit dans `Matiere.nomcomplet` le libellé automatique
+    « Mathématiques(20min) » (`__str__`, commande `resetmatiere`), alors que les pages modernisées y
+    attendent un nom (« Physique-Chimie ») auquel elles ajoutent la durée : la barre du colleur
+    affichait « Mathématiques(20min) (20 min) ». Propriété `Matiere.nom_affiche` (sans effet sur la
+    base) qui retire ce suffixe, utilisée par les filtres `nom_matiere` / `matiere_duree` ; le
+    formulaire des matières n'écrit plus ce libellé et propose un champ « Nom complet » facultatif.
+    Les données existantes ne sont pas modifiées.
+  - Classes : la case « Mêmes matières qu'une autre classe » reprend les matières et les options
+    d'une classe existante (les modèles de `resources/classes.xml` ne servent plus à la création
+    d'une classe ; le fichier reste utilisé par les ECTS).
+  - Listes des classes, des colleurs et des professeurs : deux matières de noms proches (plus de
+    90 % de ressemblance, `noms_proches`) et de durées différentes sont affichées avec leur durée
+    (`etiquettes_matieres`, `administrateur/forms.py`).
+  - Ajout / modification des comptes : enregistrer des mots de passe générés sans avoir téléchargé
+    le fichier des identifiants demande une confirmation (ils sont enregistrés chiffrés et ne
+    pourront plus être lus).
+  - Sous-titres retirés (matières, classes, semaines).
 - Scripts supprimés : `gabarit.js`, `matiere.js`, `mail.js`, `motdepasse.js`, `multiajout.js`,
   `profprincipal.js`, `forcesuppression.js`, `forcesuppressioncolleur.js`. Nouveaux :
   `administrateur.js`, `comptes.js`.

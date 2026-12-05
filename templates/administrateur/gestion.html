@@ -17,7 +17,7 @@ la page (g.liste).
 <div class="ec-titre">
 	<div>
 		<h1>{{ g.titre }}</h1>
-		<p class="ec-sous-titre">{{ g.sous_titre }}</p>
+		{% if g.sous_titre %}<p class="ec-sous-titre">{{ g.sous_titre }}</p>{% endif %}
 	</div>
 </div>
 

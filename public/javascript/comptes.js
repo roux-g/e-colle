@@ -7,6 +7,9 @@
    3. Mots de passe : tirés au hasard (crypto.getRandomValues), assez longs et respectant les
       règles du site (réglages PASSWORDMIN et PASSWORDSPEC, transmis par le bloc #regles-mdp).
    4. Fichier des identifiants : CSV lisible par Excel en français (comme accueil/exports.py).
+      Les mots de passe ne sont enregistrés que chiffrés : après l'enregistrement, personne ne peut
+      plus les lire. Tant que des mots de passe générés n'ont pas été téléchargés, l'envoi du
+      formulaire demande donc une confirmation (data-ec-confirmer, ecolle.js section 6).
    5. Élèves : LV1, LV2 et option ne proposent que ce qu'offre la classe choisie, et la case
       « Redoublant » n'apparaît qu'en 2e année (le serveur vérifie de toute façon). */
 (function () {
@@ -159,6 +162,9 @@
 		boutonMdp.addEventListener('click', function () {
 			var cartesListe = listeCartes();
 			cartesListe.forEach(function (carte) { champ(carte, 'password').value = motDePasse(); });
+			formulaire.dataset.ecConfirmer = "Les mots de passe générés n'ont pas été téléchargés : après l'enregistrement, "
+				+ 'ils ne pourront plus être consultés. Enregistrer quand même ?';
+			formulaire.dataset.ecConfirmerBouton = 'Enregistrer quand même';
 			window.ecolle.notifier(cartesListe.length + ' mot' + (cartesListe.length > 1 ? 's' : '') + ' de passe généré'
 				+ (cartesListe.length > 1 ? 's' : '') + ' : pensez à télécharger le fichier des identifiants avant d\'enregistrer.', 'info');
 		});
@@ -196,6 +202,8 @@
 			var lien = document.createElement('a');
 			lien.href = URL.createObjectURL(new Blob(['﻿' + contenu], { type: 'text/csv;charset=utf-8' }));
 			lien.download = 'identifiants.csv';
+			delete formulaire.dataset.ecConfirmer;
+			delete formulaire.dataset.ecConfirmerBouton;
 			document.body.appendChild(lien);
 			lien.click();
 			lien.remove();

@@ -2,7 +2,7 @@
 from accueil.texte_riche import texte_pour_pdf
 from django.http import HttpResponseForbidden, Http404, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
-from administrateur.forms import ConfigForm, AdminConnexionForm, SemestreForm, lundi_de, ProfForm, GenereSemainesForm, PhotoImportForm, EleveForm, ColleurForm, comptes_formset
+from administrateur.forms import ConfigForm, AdminConnexionForm, SemestreForm, lundi_de, ProfForm, GenereSemainesForm, PhotoImportForm, EleveForm, ColleurForm, comptes_formset, etiquettes_matieres
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
@@ -423,7 +423,7 @@ def _profs_des_classes(classes):
     for p in Prof.objects.filter(classe__in=classes).select_related('colleur__user').order_by('colleur__user__last_name'):
         profs.setdefault((p.classe_id, p.matiere_id), []).append(p.colleur)
     for classe in classes:
-        classe.lignes = [(m, profs.get((classe.pk, m.pk), [])) for m in classe.matieres.all()]
+        classe.lignes = [(m, etiquette, profs.get((classe.pk, m.pk), [])) for m, etiquette in etiquettes_matieres(classe.matieres.all())]
     return classes
 
 def _classes_profs():

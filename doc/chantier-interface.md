@@ -30,6 +30,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
 | 5 | Gestion par l'administrateur | fait (sauf configuration, sauvegardes, nouvelle année) | 5a « Lot 5a : pages « liste + marge »… » ; 5b « Lot 5b : listes des élèves et des colleurs » ; 5c « Lot 5c : ajout, modification et import… » ; 5d « Lot 5d : professeurs des classes et informations d'accueil ». Restes : voir la section du lot 5 |
+| 5f | Sauvegardes et restauration (administrateur) | à faire | séparé du lot 5 à la demande du propriétaire ; bug de restauration des fichiers à corriger, voir la section du lot 5 |
 | 6 | Balayage des pages restantes et nettoyage | à faire | |
 
 ## Principes communs à tous les lots
@@ -276,13 +277,16 @@ AJAX en GET).
 étapes : 5a pages « liste + marge » (classes, matières, établissements, semaines et leur
 génération, jours fériés, photos), 5b listes des élèves et des colleurs (bande de filtres,
 sélection et barre d'actions, RGPD), 5c ajout / modification des comptes et import CSV ou Excel
-avec aperçu, 5d professeurs des classes et informations d'accueil (aussi pour le secrétariat).
+avec aperçu, 5d professeurs des classes et informations d'accueil (aussi pour le secrétariat),
+puis retouches demandées par le propriétaire (nom affiché des matières, classe créée sur le modèle
+d'une classe existante, durée précisée pour les matières homonymes, avertissement avant
+d'enregistrer des mots de passe générés non téléchargés).
 
 **Reste à faire**, mis de côté à la demande du propriétaire :
 - **Configuration** (`config.html`, `config.js`) : jugée suffisante telle quelle, encore en
   `form.as_table` dans un tableau hérité.
-- **Sauvegardes** (`sauvegardes.html`, `restaure_sauvegarde.html`, `sauve_bdd.js`) : pages
-  héritées, actions par liens GET. **Bug à corriger en priorité** en reprenant ces pages :
+- **Sauvegardes** (lot **5f**, à examiner dans une prochaine session ; `sauvegardes.html`,
+  `restaure_sauvegarde.html`, `sauve_bdd.js`) : pages héritées, actions par liens GET. **Bug à corriger en priorité** en reprenant ces pages :
   `restaure_sauvegarde_confirm` passe à `Restore.gere_media` le fichier `ecolle_<date>.json.bz2`
   au lieu de l'archive `ecolle-media_<date>.tar.xz` ; avec le choix « effacer et remplacer »,
   les fichiers actuels (photos, documents) sont effacés puis la restauration échoue. De même,

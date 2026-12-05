@@ -10,9 +10,9 @@
 			<span class="ec-prof-matiere"><i class="bi bi-star"></i>Professeur principal</span>
 			<span class="ec-prof-noms">{% if classe.profprincipal %}<strong>{{ classe.profprincipal }}</strong>{% else %}<span class="text-body-secondary">—</span>{% endif %}</span>
 		</li>
-		{% for matiere, colleurs in classe.lignes %}
+		{% for matiere, etiquette, colleurs in classe.lignes %}
 		<li class="list-group-item ec-ligne-prof">
-			<span class="ec-prof-matiere"><span class="ec-puce me-2" style="background:{{ matiere.couleur }}"></span>{{ matiere.nom|title }}{% if matiere.lv %}<span class="text-body-secondary small ms-1">LV{{ matiere.lv }}</span>{% endif %}</span>
+			<span class="ec-prof-matiere"><span class="ec-puce me-2" style="background:{{ matiere.couleur }}"></span>{{ etiquette }}{% if matiere.lv %}<span class="text-body-secondary small ms-1">LV{{ matiere.lv }}</span>{% endif %}</span>
 			<span class="ec-prof-noms">{% for c in colleurs %}{{ c }}{% if not forloop.last %}<br>{% endif %}{% empty %}<span class="text-body-secondary">—</span>{% endfor %}</span>
 		</li>
 		{% empty %}

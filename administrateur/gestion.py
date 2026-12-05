@@ -17,14 +17,15 @@ from datetime import date, timedelta
 
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Count, ProtectedError
+from django.db.models import Count, Prefetch, ProtectedError
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.formats import date_format
 
 from accueil.htmx import est_htmx, rendre
 from accueil.models import Classe, Config, Eleve, Etablissement, Groupe, JourFerie, Matiere, Semaine
-from administrateur.forms import ClasseForm, EtabForm, JourFerieForm, MatiereForm, SemaineForm, SemestreForm
+from administrateur.forms import (ClasseForm, EtabForm, JourFerieForm, MatiereForm, SemaineForm, SemestreForm,
+                                  etiquettes_matieres, libelle_matiere)
 
 PAGE = 'administrateur/gestion.html'
 MARGE = 'administrateur/partials/gestion_formulaire.html'
@@ -191,7 +192,6 @@ def suppression(request, g, pk):
 class GestionMatieres(Gestion):
     prefixe, modele, formulaire = "matiere", Matiere, MatiereForm
     titre, icone = "Matières", "bi-book"
-    sous_titre = "Matières de colle : durée par élève, langue vivante, couleur dans le colloscope."
     url_liste, url_modif, url_suppr = 'gestion_matiere', 'modif_matiere', 'suppr_matiere'
     nom, feminin = "matière", True
     liste = 'administrateur/partials/matiere_liste.html'
@@ -201,7 +201,7 @@ class GestionMatieres(Gestion):
                                         nb_colleurs=Count('colleur', distinct=True)).order_by('nom', 'lv', 'temps')
 
     def libelle(self, objet):
-        return objet.nomcomplet or str(objet)
+        return libelle_matiere(objet)
 
     def question(self, objet):
         question = super().question(objet)
@@ -232,7 +232,6 @@ class GestionEtablissements(Gestion):
 class GestionClasses(Gestion):
     prefixe, modele, formulaire = "classe", Classe, ClasseForm
     titre, icone = "Classes", "bi-people"
-    sous_titre = "Classes, matières enseignées et options."
     url_liste, url_modif, url_suppr = 'gestion_classe', 'modif_classe', 'suppr_classe'
     nom, feminin = "classe", True
     liste = 'administrateur/partials/classe_liste.html'
@@ -241,7 +240,14 @@ class GestionClasses(Gestion):
 
     def objets(self):
         return (Classe.objects.annotate(nb_eleves=Count('classeeleve', distinct=True))
-                .prefetch_related('matieres').select_related('option1', 'option2').order_by('annee', 'nom'))
+                .prefetch_related(Prefetch('matieres', queryset=Matiere.objects.order_by('nom', 'lv', 'temps')))
+                .select_related('option1', 'option2').order_by('annee', 'nom'))
+
+    def lignes(self):
+        lignes = super().lignes()
+        for classe in lignes:  # durée précisée pour deux matières de même nom
+            classe.etiquettes = etiquettes_matieres(classe.matieres.all())
+        return lignes
 
     def libelle(self, objet):
         return objet.nom
@@ -265,7 +271,6 @@ class GestionClasses(Gestion):
 class GestionSemaines(Gestion):
     prefixe, modele, formulaire = "semaine", Semaine, SemaineForm
     titre, icone = "Semaines de colle", "bi-calendar-range"
-    sous_titre = "Calendrier des semaines de colle de l'année et début du second semestre."
     url_liste, url_modif, url_suppr = 'gestion_semaine', 'modif_semaine', 'suppr_semaine'
     nom, feminin = "semaine", True
     liste = 'administrateur/partials/semaine_liste.html'
