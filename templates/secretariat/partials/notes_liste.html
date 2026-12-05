@@ -1,0 +1,53 @@
+{% load customfilter %}{% comment %}
+Notes du colleur choisi (contenu de #notes-zone), de la plus récente à la plus ancienne ; trait de
+séparation entre deux semaines.
+{% endcomment %}{% if form.errors %}
+<div class="alert alert-warning py-2" role="alert">
+	<i class="bi bi-exclamation-triangle"></i>{% for champ in form %}{% for erreur in champ.errors %}{{ erreur }} {% endfor %}{% endfor %}Ce choix est ignoré.
+</div>
+{% endif %}
+{% if not colleur %}
+<p class="text-body-secondary">Choisissez un colleur.</p>
+{% else %}
+<p class="ec-resultats-resume">
+	<strong>{{ colleur.user.last_name|upper }} {{ colleur.user.first_name|title }}</strong>
+	<span class="text-body-secondary">· {% if matiere %}{{ matiere|nom_matiere }}{% else %}toutes matières{% endif %} · {% if classe %}{{ classe.nom }}{% else %}toutes classes{% endif %} · {% if semin and semax %}semaines {{ semin.numero }} à {{ semax.numero }}{% else %}toute l'année{% endif %}</span><br>
+	<span class="text-body-secondary">{{ notes|length }} note{{ notes|length|pluralize }} · {{ minutes|heurecolle }} de colle</span>
+</p>
+{% if notes %}
+<div class="ec-notes-cadre ec-cadre-ajuste ec-resultats-cadre">
+	<table class="table table-sm align-middle mb-0 ec-tableau-notes ec-tableau-notes-secret">
+		<thead>
+			<tr>
+				<th scope="col" class="text-center">Semaine</th>
+				<th scope="col">Date</th>
+				<th scope="col">Heure</th>
+				<th scope="col">Classe</th>
+				<th scope="col">Matière</th>
+				<th scope="col">Élève</th>
+				<th scope="col" class="text-center">Note</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for note in notes %}
+			<tr{% if note.debut_semaine and not forloop.first %} class="ec-debut-semaine"{% endif %}>
+				<td class="text-center">S{{ note.semaine.numero }}</td>
+				<td>{{ note.date_colle|date:"l j F" }}</td>
+				<td>{{ note.heure|heure }}</td>
+				<td>{{ note.classe.nom }}</td>
+				<td><span class="ec-puce" style="background:{{ note.matiere.couleur }}"></span>{{ note.matiere|nom_matiere }}</td>
+				<td>{% if note.eleve %}<span class="fw-semibold">{{ note.eleve.user.last_name|upper }}</span> {{ note.eleve.user.first_name|title }}{% else %}<span class="text-body-secondary">Élève fictif</span>{% endif %}</td>
+				<td class="text-center fw-semibold">{% if note.note == 21 %}<span class="ec-case-nn">n.n.</span>{% elif note.note == 22 %}<span class="ec-case-abs">Abs</span>{% else %}{{ note.note }}{% endif %}</td>
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+</div>
+{% else %}
+<p class="text-body-secondary text-center">Aucune note pour ces critères.</p>
+{% endif %}
+{% endif %}
+{% if partiel %}
+{% include 'secretariat/partials/notes_choix.html' with oob=True %}
+{% include 'secretariat/partials/notes_exports.html' with oob=True %}
+{% endif %}

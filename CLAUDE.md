@@ -77,7 +77,9 @@ garder cette langue.
     établissements, semaines et leur génération, photos), professeurs des classes, informations
     d'accueil (lot 5) ; `test_admin_comptes` : listes des élèves et des colleurs (filtres,
     actions sur la sélection, suppressions, RGPD) ; `test_admin_import` : ajout / modification des
-    comptes, import CSV / Excel avec aperçu.
+    comptes, import CSV / Excel avec aperçu ; `test_secretariat` : récapitulatif des heures
+    (totaux par catégorie, regroupements, exports), ramassages (fichiers, anciennes adresses,
+    suppression du dernier seulement), notes par colleur.
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -206,7 +208,9 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   `nom_de_fichier`), à utiliser pour tout nouvel export de tableau : CSV lisible par Excel en
   français (BOM, « ; », virgule décimale), Excel avec de vrais nombres, formules neutralisées. Tous
   les exports CSV du site l'utilisent (résultats, groupes, colloscope, compta, ramassages, fichier
-  de publipostage ECTS ; `comptes.js` suit les mêmes règles en JavaScript). Pour lire un CSV
+  de publipostage ECTS ; `comptes.js` suit les mêmes règles en JavaScript). `reponse_xlsx` sait
+  fusionner des cases verticalement (`fusions`) et mettre des lignes en gras (`gras`), comme le
+  récapitulatif des heures du secrétariat (`secretariat/heures.py`). Pour lire un CSV
   déposé : `lire_csv` (« ; » ou « , », UTF-8 ou Windows-1252), comme l'import du colloscope ;
   pour accepter aussi un classeur Excel : `lire_tableau` (comme l'import des élèves et des
   colleurs, `administrateur/importation.py` : dépôt, puis aperçu avant création).
@@ -304,6 +308,9 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   réserver le bouton d'envoi au cas sans JavaScript (`data-ec-sans-js`).
 - `app_mobile/` renvoie tel quel le résultat de `Note.objects.bilanEleve` (en JSON) : pour un besoin
   du site, ajouter un paramètre facultatif (comme `avec_pk`) plutôt que changer ce résultat.
+- Heures de colle du secrétariat (récapitulatif `secretariat/heures.py`, ramassages
+  `secretariat/ramassages.py`) : elles sont réparties par catégorie de classe (année et effectif),
+  payées différemment ; ne jamais les additionner d'une catégorie à l'autre.
 - « Colle ramassée » n'est stocké nulle part : `colleur.notes.ramassages_des_notes` le déduit des
   `Ramassage` / `Decompte` et de `Note.date_enreg`. Les préférences du colleur valables pour toutes
   ses classes sont des champs de `Colleur` (menu « Paramètres » du tableau des notes) ; celles

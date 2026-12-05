@@ -1,0 +1,11 @@
+{% comment %}Exports des notes affichées : liens qui suivent les filtres (reviennent « hors bande »).{% endcomment %}<div id="notes-exports"{% if oob %} hx-swap-oob="true"{% endif %}>
+	{% if colleur %}
+	<div class="ec-exports">
+		<p class="ec-bloc-titre mb-2"><i class="bi bi-download"></i>Exporter ces notes</p>
+		<div class="d-flex flex-wrap gap-2">
+			<a class="btn btn-sm btn-outline-success" href="{% url 'notesexport_secret' 'xlsx' %}?{{ parametres }}"><i class="bi bi-file-earmark-excel"></i>Excel</a>
+			<a class="btn btn-sm btn-outline-secondary" href="{% url 'notesexport_secret' 'csv' %}?{{ parametres }}"><i class="bi bi-filetype-csv"></i>CSV</a>
+		</div>
+	</div>
+	{% endif %}
+</div>

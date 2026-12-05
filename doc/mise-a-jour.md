@@ -299,6 +299,12 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   doivent maintenant respecter `PASSWORDMIN` / `PASSWORDSPEC` (ils n'étaient pas vérifiés) ;
   changer un élève de classe le retire aussi de son groupe du second semestre ; le secrétariat ne
   peut plus modifier ni supprimer les informations d'accueil de l'administrateur (ni l'inverse).
+- **Secrétariat** (rien à faire sur le serveur, données inchangées) : récapitulatif des heures
+  regroupable par matière, classe ou colleur, avec lignes de total par catégorie et exports Excel /
+  CSV ; page des ramassages réorganisée (fichiers PDF, CSV et Excel pour chaque présentation, CSV
+  et Excel par colleur nouveaux), suppression limitée au dernier ramassage ; notes par colleur
+  filtrables par période, avec exports. Les anciennes adresses des fichiers de ramassage
+  redirigent vers les nouvelles.
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
   installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).
   Les commandes `manage.py` fonctionnent maintenant depuis n'importe quel dossier.

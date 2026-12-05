@@ -28,11 +28,12 @@ Sur grand écran, la marge prend la largeur de son plus large contenu (ec-result
 			{% include 'partials/resultats/matiere.html' %}
 			{% endif %}
 			<fieldset class="mb-3">
-				<legend class="ec-bloc-titre"><i class="bi bi-calendar-range"></i>Période</legend>
-				<button type="button" class="btn btn-sm btn-outline-secondary ec-bouton-bascule mb-2{% if toute_annee %} active{% endif %}"
-					aria-pressed="{% if toute_annee %}true{% else %}false{% endif %}" data-ec-toute-annee data-ec-js>Toute l'année</button>
-				{% comment %}sans JavaScript : un bouton d'envoi (avec JavaScript, htmx joindrait annee=1 aux requêtes suivantes){% endcomment %}
-				<button type="submit" name="annee" value="1" class="btn btn-sm btn-outline-secondary ec-bouton-bascule mb-2{% if toute_annee %} active{% endif %}" data-ec-sans-js>Toute l'année</button>
+				<legend class="ec-bloc-titre ec-legende-periode"><span><i class="bi bi-calendar-range"></i>Période</span>
+					<button type="button" class="btn btn-sm btn-outline-secondary ec-bouton-bascule ec-bouton-mini{% if toute_annee %} active{% endif %}"
+						aria-pressed="{% if toute_annee %}true{% else %}false{% endif %}" data-ec-toute-annee data-ec-js>Toute l'année</button>
+					{% comment %}sans JavaScript : un bouton d'envoi (avec JavaScript, htmx joindrait annee=1 aux requêtes suivantes){% endcomment %}
+					<button type="submit" name="annee" value="1" class="btn btn-sm btn-outline-secondary ec-bouton-bascule ec-bouton-mini{% if toute_annee %} active{% endif %}" data-ec-sans-js>Toute l'année</button>
+				</legend>
 				<div class="ec-periode">
 					<label for="{{ form.du.id_for_label }}">Du</label>
 					{% include "partials/semaine.html" with champ=form.du donnees="semaines-donnees" calendrier=True etiquette="première semaine" %}

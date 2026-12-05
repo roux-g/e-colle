@@ -71,11 +71,12 @@ class ExportsCsvTests(TestAvecDonnees):
         self.connecter(SECRETARIAT)
         Ramassage.objects.createOrUpdate(date(2099, 1, 31))
         ramassage = Ramassage.objects.get()
-        for url in (reverse("ramassagecsv", args=[ramassage.pk, 0, 0]), reverse("ramassagecsv", args=[ramassage.pk, 1, 0]),
-                    reverse("ramassagecsvparclasse", args=[ramassage.pk, 0, 0]),
-                    reverse("ramassagecsvparclasse", args=[ramassage.pk, 1, 0])):
+        premieres = {"effectif": "Matière", "classe": "Classe", "totaux": "Classe", "colleur": "Nom"}
+        for type_, mois in [(t, m) for t in premieres for m in (0, 1)]:
+            url = reverse("ramassage_fichier", args=[ramassage.pk, type_, "csv"]) + "?mois={}".format(mois)
             contenu = lignes(self.client.get(url))
-            self.assertEqual(contenu[0][0], "Matière" if "parclasse" not in url else "Classe")
+            self.assertEqual(contenu[0][0], premieres[type_])
+            self.assertEqual("Mois" in contenu[0], bool(mois), url)
             heures = [ligne[-1] for ligne in contenu[1:] if ligne and ligne[-1]]
             self.assertTrue(heures, url)
             for valeur in heures:  # nombres à virgule décimale, reconnus par le tableur

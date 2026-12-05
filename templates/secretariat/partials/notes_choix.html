@@ -1,0 +1,13 @@
+{% load customfilter %}{% comment %}
+Matière et classe parmi celles du colleur choisi (page des notes du secrétariat) : reviennent « hors
+bande » avec la liste des notes, pour suivre le choix du colleur.
+{% endcomment %}<div id="notes-choix"{% if oob %} hx-swap-oob="true"{% endif %}>
+	<div class="mb-3">
+		<label class="ec-bloc-titre" for="{{ form.matiere.id_for_label }}"><i class="bi bi-book"></i>Matière</label>
+		{{ form.matiere|widget_bootstrap }}
+	</div>
+	<div class="mb-3">
+		<label class="ec-bloc-titre" for="{{ form.classe.id_for_label }}"><i class="bi bi-people"></i>Classe</label>
+		{{ form.classe|widget_bootstrap }}
+	</div>
+</div>

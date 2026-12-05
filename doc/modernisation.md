@@ -662,6 +662,49 @@ nouvelle année.
 Tests : `tests/test_admin_gestion.py`, `tests/test_admin_comptes.py`, `tests/test_admin_import.py`
 (et `tests/test_feries.py`, adapté).
 
+## 24. Espace du secrétariat (hors lots, commit « Secrétariat : récapitulatif, ramassage et notes »)
+
+Restent hérités, à traiter dans une session dédiée : groupes et ECTS (pages `mixte/` partagées avec
+les professeurs) ; colloscopes (lots 4a et 4b). Aucune donnée ni migration modifiée.
+
+- **Récapitulatif des heures** (`secretariat/heures.py`, `secretariat/recapitulatif.html`) : bandeau
+  d'options en GET avec htmx (période en mois avec « Toute l'année », regroupement par matière,
+  classe ou colleur, case « Détail par colleur » — « par matière » dans le regroupement par
+  colleur —, exports Excel et CSV), options retenues en session. Les heures restent réparties par
+  catégorie de classe (année et effectif), payées différemment : jamais additionnées d'une
+  catégorie à l'autre. Avec le détail, chaque groupe se termine par une ligne « Total … » (en
+  gras) ; sans le détail, il ne reste qu'une ligne par groupe ; ligne « Total général » à la fin.
+  Colonne Établissement masquée si les colleurs comptés en ont moins de deux. Par défaut, toute
+  l'année (auparavant : le premier mois seulement). Exports : même tableau, heures en nombres
+  décimaux (10 h 30 → 10,5) ; avec le détail, les totaux des groupes sont dans des colonnes
+  « Total <catégorie> » (cases fusionnées dans Excel, première ligne du groupe seulement dans le
+  CSV). `reponse_xlsx` (`accueil/exports.py`) accepte pour cela des cases fusionnées (`fusions`) et
+  des lignes en gras (`gras`). `MoisForm` et l'usage de `Ramassage.objects.decompte` par la page
+  disparaissent (le manager est conservé).
+- **Ramassage** (`secretariat/ramassages.py`, `secretariat/ramassage.html`) : bandeau de création
+  (date au calendrier ; mêmes contrôles), liste du plus récent au plus ancien avec la période
+  couverte, et quatre colonnes « Par colleur », « Par année/effectif », « Par classe », « Par
+  classe avec totaux » portant chacune les fichiers PDF, CSV et Excel. Nouveaux : CSV par colleur
+  et toutes les versions Excel (lignes de totaux en gras). Options « Détail par mois » et
+  « Depuis le début de l'année » en interrupteurs (GET + htmx, retenues en session) : les liens
+  sont calculés par le serveur (`parmois.js` supprimé). Une seule adresse de fichier
+  (`ramassage/<n°>/<type>/<format>?mois=1&debut=1`) ; les anciennes redirigent. Les PDF sont
+  inchangés (celui par année/effectif est déplacé dans `ramassages.pdf_effectif`). Suppression
+  en POST avec confirmation, refusée pour un ramassage qui n'est pas le dernier (auparavant : lien
+  GET, et la vue supprimait n'importe lequel).
+- **Notes par colleur** (`secretariat/notes.html`) : mise en page des résultats (marge à gauche) ;
+  colleur choisi dans une liste filtrable au clavier, matière et classe parmi celles du colleur,
+  période en semaines, filtres en GET (htmx) retenus en session ; résumé (nombre de notes, heures)
+  et tableau séparé par semaines. Exports CSV / Excel des notes affichées ; « Toutes les notes »
+  (fichier `compta` d'origine, mêmes colonnes) en CSV et maintenant en Excel.
+- **Résultats** : bouton « Toute l'année » à droite du titre « Période » (colleur et secrétariat).
+- Correction : la suppression impossible d'une matière ECTS par le secrétariat provoquait une
+  erreur 500 (`messages` non importé).
+- `periode.js` gère aussi des listes déroulantes (mois du récapitulatif). Une ancienne règle CSS
+  des cases à cocher réduisait les interrupteurs Bootstrap (`form-switch`) : corrigé.
+
+Tests : `tests/test_secretariat.py` (et `tests/test_exports.py`, adapté aux nouvelles adresses).
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

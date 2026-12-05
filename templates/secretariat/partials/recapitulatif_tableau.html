@@ -1,0 +1,58 @@
+{% load customfilter %}{% comment %}
+Tableau du récapitulatif (contenu de #recap-zone ; secretariat/heures.py). Avec le détail : une
+ligne par colleur (par matière pour le regroupement par colleur), cases du groupe fusionnées, puis
+une ligne « Total … » ; sans le détail : une ligne par groupe. Les heures de catégories différentes
+ne s'additionnent pas (paiements différents) : pas de colonne de total.
+{% endcomment %}<p class="ec-resultats-resume">
+	<strong>Du {{ debut|date:"j F Y" }} au {{ fin|date:"j F Y" }}</strong>
+	<span class="text-body-secondary">· {{ recap.groupes|length }} {% if recap.regroupement == 'classe' %}classe{% elif recap.regroupement == 'colleur' %}colleur{% else %}matière{% endif %}{{ recap.groupes|length|pluralize }}</span>
+</p>
+{% if recap.vide %}
+<p class="text-body-secondary text-center">Aucune colle notée pendant cette période.</p>
+{% else %}
+<div class="ec-notes-cadre ec-cadre-ajuste ec-resultats-cadre">
+	<table class="table table-sm align-middle mb-0 ec-tableau-notes ec-tableau-recap">
+		<thead>
+			<tr>
+				{% for entete in recap.colonnes_groupe %}<th scope="col">{{ entete }}</th>{% endfor %}
+				{% for entete in recap.colonnes_ligne %}<th scope="col">{{ entete }}</th>{% endfor %}
+				{% for categorie in recap.categories %}<th scope="col" class="text-center">{{ categorie.libelle_annee }}<span class="ec-recap-effectif">{{ categorie.libelle_effectif }}</span></th>{% endfor %}
+			</tr>
+		</thead>
+		{% for groupe in recap.groupes %}
+		<tbody class="ec-recap-groupe">
+			{% if recap.detail %}
+			{% for ligne in groupe.lignes %}
+			<tr>
+				{% if forloop.first %}{% for texte in groupe.cellules %}
+				<th scope="rowgroup" rowspan="{{ groupe.lignes|length }}"{% if not forloop.first %} class="fw-normal"{% endif %}>{{ texte }}{% if forloop.first and groupe.sous_titre %}<span class="ec-recap-sous-titre">{{ groupe.sous_titre }}</span>{% endif %}</th>
+				{% endfor %}{% endif %}
+				{% for cellule in ligne.cellules %}{% if cellule.fusion %}<td{% if cellule.fusion > 1 %} rowspan="{{ cellule.fusion }}"{% endif %}>{{ cellule.texte }}</td>{% endif %}{% endfor %}
+				{% for minutes in ligne.minutes %}<td class="text-center ec-recap-heures">{% if minutes %}{{ minutes|heurecolle }}{% endif %}</td>{% endfor %}
+			</tr>
+			{% endfor %}
+			<tr class="ec-ligne-total">
+				<th scope="row" colspan="{{ recap.nb_colonnes_texte }}">Total {{ groupe.libelle }}</th>
+				{% for minutes in groupe.total %}<td class="text-center ec-recap-heures">{% if minutes %}{{ minutes|heurecolle }}{% endif %}</td>{% endfor %}
+			</tr>
+			{% else %}
+			<tr>
+				{% for texte in groupe.cellules %}<th scope="row"{% if not forloop.first %} class="fw-normal"{% endif %}>{{ texte }}{% if forloop.first and groupe.sous_titre %}<span class="ec-recap-sous-titre">{{ groupe.sous_titre }}</span>{% endif %}</th>{% endfor %}
+				{% for minutes in groupe.total %}<td class="text-center ec-recap-heures">{% if minutes %}{{ minutes|heurecolle }}{% endif %}</td>{% endfor %}
+			</tr>
+			{% endif %}
+		</tbody>
+		{% endfor %}
+		<tfoot>
+			<tr class="ec-ligne-total ec-recap-total-general">
+				<th scope="row" colspan="{{ recap.nb_colonnes_texte }}">Total général</th>
+				{% for minutes in recap.total %}<td class="text-center ec-recap-heures">{% if minutes %}{{ minutes|heurecolle }}{% endif %}</td>{% endfor %}
+			</tr>
+		</tfoot>
+	</table>
+</div>
+{% endif %}
+{% if partiel %}
+{% include 'secretariat/partials/recapitulatif_exports.html' with oob=True %}
+{% include 'secretariat/partials/recapitulatif_detail.html' with oob=True %}
+{% endif %}

@@ -1,51 +1,64 @@
-{% extends 'secretariat/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
 {% load customfilter %}
+{% comment %}
+Ramassages des heures de colle (secretariat.views.ramassage ; fichiers : secretariat/ramassages.py).
+Bandeau de création (POST), puis liste des ramassages effectués avec, pour chacune des quatre
+présentations, les fichiers PDF, CSV et Excel. Les options des fichiers (détail par mois, depuis
+le début de l'année) forment un petit formulaire GET : htmx ne recharge que la liste, dont les liens
+portent ces options.
+{% endcomment %}
+{% block title %}Ramassage des heures · e-colle{% endblock %}
 {% block body %}
-<table class="accueil"><tr><td>Effectuer un ramassage</td></tr></table>
-<form method="post">
-	<table class="tableausimple">
-{% csrf_token %}
-	{{ form.as_table }}
-	<tr><td colspan="2"><input type="submit"/></td></tr>
-</table>
-</form>
-<table class="accueil"><tr><td>Ramassages effectués</td></tr></table>
-<table class="tableausimple" id="suppr">
-	<tr class="entete">
-		<td>Jusqu'au</td>
-		<td>Effectué le </td>
-		<td>Supprimer</td>
-		<td>PDF par colleur</td>
-		<td>PDF par année/effectif</td>
-		<td>PDF par classe</td>
-		<td>PDF par classe avec totaux</td>
-		<td>CSV par année/effectif</td>
-		<td>CSV par classe</td>
-		<td>CSV par classe avec totaux</td>
-		<td>ramassage par mois</td>
-		<td>Tout ramasser depuis le début</td>
-	</tr>
-	{% for ramassage in ramassages %}
-	<tr>
-		<td>{{ramassage.moisFin|date:"d/m/Y"}}</td>
-		<td>{{ramassage.date|date:"d/m/Y à H\hi"}}</td>
-		<td>{% if forloop.last %}<a href="{% url 'ramassagesuppr' ramassage.pk %}">Supprimer</a>{% endif %}</td>
-		<td><a href="{% url 'ramassagepdfcolleur' ramassage.pk 0 0 %}"><img src="{% static 'images/iconePDF.png' %}"/></a></td>
-		<td><a href="{% url 'ramassagepdf' ramassage.pk 0 0 %}"><img src="{% static 'images/iconePDF.png' %}"/></a></td>
-		<td><a href="{% url 'ramassagepdfparclasse' ramassage.pk 0 0 %}"><img src="{% static 'images/iconePDF.png' %}"/></a></td>
-		<td><a href="{% url 'ramassagepdfparclasse' ramassage.pk 1 0 %}"><img src="{% static 'images/iconePDF.png' %}"/></a></td>
-		<td><a href="{% url 'ramassagecsv' ramassage.pk 0 0 %}"><img src="{% static 'images/csv.png' %}"/></a></td>
-		<td><a href="{% url 'ramassagecsvparclasse' ramassage.pk 0 0 %}"><img src="{% static 'images/csv.png' %}"/></a></td>
-		<td><a href="{% url 'ramassagecsvparclasse' ramassage.pk 1 0 %}"><img src="{% static 'images/csv.png' %}"/></a></td>
-		{% if forloop.first %}
-		<td rowspan="{{hauteur}}"><input type="checkbox" id="checkbox"></td>
-		<td rowspan="{{hauteur}}"><input type="checkbox" id="checkbox2"></td>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_secret' %}">Accueil</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Ramassage</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Ramassage des heures</h1>
+		<p class="ec-sous-titre">Heures de colle à mettre en paiement, ramassage après ramassage</p>
+	</div>
+</div>
+
+<form method="post" action="{% url 'ramassage' %}" class="card ec-bande-filtres">
+	{% csrf_token %}
+	<div class="card-body">
+		<div class="ec-bande-champ">
+			<label for="{{ form.moisFin.id_for_label }}">{{ form.moisFin.label }}</label>
+			{{ form.moisFin|widget_bootstrap:"sm" }}
+		</div>
+		<button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-cash-coin"></i>Ramasser</button>
+		<p class="ec-bande-aide">Le ramassage compte les colles notées jusqu'à cette date ; celles déjà ramassées ne sont pas comptées à nouveau. Une colle notée en retard est comptée au ramassage suivant.</p>
+		{% if form.non_field_errors or form.moisFin.errors %}
+		<div class="alert alert-danger py-2 mb-0 w-100" role="alert">
+			<i class="bi bi-exclamation-triangle"></i>{% for erreur in form.non_field_errors %}{{ erreur }} {% endfor %}{% for erreur in form.moisFin.errors %}{{ erreur }} {% endfor %}
+		</div>
 		{% endif %}
-	</tr>
-	{% endfor %}
-</table>
-{% endblock %}
-{% block javascript %}
-<script type="text/javascript" src="{% static 'javascript/parmois.js' %}"></script>
+	</div>
+</form>
+
+<section aria-labelledby="titre-ramassages">
+	<div class="ec-entete-auto mb-2">
+		<h2 class="ec-section mb-0" id="titre-ramassages">Ramassages effectués</h2>
+		<form method="get" action="{% url 'ramassage' %}" class="ec-options-fichiers"
+			hx-get="{% url 'ramassage' %}" hx-target="#ramassages-zone" hx-push-url="true" hx-sync="this:replace" hx-trigger="change, submit">
+			<input type="hidden" name="options" value="1">
+			<span class="ec-bande-libelle mb-0">Fichiers :</span>
+			<div class="form-check form-switch mb-0">
+				<input class="form-check-input" type="checkbox" role="switch" name="mois" value="1" id="ramassage-mois"{% if par_mois %} checked{% endif %}>
+				<label class="form-check-label" for="ramassage-mois">Détail par mois</label>
+			</div>
+			<div class="form-check form-switch mb-0">
+				<input class="form-check-input" type="checkbox" role="switch" name="debut" value="1" id="ramassage-debut"{% if depuis_debut %} checked{% endif %}>
+				<label class="form-check-label" for="ramassage-debut">Depuis le début de l'année</label>
+			</div>
+			<button type="submit" class="btn btn-sm btn-outline-secondary" data-ec-sans-js>Appliquer</button>
+		</form>
+	</div>
+	<div id="ramassages-zone" aria-live="polite">
+		{% include 'secretariat/partials/ramassages_liste.html' %}
+	</div>
+</section>
 {% endblock %}

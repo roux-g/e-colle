@@ -1,57 +1,68 @@
-{% extends 'secretariat/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
 {% load customfilter %}
+{% comment %}
+Récapitulatif des heures de colle (secretariat.views.recapitulatif, calcul : secretariat/heures.py).
+Bandeau des options en GET (période, regroupement, détail, exports) : chaque changement recharge le
+tableau (#recap-zone) par htmx ; les liens d'export et le libellé de la case « détail » reviennent
+« hors bande » avec le tableau. « Toute l'année » : periode.js (sans JavaScript : bouton annee=1).
+{% endcomment %}
+{% block title %}Récapitulatif des heures · e-colle{% endblock %}
 {% block body %}
-<table class="accueil"><tr><td>Récapitulatif des heures</td></tr></table>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_secret' %}">Accueil</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Récapitulatif</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Récapitulatif des heures</h1>
+		<p class="ec-sous-titre">Heures de colle notées, par catégorie de classe (année et effectif)</p>
+	</div>
+</div>
 
-<form method="post">
-	{% csrf_token %}
-	<table class="tableausimple">
-	<tr>
-		<td>De</td>
-		<td>{{form.moisMin.errors}}{{form.moisMin}}</td>
-		<td>à</td>
-		<td>{{form.moisMax.errors}}{{form.moisMax}}</td>
-		<td><input type="submit"/></td>
-	</tr>
-</table>
-</form>
-<table class="tableausimple">
-	<tr class="entete">
-		<td>Matière</td>
-		<td>Établissement</td>
-		<td>Grade</td>
-		<td>Colleur</td>
-		{% for annee, effectif in effectifs %}
-		<td>{{annee}}<sup>&egrave;{{annee|pluralize:"re,me"}}</sup> année<br>
-		{{effectif}}</td>
-		{% endfor %}
-	</tr>
-	{% for matiere, listeEtabs, nbEtabs in decompte %}
-	<tr {% cycle '' 'class="plusclair"' as couleur %} >
-		<td rowspan="{{nbEtabs}}">{{matiere|title}}</td>
-		{% for etablissement, listeGrades, nbGrades in listeEtabs %}
-		{% if not forloop.first %}
-	<tr {{couleur}}>
-		{% endif %}
-		<td rowspan="{{nbGrades}}">{% firstof etablissement 'Inconnu' %}</td>
-			{% for grade, listeColleurs, nbColleurs in listeGrades %}
-			{% if not forloop.first %}
-	<tr {{couleur}}>
-			{% endif %}
-		<td rowspan="{{nbColleurs}}">{{grade}}</td>
-				{% for colleur,decompte in listeColleurs %}
-				{% if not forloop.first %}
-	<tr {{couleur}}>
-				{% endif %}
-		<td>{{colleur}}</td>
-					{% for heures in decompte %}
-		<td>{{heures|heurecolle}}</td>
-					{% endfor %}
-	</tr>
+<form method="get" action="{% url 'recapitulatif' %}" id="recap-options" class="card ec-bande-filtres"
+	hx-get="{% url 'recapitulatif' %}" hx-target="#recap-zone" hx-push-url="true" hx-sync="this:replace"
+	hx-trigger="change, submit">
+	<div class="card-body">
+		<fieldset class="ec-bande-champ">
+			<legend class="d-flex align-items-center gap-2">Période
+				<button type="button" class="btn btn-sm btn-outline-secondary ec-bouton-bascule ec-bouton-mini{% if toute_annee %} active{% endif %}"
+					aria-pressed="{% if toute_annee %}true{% else %}false{% endif %}" data-ec-toute-annee data-ec-js>Toute l'année</button>
+				<button type="submit" name="annee" value="1" class="btn btn-sm btn-outline-secondary ec-bouton-bascule ec-bouton-mini{% if toute_annee %} active{% endif %}" data-ec-sans-js>Toute l'année</button>
+			</legend>
+			<div class="d-flex align-items-center gap-2">
+				<label for="{{ form.du.id_for_label }}" class="visually-hidden">Du</label>
+				<span aria-hidden="true">Du</span>{{ form.du|widget_bootstrap:"sm" }}
+				<label for="{{ form.au.id_for_label }}" class="visually-hidden">Au</label>
+				<span aria-hidden="true">au</span>{{ form.au|widget_bootstrap:"sm" }}
+			</div>
+		</fieldset>
+		<fieldset class="ec-bande-champ">
+			<legend>Regrouper par</legend>
+			<div class="btn-group btn-group-sm ec-tri" role="group">
+				{% for choix in form.regroupement %}
+				<input type="radio" class="btn-check" name="regroupement" id="recap-regroupement-{{ choix.data.value }}" value="{{ choix.data.value }}" autocomplete="off"{% if choix.data.selected %} checked{% endif %}>
+				<label class="btn btn-outline-secondary" for="recap-regroupement-{{ choix.data.value }}">{{ choix.choice_label }}</label>
 				{% endfor %}
-			{% endfor %}
-		{% endfor %}
-	{% endfor %}
-</table>
+			</div>
+		</fieldset>
+		<div class="ec-bande-champ">
+			<input type="hidden" name="detail" value="false">
+			<div class="form-check form-switch mb-1">
+				<input class="form-check-input" type="checkbox" role="switch" name="detail" value="true" id="recap-detail"{% if form.cleaned_data.detail %} checked{% endif %}>
+				{% include 'secretariat/partials/recapitulatif_detail.html' %}
+			</div>
+		</div>
+		<button type="submit" class="btn btn-sm btn-primary" data-ec-sans-js>Afficher</button>
+		{% include 'secretariat/partials/recapitulatif_exports.html' %}
+	</div>
+</form>
+
+<div id="recap-zone" aria-live="polite">
+	{% include 'secretariat/partials/recapitulatif_tableau.html' %}
+</div>
+{% endblock %}
+{% block javascript %}
+<script src="{% static_v 'javascript/periode.js' %}"></script>
 {% endblock %}

@@ -124,10 +124,14 @@ def _titre_feuille(texte):
     return re.sub(r"[:\\/?*\[\]]", " ", texte).strip()[:31] or "Feuille1"
 
 
-def reponse_xlsx(nom, entetes, lignes, feuille="Feuille1", titre="", colonnes_fixes=0, formats=None):
+def reponse_xlsx(nom, entetes, lignes, feuille="Feuille1", titre="", colonnes_fixes=0, formats=None,
+                 fusions=None, gras=None):
     """Fichier Excel en pièce jointe : en-tête en gras avec filtres, figé avec les `colonnes_fixes`
     premières colonnes, largeurs ajustées. `formats` : {indice de colonne: format de nombre}
-    (par exemple « 0.00 » ; Excel l'affiche avec la virgule sur un poste français)."""
+    (par exemple « 0.00 » ; Excel l'affiche avec la virgule sur un poste français).
+    `fusions` : cases fusionnées verticalement, (ligne, colonne, nombre de lignes), indices à partir
+    de 0 dans `lignes` (seule la valeur de la première case est gardée) ; `gras` : indices des
+    lignes à écrire en gras (totaux)."""
     from openpyxl import Workbook
     from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
     from openpyxl.styles import Alignment, Font, PatternFill
@@ -162,6 +166,14 @@ def reponse_xlsx(nom, entetes, lignes, feuille="Feuille1", titre="", colonnes_fi
             if j > colonnes_fixes:
                 cellule.alignment = Alignment(horizontal="center")
             largeurs[j - 1] = max(largeurs[j - 1], len(texte))
+    for i in gras or ():
+        for cellule in page[i + 2]:
+            cellule.font = Font(bold=True)
+    for ligne, colonne, nombre in fusions or ():
+        if nombre > 1:
+            page.merge_cells(start_row=ligne + 2, start_column=colonne + 1, end_row=ligne + 1 + nombre, end_column=colonne + 1)
+            page.cell(row=ligne + 2, column=colonne + 1).alignment = Alignment(
+                horizontal="left" if colonne < colonnes_fixes else "center", vertical="center")
     for j, largeur in enumerate(largeurs, start=1):
         page.column_dimensions[get_column_letter(j)].width = min(max(largeur + 2, 6), 40)
     page.freeze_panes = page.cell(row=2, column=colonnes_fixes + 1)

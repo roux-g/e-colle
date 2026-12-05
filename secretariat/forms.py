@@ -6,6 +6,7 @@ from accueil.models import Matiere, Classe, Semaine, Ramassage, Colleur
 from datetime import date, timedelta, datetime
 from django.core.exceptions import ValidationError
 from accueil.resultats import FiltreResultatsForm
+from accueil.semaines import FormulairePeriode
 
 def mois():
     """Renvoie les mois min et max (+1 mois) des semaines de colle. Renvoie le mois courant en double si aucune semaine n'est définie"""
@@ -26,43 +27,46 @@ def incremente_mois(moment):
         return date(moment.year+moment.month//12,moment.month%12+1,1) - timedelta(days=1)
 
 class RamassageForm(forms.Form):
-    moisFin = forms.DateField(label="jusqu'au (inclus)", widget=SelectDateWidget(years=[date.today().year+i-1 for i in range(2)]), initial=datetime.now())
+    """Nouveau ramassage : date de fin (incluse) des colles ramassées."""
+    moisFin = forms.DateField(label="Colles jusqu'au (inclus)", initial=date.today,
+                              widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'))
 
     def clean(self):
-        """Vérifie qu'il n'existe pas de ramassage d'un mois identique ou postérieur"""
-        if self.cleaned_data:
-            if Ramassage.objects.filter(moisFin=self.cleaned_data['moisFin']).exists():
-                raise ValidationError('Il existe déjà un ramassage pour ce mois.')
-            if Ramassage.objects.filter(moisFin__gt=self.cleaned_data['moisFin']).exists():
-                raise ValidationError('Il existe déjà un ramassage postérieur à ce mois')
+        """Vérifie qu'il n'existe pas de ramassage à la même date ou à une date postérieure"""
+        donnees = super().clean()
+        fin = donnees.get('moisFin')
+        if fin:
+            if Ramassage.objects.filter(moisFin=fin).exists():
+                raise ValidationError("Il existe déjà un ramassage jusqu'à cette date.")
+            if Ramassage.objects.filter(moisFin__gt=fin).exists():
+                raise ValidationError("Il existe déjà un ramassage à une date postérieure.")
+        return donnees
 
     def save(self):
         """Sauvegarde du ramassage (avec création du décompte associé)"""
         Ramassage.objects.createOrUpdate(self.cleaned_data['moisFin'])
 
-class MoisForm(forms.Form):
-    def __init__(self, moisMin, moisMax, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        LISTE_MOIS=["","Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"]
-        nbMois=12*(moisMax.year-moisMin.year)+moisMax.month-moisMin.month+1
-        ListeMoisMin=[False]*nbMois
-        ListeMoisMax=[False]*nbMois
-        for i in range(nbMois):
-            moisDebut=date(moisMin.year+(moisMin.month+i-1)//12,(moisMin.month+i-1)%12+1,1)
-            moisFin=date(moisMin.year+(moisMin.month+i)//12,(moisMin.month+i)%12+1,1) - timedelta(days=1)
-            ListeMoisMin[i]=(moisDebut,"{} {}".format(LISTE_MOIS[moisDebut.month],moisDebut.year))
-            ListeMoisMax[i]=(moisFin,"{} {}".format(LISTE_MOIS[moisFin.month],moisFin.year))
-        self.fields['moisMin']=forms.ChoiceField(choices=ListeMoisMin,initial=ListeMoisMin[0][0])
-        self.fields['moisMax']=forms.ChoiceField(choices=ListeMoisMax,initial=ListeMoisMax[0][0])
-
 class MatiereClasseSelectForm(forms.Form):
     matiere=forms.ModelChoiceField(label="Matière",queryset=Matiere.objects.order_by('nom'),required=True,empty_label=None)
     classe=forms.ModelChoiceField(label="Classe",queryset=Classe.objects.order_by('nom'),required=True,empty_label=None)
 
-class ColleurSelectForm(forms.Form):
-    matiere=forms.ModelChoiceField(label="Matière",queryset=Matiere.objects.order_by('nom'),required=False,empty_label="Toutes")
-    classe=forms.ModelChoiceField(label="Classe",queryset=Classe.objects.order_by('nom'),required=False,empty_label="Toutes")
-    colleur=forms.ModelChoiceField(label="Colleur",queryset=Colleur.objects.order_by("user__last_name","user__first_name"),empty_label=None)
+class FiltreNotesSecretariatForm(FormulairePeriode):
+    """Filtres de la page des notes (en GET) : colleur (liste filtrable), matière et classe parmi
+    celles du colleur (vides : toutes), période (accueil.semaines.FormulairePeriode)."""
+    colleur = forms.ModelChoiceField(label="Colleur", queryset=Colleur.objects.select_related('user').order_by(
+        'user__last_name', 'user__first_name'), required=False, empty_label="",
+        widget=forms.Select(attrs={'data-ec-liste': '', 'data-ec-liste-vide': "Nom du colleur"}))
+    matiere = forms.ModelChoiceField(label="Matière", queryset=Matiere.objects.none(), required=False, empty_label="Toutes")
+    classe = forms.ModelChoiceField(label="Classe", queryset=Classe.objects.none(), required=False, empty_label="Toutes")
+
+    def __init__(self, colleur, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['colleur'].label_from_instance = lambda c: "{} {}".format(c.user.last_name.upper(), c.user.first_name.title())
+        if colleur:
+            self.fields['matiere'].queryset = colleur.matieres.order_by('nom', 'lv', 'temps')
+            self.fields['classe'].queryset = colleur.classes.order_by('annee', 'nom')
+        self.fields['matiere'].label_from_instance = nom_matiere_duree
+        self.order_fields(['colleur', 'matiere', 'classe'])
 
 class FiltreResultatsSecretariatForm(FiltreResultatsForm):
     """Filtres de la page des résultats du secrétariat : classe et matière (parmi `matieres`,

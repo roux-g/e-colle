@@ -4,22 +4,20 @@ from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import user_passes_test
 from administrateur.forms import AdminConnexionForm, InformationForm
 from colleur.forms import ECTSForm, MatiereECTSForm
-from secretariat.forms import MoisForm, RamassageForm, ColleurSelectForm, FiltreResultatsSecretariatForm
+from secretariat import heures as calcul_heures, ramassages
+from django.contrib import messages
+from secretariat.forms import RamassageForm, FiltreNotesSecretariatForm, FiltreResultatsSecretariatForm
 from mixte import informations
 from accueil.htmx import rendre, est_htmx
 from accueil.resultats import TRI_ALPHABETIQUE, resultats_classe, exporter
-from accueil.exports import reponse_csv
+from accueil.exports import nom_de_fichier, reponse_csv, reponse_xlsx
 from accueil.semaines import donnees_semaines, periode_par_defaut
 from django.urls import reverse
 from urllib.parse import urlencode
-from accueil.models import Config, Note, Semaine, Matiere, Colleur, Ramassage, Classe, Eleve, Groupe, Creneau, mois, MatiereECTS, NoteECTS, Information
-from mixte.mixte import mixtegroupe, mixtegroupesuppr, mixtegroupeSwap, mixtegroupemodif, mixtecolloscope,mixtecolloscopemodif, mixtecreneaudupli, mixtecreneausuppr, mixteajaxcompat, mixteajaxcolloscope, mixteajaxcolloscopeeleve, mixteajaxmajcolleur, mixteajaxcolloscopeeffacer, mixteajaxcolloscopemulti, mixteajaxcolloscopemulticonfirm, mixteRamassagePdfParClasse, mixteRamassagePdfParColleur, mixteCSV, mixtegroupeCreer, mixtegroupecsv, mixteColloscopeImport
-from django.http import Http404, HttpResponse,  HttpResponseForbidden
-from pdf.pdf import Pdf, easyPdf, creditsects, attestationects, publipostage
-from reportlab.platypus import Table, TableStyle
-from datetime import timedelta
-from django.db.models import Max, Min
-import csv
+from accueil.models import Config, Note, Semaine, Matiere, Colleur, Ramassage, Classe, Eleve, Groupe, Creneau, MatiereECTS, NoteECTS, Information
+from mixte.mixte import mixtegroupe, mixtegroupesuppr, mixtegroupeSwap, mixtegroupemodif, mixtecolloscope,mixtecolloscopemodif, mixtecreneaudupli, mixtecreneausuppr, mixteajaxcompat, mixteajaxcolloscope, mixteajaxcolloscopeeleve, mixteajaxmajcolleur, mixteajaxcolloscopeeffacer, mixteajaxcolloscopemulti, mixteajaxcolloscopemulticonfirm, mixteCSV, mixtegroupeCreer, mixtegroupecsv, mixteColloscopeImport
+from django.http import Http404, HttpResponse, HttpResponseForbidden, QueryDict
+from pdf.pdf import Pdf, creditsects, attestationects, publipostage
 SECRETARIAT = 2
 
 def is_secret(user):
@@ -148,31 +146,101 @@ def informationModif(request, id_info):
     """Ajoute (id_info = 0) ou modifie une information de le secrétariat"""
     return informations.modifier(request, 2, id_info)
 
+def _filtres_notes(request):
+    """Filtres de la page des notes (colleur, matière, classe, période), lus dans l'adresse ; à
+    défaut, les derniers choix (session), sinon aucun colleur et toute l'année. Une matière ou une
+    classe qui n'est pas celle du colleur est ignorée (toutes). Renvoie (formulaire, colleur,
+    matière, classe, semin, semax, toute l'année)."""
+    memoire = request.session.get('notes_secret', {})
+    donnees = request.GET
+    if not any(cle in donnees for cle in ('colleur', 'matiere', 'classe', 'du', 'au', 'annee')):
+        donnees = QueryDict(mutable=True)
+        donnees.update(memoire)
+    filtres, premiere, derniere = periode_par_defaut(donnees)
+    colleur = _parmi(Colleur.objects.all(), filtres.get('colleur'))
+    form = FiltreNotesSecretariatForm(colleur, filtres)
+    if colleur:
+        for nom in ('matiere', 'classe'):  # choix d'un autre colleur : ignoré
+            if not _parmi(form.fields[nom].queryset, filtres.get(nom)):
+                filtres[nom] = ''
+        form = FiltreNotesSecretariatForm(colleur, filtres)
+    form.is_valid()  # un filtre invalide est ignoré (message dans la page), les autres s'appliquent
+    donnees = form.cleaned_data
+    semin, semax = donnees.get('semin') or None, donnees.get('semax') or None
+    matiere, classe = donnees.get('matiere'), donnees.get('classe')
+    request.session['notes_secret'] = {cle: str(valeur) for cle, valeur in (
+        ('colleur', colleur.pk if colleur else ''), ('matiere', matiere.pk if matiere else ''),
+        ('classe', classe.pk if classe else ''), ('du', semin.numero if semin else ''), ('au', semax.numero if semax else ''))}
+    return form, colleur, matiere, classe, semin, semax, semin == premiere and semax == derniere
+
+
+def _notes_filtrees(colleur, matiere, classe, semin, semax):
+    notes = Note.objects.filter(colleur=colleur)
+    if matiere:
+        notes = notes.filter(matiere=matiere)
+    if classe:
+        notes = notes.filter(classe=classe)
+    if semin:
+        notes = notes.filter(semaine__lundi__gte=semin.lundi)
+    if semax:
+        notes = notes.filter(semaine__lundi__lte=semax.lundi)
+    return notes.select_related("eleve__user", "matiere", "classe", "semaine", "colleur__user")
+
+
 @user_passes_test(is_secret, login_url='login_secret')
 def notes(request):
-    form = ColleurSelectForm(request.POST or None)
-    if request.method == "POST":
-        if form.is_valid():
-            request.session["colleur"] = form.cleaned_data["colleur"].pk
-            request.session["matierenote"] = False if not form.cleaned_data["matiere"] else form.cleaned_data["matiere"].pk
-            request.session["classenote"] = False if not form.cleaned_data["classe"] else form.cleaned_data["classe"].pk
-            return redirect('notes_secret')
-    else:
-        try:
-            colleur = Colleur.objects.get(pk=request.session["colleur"])
-            matiere = False if not request.session["matierenote"] else request.session["matierenote"]
-            classe = False if not request.session["classenote"] else request.session["classenote"]
-        except Exception:
-            colleur = notes = False
-        else:
-            notes = Note.objects.filter(colleur = colleur)
-            if matiere:
-                notes = notes.filter(matiere = matiere)
-            if classe:
-                notes = notes.filter(classe = classe)
-            notes = notes.select_related("eleve","eleve__user","matiere","classe","semaine").order_by('-date_colle','-heure')
-            form = ColleurSelectForm(initial = {"colleur":colleur, "matiere":matiere, "classe":classe})
-    return render(request,"secretariat/notes.html",{"form": form, "colleur": colleur, "notes": notes})
+    """Notes de colle d'un colleur : marge des filtres (colleur, matière, classe, période,
+    exports) et liste des notes, de la plus récente à la plus ancienne. Formulaire en GET ; htmx :
+    seule la liste est rechargée, avec les listes de matières et de classes du colleur et les
+    exports « hors bande »."""
+    form, colleur, matiere, classe, semin, semax, toute_annee = _filtres_notes(request)
+    liste = list(_notes_filtrees(colleur, matiere, classe, semin, semax).order_by('-date_colle', '-heure', 'eleve__user__last_name')) if colleur else []
+    semaine = None
+    for note in liste:  # première note de chaque semaine : séparation dans le tableau
+        note.debut_semaine = note.semaine_id != semaine
+        semaine = note.semaine_id
+    parametres = urlencode({'colleur': colleur.pk if colleur else '', 'matiere': matiere.pk if matiere else '',
+                            'classe': classe.pk if classe else '', 'du': semin.numero if semin else '',
+                            'au': semax.numero if semax else ''})
+    contexte = {
+        'form': form, 'colleur': colleur, 'matiere': matiere, 'classe': classe, 'semin': semin, 'semax': semax,
+        'notes': liste, 'minutes': sum(note.matiere.temps for note in liste), 'toute_annee': toute_annee,
+        'semaines': donnees_semaines(), 'parametres': parametres,
+        'partiel': est_htmx(request) and not request.headers.get('HX-History-Restore-Request'),
+    }
+    return rendre(request, 'secretariat/notes.html', contexte, fragment='secretariat/partials/notes_liste.html')
+
+
+LISTE_NOTES = list(range(21)) + ["n.n", "Abs"]
+ENTETES_NOTES = ["Nom", "prénom", "Matière", "classe", "étudiant", "semaine", "date", "heure", "note", "temps (min)"]
+
+
+def _lignes_notes(notes):
+    """Lignes des fichiers de notes (colonnes ENTETES_NOTES, celles du fichier « compta » d'origine)."""
+    return ([note.colleur.user.last_name.upper(), note.colleur.user.first_name.title(), note.matiere.nom.title(), note.classe.nom,
+             "élève fictif" if note.eleve is None else "{} {}".format(note.eleve.user.last_name.upper(), note.eleve.user.first_name.title()),
+             note.semaine.numero, note.date_colle.strftime("%d/%m/%Y"), "{}h{:02d}".format(note.heure // 60, note.heure % 60),
+             LISTE_NOTES[note.note], note.matiere.temps]
+            for note in notes)
+
+
+def _fichier_notes(format_, nom, notes):
+    if format_ == 'xlsx':
+        return reponse_xlsx(nom, ENTETES_NOTES, list(_lignes_notes(notes)), feuille="Notes", colonnes_fixes=2)
+    return reponse_csv(nom, ENTETES_NOTES, _lignes_notes(notes))
+
+
+@user_passes_test(is_secret, login_url='login_secret')
+def notesExport(request, format_):
+    """Fichier CSV ou Excel des notes affichées (mêmes filtres)."""
+    form, colleur, matiere, classe, semin, semax, _ = _filtres_notes(request)
+    if not colleur:
+        raise Http404
+    notes = _notes_filtrees(colleur, matiere, classe, semin, semax).order_by('date_colle', 'heure')
+    nom = nom_de_fichier("notes", colleur.user.last_name, colleur.user.first_name, matiere.nom if matiere else "",
+                         classe.nom if classe else "", "S{}-S{}".format(semin.numero, semax.numero) if semin and semax else "",
+                         extension=format_)
+    return _fichier_notes(format_, nom, notes)
 
 @user_passes_test(is_secret, login_url='login_secret')
 def colloscope(request,transpose,id_classe):
@@ -342,293 +410,158 @@ def ajaxcolloscopemulticonfirm(request, id_matiere, id_colleur, id_groupe, id_el
     creneau=get_object_or_404(Creneau,pk=id_creneau)
     return mixteajaxcolloscopemulticonfirm(matiere,colleur,id_groupe,id_eleve,semaine,creneau,duree, frequence, permutation)
 
-@user_passes_test(is_secret, login_url='login_secret')
-def recapitulatif(request):
-    """Renvoie la vue de la page de récapitulatif des heures de colle"""
-    moisMin,moisMax=mois()
-    form = MoisForm(moisMin,moisMax,request.POST or None)
-    if form.is_valid():
-        moisMin=form.cleaned_data['moisMin']
-        moisMax=form.cleaned_data['moisMax']
-    listeDecompte,effectifs=Ramassage.objects.decompte(moisMin,moisMax)
-    return render(request,"secretariat/recapitulatif.html",{'form':form,'decompte':listeDecompte,'effectifs':effectifs})
+def _options_recapitulatif(request):
+    """Options du récapitulatif (période, regroupement, détail) lues dans l'adresse ; à défaut, les
+    derniers choix (gardés en session), sinon toute l'année, par matière, avec le détail. Une
+    option invalide (adresse modifiée à la main) est remplacée par sa valeur par défaut.
+    Renvoie (formulaire, récapitulatif, début, fin, paramètres pour les liens d'export)."""
+    donnees = request.GET
+    if not any(cle in donnees for cle in ('du', 'au', 'regroupement', 'detail', 'annee')):
+        donnees = QueryDict(mutable=True)
+        donnees.update(request.session.get('recapitulatif', {}))
+    filtres, _ = calcul_heures.options_par_defaut(donnees)
+    form = calcul_heures.FormulaireRecapitulatif(filtres)
+    if not form.is_valid():
+        defaut, _ = calcul_heures.options_par_defaut(QueryDict())
+        for nom in form.errors:
+            if nom in defaut:
+                filtres[nom] = defaut[nom]
+        form = calcul_heures.FormulaireRecapitulatif(filtres)
+        form.is_valid()
+    donnees = form.cleaned_data
+    options = {'du': donnees['du'], 'au': donnees['au'], 'regroupement': donnees['regroupement'],
+               'detail': 'true' if donnees['detail'] else 'false'}
+    request.session['recapitulatif'] = options
+    recap = calcul_heures.recapitulatif(donnees['debut'], donnees['fin'], donnees['regroupement'], donnees['detail'])
+    return form, recap, donnees['debut'], donnees['fin'], urlencode(options)
+
 
 @user_passes_test(is_secret, login_url='login_secret')
-def compta(request):
-    """Fichier CSV de toutes les notes, par colleur (accueil/exports.py : lisible par Excel en français)."""
-    LISTE_NOTES = list(range(21)) + ["n.n","Abs"]
-    notes = Note.objects.select_related("colleur__user","eleve__user", "semaine","classe","matiere").order_by('colleur__user__last_name', 'colleur__user__first_name', 'date_colle')
-    entetes = ["Nom","prénom","Matière","classe","étudiant","semaine","date","heure","note","temps (min)"]
-    lignes = ([note.colleur.user.last_name.upper(), note.colleur.user.first_name.title(), note.matiere.nom.title(), note.classe.nom,
-               "élève fictif" if note.eleve is None else "{} {}".format(note.eleve.user.last_name.upper(),note.eleve.user.first_name.title()),
-               note.semaine.numero, note.date_colle.strftime("%d/%m/%Y"), "{}h{:02d}".format(note.heure//60,note.heure%60), LISTE_NOTES[note.note], note.matiere.temps]
-              for note in notes)
-    return reponse_csv("compta.csv", entetes, lignes)
+def recapitulatif(request):
+    """Récapitulatif des heures de colle (secretariat/heures.py) : bandeau des options (période,
+    regroupement, détail, exports) et tableau. Formulaire en GET ; htmx : seul le tableau est
+    rechargé, avec les liens d'export et le libellé de la case « détail » « hors bande »."""
+    form, recap, debut, fin, parametres = _options_recapitulatif(request)
+    premier, dernier = form.mois[0][0], form.mois[-1][0]
+    contexte = {
+        'form': form, 'recap': recap, 'debut': debut, 'fin': fin, 'parametres': parametres,
+        'toute_annee': form.cleaned_data['du'] == premier and form.cleaned_data['au'] == dernier,
+        'partiel': est_htmx(request) and not request.headers.get('HX-History-Restore-Request'),
+    }
+    return rendre(request, 'secretariat/recapitulatif.html', contexte,
+                  fragment='secretariat/partials/recapitulatif_tableau.html')
+
+
+@user_passes_test(is_secret, login_url='login_secret')
+def recapitulatifExport(request, format_):
+    """Fichier CSV ou Excel du récapitulatif affiché (mêmes options)."""
+    form, recap, debut, fin, _ = _options_recapitulatif(request)
+    return calcul_heures.exporter(format_, recap, debut, fin)
+
+@user_passes_test(is_secret, login_url='login_secret')
+def compta(request, format_='csv'):
+    """Fichier CSV ou Excel de toutes les notes, par colleur (accueil/exports.py : lisible par Excel en français)."""
+    notes = Note.objects.select_related("colleur__user", "eleve__user", "semaine", "classe", "matiere").order_by(
+        'colleur__user__last_name', 'colleur__user__first_name', 'date_colle')
+    return _fichier_notes(format_, "compta." + format_, notes)
+
+
+def _options_ramassage(request):
+    """Options des fichiers de ramassage (détail par mois, depuis le début de l'année) : lues dans
+    l'adresse, sinon les derniers choix (session). Renvoie (par_mois, depuis_debut)."""
+    if 'options' in request.GET:  # formulaire des options envoyé (cases décochées : absentes)
+        options = {'mois': request.GET.get('mois') == '1', 'debut': request.GET.get('debut') == '1'}
+        request.session['ramassage'] = options
+    else:
+        options = request.session.get('ramassage', {})
+    return bool(options.get('mois')), bool(options.get('debut'))
+
+
+def _ligne_ramassage(ramassage, depuis_debut, dernier):
+    debut, fin = ramassages.periode(ramassage, depuis_debut)
+    return {'ramassage': ramassage, 'debut': debut, 'fin': fin, 'dernier': dernier}
+
 
 @user_passes_test(is_secret, login_url='login_secret')
 def ramassage(request):
-    """Renvoie la vue de la page de ramassage des heures de colle"""
+    """Page des ramassages : bandeau de création (date de fin), options des fichiers et liste des
+    ramassages effectués avec leurs fichiers (secretariat/ramassages.py). htmx : les options ne
+    rechargent que la liste (#ramassages-zone)."""
     form = RamassageForm(request.POST or None)
-    if form.is_valid():
-        form.save()
-        return redirect('ramassage')
-    ramassages=Ramassage.objects.all()
-    return render(request,"secretariat/ramassage.html",{'form':form,'ramassages':ramassages,'hauteur':len(ramassages)})
+    if request.method == "POST":
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Ramassage effectué : colles jusqu'au {}.".format(form.cleaned_data['moisFin'].strftime("%d/%m/%Y")))
+            return redirect('ramassage')
+    par_mois, depuis_debut = _options_ramassage(request)
+    liste = list(Ramassage.objects.order_by('-moisFin'))
+    contexte = {
+        'form': form, 'par_mois': par_mois, 'depuis_debut': depuis_debut,
+        'lignes': [_ligne_ramassage(r, depuis_debut, i == 0) for i, r in enumerate(liste)],
+        'types': ramassages.TYPES, 'formats': ramassages.FORMATS,
+        'parametres': urlencode({'mois': int(par_mois), 'debut': int(depuis_debut)}),
+    }
+    return rendre(request, "secretariat/ramassage.html", contexte, fragment="secretariat/partials/ramassages_liste.html")
+
 
 @user_passes_test(is_secret, login_url='login_secret')
-def ramassageSuppr(request,id_ramassage):
-    """Essaie d'effacer le ramassage dont l'id est id_ramassage, puis redirige vers la page de gestion des ramassages"""
-    ramassage=get_object_or_404(Ramassage,pk=id_ramassage)
-    ramassage.delete()
+def ramassageSuppr(request, id_ramassage):
+    """Supprime (POST) le dernier ramassage ; les précédents ne peuvent pas l'être (les suivants
+    se calculent par différence avec eux). Un GET ne supprime rien."""
+    ramassage = get_object_or_404(Ramassage, pk=id_ramassage)
+    if request.method == "POST":
+        if Ramassage.objects.filter(moisFin__gt=ramassage.moisFin).exists():
+            messages.error(request, "Seul le dernier ramassage peut être supprimé.")
+        else:
+            ramassage.delete()
+            messages.success(request, "Ramassage jusqu'au {} supprimé.".format(ramassage.moisFin.strftime("%d/%m/%Y")))
     return redirect('ramassage')
 
-@user_passes_test(is_secret, login_url='login_secret')
-def ramassageCSV(request,id_ramassage,parMois = 0, full = 0):
-    """Renvoie le fichier CSV du ramassage par année/effectif correspondant au ramassage dont l'id est id_ramassage"""
-    parMois = int(parMois)
-    full = int(full)
-    ramassage=get_object_or_404(Ramassage,pk=id_ramassage)
-    LISTE_MOIS=["","Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"]
-    if Ramassage.objects.filter(moisFin__lt=ramassage.moisFin).exists() and not full: #s'il existe un ramassage antérieur
-        debut = Ramassage.objects.filter(moisFin__lt=ramassage.moisFin).aggregate(Max('moisFin'))['moisFin__max']
-    else:
-        debut = Semaine.objects.aggregate(Min('lundi'))['lundi__min']
-    fin = ramassage.moisFin
-    listeDecompte, effectifs = Ramassage.objects.decompteRamassage(ramassage, csv = True, parClasse = False, parMois =parMois, full = full)
-    nomfichier="ramassage{}-{}-{}_{}-{}-{}.csv".format(debut.year,debut.month,debut.day,fin.year,fin.month,fin.day)
-    entetes = ["Matière","Établissement","Grade","Nom","Prénom"]+ (["mois"] if parMois else []) +["{}è. ann.  {}".format(annee,effectif) for annee,effectif in effectifs]
-    LISTE_GRADES=["inconnu","certifié","bi-admissible","agrégé","chaire sup"]
-    lignes = []
-    # heures : nombres (virgule décimale dans le fichier, reconnus par le tableur)
-    if parMois:
-        for matiere, etablissement, grade, colleur_nom, colleur_prenom, _, moi, heures in listeDecompte:
-            lignes.append([matiere.title(), etablissement.title(),
-                           LISTE_GRADES[grade], colleur_nom.upper(), colleur_prenom.title(), LISTE_MOIS[moi%12+1]] + [heures[i]/60 for i in range(len(effectifs))])
-    else:
-        for matiere, etablissement, grade, colleur_nom, colleur_prenom, _, heures in listeDecompte:
-            lignes.append([matiere.title(), etablissement.title(),
-                           LISTE_GRADES[grade], colleur_nom.upper(), colleur_prenom.title()] + [heures[i]/60 for i in range(len(effectifs))])
-    return reponse_csv(nomfichier, entetes, lignes)
 
 @user_passes_test(is_secret, login_url='login_secret')
-def ramassagePdf(request, id_ramassage, parMois = 0, full = 0):
-    """Renvoie le fichier PDF du ramassage par année/effectif correspondant au ramassage dont l'id est id_ramassage"""
-    parMois = int(parMois) // 2
-    full=int(full)
-    ramassage=get_object_or_404(Ramassage,pk=id_ramassage)
-    LISTE_MOIS=["","Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"]
-    LISTE_MOIS_COURT=["jan","fev","mar","avr","mai","juin","juil","aou","sep","oct","nov","dec"]
-    response = HttpResponse(content_type='application/pdf')
-    if Ramassage.objects.filter(moisFin__lt=ramassage.moisFin).exists() and not full: #s'il existe un ramassage antérieur
-        debut = Ramassage.objects.filter(moisFin__lt=ramassage.moisFin).aggregate(Max('moisFin'))['moisFin__max']+timedelta(days=1)
-    else:
-        debut = Semaine.objects.aggregate(Min('lundi'))['lundi__min']
-    fin = ramassage.moisFin
-    moisdebut = 12*debut.year+debut.month-1
-    listeDecompte, effectifs = Ramassage.objects.decompteRamassage(ramassage, csv = False, parClasse = False, parMois=parMois, full = full)
-    nomfichier="ramassage{}-{}-{}_{}-{}-{}.pdf".format(debut.year,debut.month,debut.day,fin.year,fin.month,fin.day)
-    response['Content-Disposition'] = "attachment; filename={}".format(nomfichier)
-    pdf = easyPdf(titre="Ramassage des colles du {} au {}".format(debut.strftime("%d/%m/%Y"),fin.strftime("%d/%m/%Y")),marge_x=30,marge_y=30)
-    largeurcel=(pdf.format[0]-2*pdf.marge_x)/(9+parMois+len(effectifs))
-    hauteurcel=30
-    nbKolleurs=sum([z for x,y,z in listeDecompte])
-    pdf.debutDePage()
-    LIST_STYLE = TableStyle([('GRID',(0,0),(-1,-1),1,(0,0,0))
-                                        ,('BACKGROUND',(0,0),(-1,0),(.6,.6,.6))
-                                        ,('VALIGN',(0,0),(-1,-1),'MIDDLE')
-                                        ,('ALIGN',(0,0),(-1,-1),'CENTRE')
-                                        ,('FACE',(0,0),(-1,-1),"Helvetica-Bold")
-                                        ,('SIZE',(0,0),(-1,-1),8)])
-    data = [["Matière","Établissement","Grade","Colleur"] + (["Mois"] if parMois else []) + ["{}è. ann.\n{}".format(annee,effectif) for annee,effectif in effectifs]]+[[""]*(4+parMois+len(effectifs)) for i in range(min(23,nbKolleurs))] # on créé un tableau de la bonne taille, rempli de chaînes vides
-    ligneMat=ligneEtab=ligneGrade=ligneColleur=ligneMois=1
-    for matiere, listeEtabs, nbEtabs in listeDecompte:
-        data[ligneMat][0]=matiere.title()
-        if nbEtabs>1:
-            LIST_STYLE.add('SPAN',(0,ligneMat),(0,min(ligneMat+nbEtabs-1,23)))
-        ligneMat+=nbEtabs
-        for etablissement, listeGrades, nbGrades in listeEtabs:
-            data[ligneEtab][1]=etablissement.title()
-            if nbGrades>1:
-                LIST_STYLE.add('SPAN',(1,ligneEtab),(1,min(ligneEtab+nbGrades-1,23)))
-            ligneEtab+=nbGrades
-            for grade, listeColleurs, nbColleurs in listeGrades:
-                data[ligneGrade][2]=grade
-                if nbColleurs>1:
-                    LIST_STYLE.add('SPAN',(2,ligneGrade),(2,min(ligneGrade+nbColleurs-1,23)))
-                ligneGrade+=nbColleurs
-                if parMois:
-                    for colleur, listeMois, nbMois in listeColleurs:
-                        data[ligneColleur][3]=colleur
-                        if nbMois>1:
-                            LIST_STYLE.add('SPAN',(3,ligneColleur),(3,min(ligneColleur+nbMois-1,23)))
-                        ligneColleur+=nbMois
-                        for moi, decomptes in listeMois:
-                            if moi < moisdebut:
-                                LIST_STYLE.add('TEXTCOLOR',(4,ligneMois),(4+len(effectifs),ligneMois),(1,0,0))
-                            data[ligneMois][4]=LISTE_MOIS_COURT[moi%12]
-                            for i in range(len(effectifs)):
-                                data[ligneMois][i+5]="{:.2f}h".format(decomptes[i]/60).replace('.',',')
-                            ligneMois+=1
-                            if ligneMois==24 and nbKolleurs>23: # si le tableau prend toute une page (et qu'il doit continuer), on termine la page et on recommence un autre tableau
-                                t=Table(data,colWidths=[2*largeurcel,3*largeurcel,largeurcel,3*largeurcel,largeurcel]+[largeurcel]*len(effectifs),rowHeights=min((1+nbKolleurs),24)*[hauteurcel])
-                                t.setStyle(LIST_STYLE)
-                                w,h=t.wrapOn(pdf,0,0)
-                                t.drawOn(pdf,(pdf.format[0]-w)/2,pdf.y-h-hauteurcel/2)
-                                pdf.finDePage()
-                                # on redémarre sur une nouvelle page
-                                pdf.debutDePage()
-                                LIST_STYLE = TableStyle([('GRID',(0,0),(-1,-1),1,(0,0,0))
-                                                ,('BACKGROUND',(0,0),(-1,0),(.6,.6,.6))
-                                                ,('VALIGN',(0,0),(-1,-1),'MIDDLE')
-                                                ,('ALIGN',(0,0),(-1,-1),'CENTRE')
-                                                ,('FACE',(0,0),(-1,-1),"Helvetica-Bold")
-                                                ,('SIZE',(0,0),(-1,-1),8)])
-                                nbKolleurs-=23
-                                data = [["Matière","Établissement","Grade","Colleur","Mois"]+["{}è. ann.\n{}".format(annee,effectif) for annee,effectif in effectifs]]+[[""]*(5+len(effectifs)) for i in range(min(23,nbKolleurs))] # on créé un tableau de la bonne taille, rempli de chaînes vides
-                                ligneEtab-=23
-                                ligneGrade-=23
-                                ligneMat-=23
-                                ligneColleur-=23
-                                ligneMois=1
-                                if ligneMat>1:
-                                    data[1][0]=matiere.title()
-                                    if ligneMat>2:
-                                        LIST_STYLE.add('SPAN',(0,1),(0,min(ligneMat-1,23)))
-                                    if ligneEtab>1:
-                                        data[1][1]=etablissement.title()
-                                        if ligneEtab>2:
-                                            LIST_STYLE.add('SPAN',(1,1),(1,min(ligneEtab-1,23)))
-                                        if ligneGrade>1:
-                                            data[1][2]=grade
-                                            if ligneGrade>2:
-                                                LIST_STYLE.add('SPAN',(2,1),(2,min(ligneGrade-1,23)))
-                                            if ligneColleur>1:
-                                                data[1][3]= colleur
-                                                if ligneColleur>2:
-                                                    LIST_STYLE.add('SPAN',(3,1),(3,min(ligneColleur-1,23)))
-                else:
-                    for colleur, decomptes in listeColleurs:
-                        data[ligneColleur][3]=colleur
-                        for i in range(len(effectifs)):
-                            data[ligneColleur][i+4]="{:.2f}h".format(decomptes[i]/60).replace('.',',')
-                        ligneColleur+=1
-                        if ligneColleur==24 and nbKolleurs>23: # si le tableau prend toute une page (et qu'il doit continuer), on termine la page et on recommence un autre tableau
-                            t=Table(data,colWidths=[2*largeurcel,3*largeurcel,largeurcel,3*largeurcel]+[largeurcel]*len(effectifs),rowHeights=min((1+nbKolleurs),24)*[hauteurcel])
-                            t.setStyle(LIST_STYLE)
-                            w,h=t.wrapOn(pdf,0,0)
-                            t.drawOn(pdf,(pdf.format[0]-w)/2,pdf.y-h-hauteurcel/2)
-                            pdf.finDePage()
-                            # on redémarre sur une nouvelle page
-                            pdf.debutDePage()
-                            LIST_STYLE = TableStyle([('GRID',(0,0),(-1,-1),1,(0,0,0))
-                                            ,('BACKGROUND',(0,0),(-1,0),(.6,.6,.6))
-                                            ,('VALIGN',(0,0),(-1,-1),'MIDDLE')
-                                            ,('ALIGN',(0,0),(-1,-1),'CENTRE')
-                                            ,('FACE',(0,0),(-1,-1),"Helvetica-Bold")
-                                            ,('SIZE',(0,0),(-1,-1),8)])
-                            nbKolleurs-=23
-                            data = [["Matière","Établissement","Grade","Colleur"]+["{}è. ann.\n{}".format(annee,effectif) for annee,effectif in effectifs]]+[[""]*(4+len(effectifs)) for i in range(min(23,nbKolleurs))] # on créé un tableau de la bonne taille, rempli de chaînes vides
-                            ligneEtab-=23
-                            ligneGrade-=23
-                            ligneMat-=23
-                            ligneColleur=1
-                            if ligneMat>1:
-                                data[1][0]=matiere.title()
-                                if ligneMat>2:
-                                    LIST_STYLE.add('SPAN',(0,1),(0,min(ligneMat-1,23)))
-                                if ligneEtab>1:
-                                    data[1][1]=etablissement.title()
-                                    if ligneEtab>2:
-                                        LIST_STYLE.add('SPAN',(1,1),(1,min(ligneEtab-1,23)))
-                                    if ligneGrade>1:
-                                        data[1][2]=grade
-                                        if ligneGrade>2:
-                                            LIST_STYLE.add('SPAN',(2,1),(2,min(ligneGrade-1,23)))
-    t=Table(data,colWidths=[2*largeurcel,3*largeurcel,largeurcel,3*largeurcel]+[largeurcel]*(parMois+len(effectifs)),rowHeights=min((1+nbKolleurs),24)*[hauteurcel])
-    t.setStyle(LIST_STYLE)
-    w,h=t.wrapOn(pdf,0,0)
-    t.drawOn(pdf,(pdf.format[0]-w)/2,pdf.y-h-hauteurcel/2)
-    pdf.finDePage()
-    pdf.save()
-    fichier = pdf.buffer.getvalue()
-    pdf.buffer.close()
-    response.write(fichier)
-    return response
+def ramassageFichier(request, id_ramassage, type_, format_):
+    """Fichier PDF, CSV ou Excel d'un ramassage (secretariat/ramassages.py) ; paramètres mois=1
+    (détail par mois) et debut=1 (depuis le début de l'année)."""
+    ramassage = get_object_or_404(Ramassage, pk=id_ramassage)
+    return ramassages.fichier(ramassage, type_, format_, request.GET.get('mois') == '1', request.GET.get('debut') == '1')
 
-@user_passes_test(is_secret, login_url='login_secret')
-def ramassageCSVParClasse(request, id_ramassage, totalParmois, full = 0):
-    """Renvoie le fichier CSV du ramassage par classe correspondant au ramassage dont l'id est id_ramassage
-    si total vaut 1, les totaux par classe et matière sont calculés"""
-    parmois, total = divmod(int(totalParmois),2)
-    full = int(full)
-    ramassage=get_object_or_404(Ramassage,pk=id_ramassage)
-    if Ramassage.objects.filter(moisFin__lt=ramassage.moisFin).exists() and not full:# s'il existe un ramassage antérieur
-        moisDebut = Ramassage.objects.filter(moisFin__lt=ramassage.moisFin).aggregate(Max('moisFin'))['moisFin__max'] + timedelta(days=1)
-    else:
-        moisDebut = Semaine.objects.aggregate(Min('lundi'))['lundi__min']
-    LISTE_MOIS=["","Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"]
-    decomptes = Ramassage.objects.decompteRamassage(ramassage, csv = True, parClasse = True, parMois = bool(parmois), full = full)
-    LISTE_GRADES=["inconnu","certifié","bi-admissible","agrégé","chaire sup"]
-    nomfichier="ramassageCSVParclasse{}_{}-{}_{}.csv".format(moisDebut.month,moisDebut.year,ramassage.moisFin.month,ramassage.moisFin.year)
-    entete = ["Classe","Matière","Établissement","Grade","Nom","Prénom","heures"]
-    if parmois:
-        entete[-1:-1] = ["mois"]
-    lignes = []
-    vide = [None]*(6+parmois)
-    # heures : nombres (virgule décimale dans le fichier, reconnus par le tableur)
-    if not total:
-        for decompte in decomptes:
-            heures = int(decompte[-1])
-            lignes.append([decompte[1], decompte[3], decompte[4].title(),
-                           LISTE_GRADES[decompte[5]], decompte[6].upper(), decompte[7].title()] + ([LISTE_MOIS[decompte[9]%12+1]] if parmois else []) + [heures/60])
-    elif len(decomptes) > 0:
-        last_classe, last_classe_nom, last_matiere = decomptes[0][0], decomptes[0][1], decomptes[0][3]
-        total_classe, total_matiere = 0, 0
-        for decompte in decomptes:
-            classe, matiere = decompte[0], decompte[3]
-            if matiere != last_matiere or classe != last_classe: # si on change de matière ou de classe, on met le total matière
-                lignes.append(vide)
-                lignes.append([last_classe_nom, "total {}".format(last_matiere.title())]+[None]*(4+parmois) +[total_matiere/60])
-                lignes.append(vide)
-                total_classe += total_matiere
-                total_matiere = 0
-            if classe != last_classe: # si on change de classe, on met le total classe
-                lignes.append(["total {}".format(last_classe_nom)]+[None]*(5+parmois) +[total_classe/60])
-                lignes.append(vide)
-                lignes.append(vide)
-                total_classe = 0
-            heures = int(decompte[-1])
-            lignes.append([decompte[1], decompte[3], decompte[4].title(),
-                           LISTE_GRADES[decompte[5]], decompte[6].upper(), decompte[7].title()] + ([LISTE_MOIS[decompte[-2]%12+1]] if parmois else []) + [heures/60])
-            total_matiere += heures
-            last_classe, last_classe_nom, last_matiere = decompte[0], decompte[1], decompte[3]
-        lignes.append(vide)
-        lignes.append([last_classe_nom, "total {}".format(last_matiere.title())]+[None]*(4+parmois) +[total_matiere/60])
-        lignes.append(vide)
-        total_classe += total_matiere
-        lignes.append(["total {}".format(last_classe_nom)]+[None]*(5+parmois) +[total_classe/60])
-        lignes.append(vide)
-        lignes.append(vide)
-    return reponse_csv(nomfichier, entete, lignes)
+
+def _ancien_fichier(id_ramassage, type_, format_, par_mois, depuis_debut):
+    """Redirection d'une ancienne adresse de fichier de ramassage vers la nouvelle."""
+    return redirect(reverse('ramassage_fichier', args=[id_ramassage, type_, format_]) + '?' + urlencode(
+        {'mois': int(bool(par_mois)), 'debut': int(bool(int(depuis_debut)))}))
 
 
 @user_passes_test(is_secret, login_url='login_secret')
-def ramassagePdfParClasse(request,id_ramassage,totalParmois,full=0):
-    """Renvoie le fichier PDF du ramassage par classe correspondant au ramassage dont l'id est id_ramassage
-    si total vaut 1, les totaux par classe et matière sont calculés"""
-    full = int(full)
-    parmois, total = divmod(int(totalParmois),2)
-    ramassage=get_object_or_404(Ramassage,pk=id_ramassage)
-    return mixteRamassagePdfParClasse(ramassage,total,parmois,full,colleur=False)
+def ramassageCSV(request, id_ramassage, parMois=0, full=0):
+    """Ancienne adresse du CSV par année/effectif (parMois non nul : par mois)."""
+    return _ancien_fichier(id_ramassage, ramassages.PAR_EFFECTIF, 'csv', int(parMois), full)
+
 
 @user_passes_test(is_secret, login_url='login_secret')
-def ramassagePdfParColleur(request,id_ramassage,parmois,full=0):
-    """Renvoie le fichier PDF du ramassage par classe correspondant au ramassage dont l'id est id_ramassage
-    si total vaut 1, les totaux par classe et matière sont calculés"""
-    full = int(full)
-    parmois = int(parmois) // 2
-    ramassage=get_object_or_404(Ramassage,pk=id_ramassage)
-    return mixteRamassagePdfParColleur(ramassage,parmois,full)
+def ramassagePdf(request, id_ramassage, parMois=0, full=0):
+    """Ancienne adresse du PDF par année/effectif (parMois ≥ 2 : par mois)."""
+    return _ancien_fichier(id_ramassage, ramassages.PAR_EFFECTIF, 'pdf', int(parMois) // 2, full)
+
+
+@user_passes_test(is_secret, login_url='login_secret')
+def ramassageCSVParClasse(request, id_ramassage, totalParmois, full=0):
+    """Ancienne adresse du CSV par classe (totalParmois = 2 × par mois + avec totaux)."""
+    parmois, total = divmod(int(totalParmois), 2)
+    return _ancien_fichier(id_ramassage, ramassages.PAR_CLASSE_TOTAUX if total else ramassages.PAR_CLASSE, 'csv', parmois, full)
+
+
+@user_passes_test(is_secret, login_url='login_secret')
+def ramassagePdfParClasse(request, id_ramassage, totalParmois, full=0):
+    """Ancienne adresse du PDF par classe (totalParmois = 2 × par mois + avec totaux)."""
+    parmois, total = divmod(int(totalParmois), 2)
+    return _ancien_fichier(id_ramassage, ramassages.PAR_CLASSE_TOTAUX if total else ramassages.PAR_CLASSE, 'pdf', parmois, full)
+
+
+@user_passes_test(is_secret, login_url='login_secret')
+def ramassagePdfParColleur(request, id_ramassage, parmois, full=0):
+    """Ancienne adresse du PDF par colleur (parmois ≥ 2 : par mois)."""
+    return _ancien_fichier(id_ramassage, ramassages.PAR_COLLEUR, 'pdf', int(parmois) // 2, full)
 
 @user_passes_test(is_secret, login_url='accueil')
 def groupe(request,id_classe):

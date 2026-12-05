@@ -1,0 +1,1 @@
+{% comment %}Libellé de la case « détail » : il suit le regroupement (revient « hors bande »).{% endcomment %}<label class="form-check-label" for="recap-detail" id="recap-detail-libelle"{% if oob %} hx-swap-oob="true"{% endif %}>{% if form.cleaned_data.regroupement == 'colleur' %}Détail par matière{% else %}Détail par colleur{% endif %}</label>

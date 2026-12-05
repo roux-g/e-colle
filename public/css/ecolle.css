@@ -528,6 +528,10 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
    secrétariat) : les légendes ne flottent pas (Bootstrap : float + width 100 %, qui fausse le calcul
    de la largeur) ; la période et les exports se plient à la largeur des autres blocs. */
 .ec-resultats-marge legend { float: none; width: auto; }
+/* titre « Période » de la marge avec le bouton « Toute l'année » à sa droite (aussi : notes du secrétariat) */
+.ec-legende-periode { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.ec-legende-periode > span { display: inline-flex; align-items: center; gap: .45rem; }
+.ec-legende-periode > .btn { text-transform: none; letter-spacing: normal; font-weight: 500; }
 @media (min-width: 992px) {
 	.ec-resultats-marge { max-width: 22rem; }
 	.ec-resultats-marge .ec-periode, .ec-resultats-marge .ec-exports { contain: inline-size; }
@@ -644,6 +648,40 @@ html:not(.ec-js) .ec-action-choix { display: flex; }
 .ec-profs-matiere { margin-bottom: .85rem; }
 .ec-profs-matiere legend { float: none; width: auto; font-size: .9rem; font-weight: 600; margin-bottom: .25rem; display: flex; align-items: center; }
 
+/* 3.q Secrétariat : récapitulatif des heures (secretariat/heures.py), ramassages, notes par colleur */
+.ec-bande-libelle { display: block; margin-bottom: .25rem; font-size: .8rem; font-weight: 500; color: var(--ec-texte-doux); }
+.ec-bande-filtres legend .ec-bouton-mini { margin-left: .25rem; }
+.ec-bouton-mini { --bs-btn-padding-y: 0; --bs-btn-padding-x: .45rem; --bs-btn-font-size: .75rem; line-height: 1.5; }
+.ec-tableau-recap th, .ec-tableau-recap td { white-space: nowrap; }
+.ec-tableau-recap thead th { vertical-align: bottom; }
+.ec-tableau-recap th[scope="rowgroup"] { vertical-align: top; }
+.ec-recap-effectif { display: block; font-weight: 400; }
+.ec-recap-sous-titre { display: block; font-weight: 400; font-size: .8rem; color: var(--ec-texte-doux); }
+.ec-tableau-recap > tbody + tbody > tr:first-child > *, .ec-tableau-recap > tfoot > tr > * { border-top: 2px solid var(--ec-bordure); }
+.ec-tableau-recap .ec-ligne-total > * { --bs-table-bg: var(--ec-surface-2); }
+.ec-tableau-recap .ec-recap-total-general > * { --bs-table-bg: var(--ec-entete-fond); border-bottom: 0; }
+.ec-tableau-recap .ec-recap-total-general > :first-child { border-bottom-left-radius: .75rem; }
+.ec-tableau-recap .ec-recap-total-general > :last-child { border-bottom-right-radius: .75rem; }
+.ec-recap-heures { font-variant-numeric: tabular-nums; min-width: 5.5rem; }
+
+.ec-bande-aide { flex: 1 1 18rem; margin: 0; font-size: .8rem; color: var(--ec-texte-doux); align-self: center; }
+.ec-options-fichiers { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; }
+.ec-tableau-ramassages td, .ec-tableau-ramassages th { white-space: nowrap; }
+.ec-ramassage-details { display: block; font-weight: 400; font-size: .8rem; color: var(--ec-texte-doux); }
+.ec-tableau-ramassages thead th { white-space: normal; }
+.ec-fichiers { display: inline-flex; gap: .15rem; }
+.ec-fichier {
+	display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem;
+	border-radius: .4rem; font-size: 1.15rem; text-decoration: none; color: var(--ec-texte-doux);
+}
+.ec-fichier:hover, .ec-fichier:focus-visible { background: var(--ec-survol); }
+.ec-fichier-pdf { color: var(--bs-danger-text-emphasis); }
+.ec-fichier-xlsx { color: var(--bs-success-text-emphasis); }
+
+.ec-tableau-notes-secret .ec-puce { margin-right: .4rem; }
+.ec-tableau-notes-secret td { white-space: nowrap; }
+.ec-tableau-notes-secret tr.ec-debut-semaine > * { border-top: 2px solid var(--ec-bordure); }
+
 /* ---------- 4. Connexion ---------- */
 
 .ec-page-connexion .ec-main { display: flex; align-items: flex-start; justify-content: center; padding-top: clamp(1.5rem, 8vh, 5rem); }
@@ -736,6 +774,7 @@ html:not(.ec-js) .ec-action-choix { display: flex; }
 }
 .ec-main :is(input, textarea, select)[readonly]:not(.form-control) { background-color: var(--ec-surface-2); }
 .ec-main input[type="checkbox"], .ec-main input[type="radio"] { accent-color: var(--ec-accent); width: 1rem; height: 1rem; vertical-align: middle; cursor: pointer; }
+.ec-main .form-switch .form-check-input { width: 2em; height: 1em; }  /* interrupteurs Bootstrap : pas la taille des cases héritées */
 .ec-main input[type="file"]:not(.form-control) { font-size: .85rem; max-width: 100%; }
 .ec-main input[type="file"]::file-selector-button {
 	font: inherit; margin-right: .6rem; padding: .3rem .7rem; cursor: pointer;

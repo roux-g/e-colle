@@ -1,47 +1,69 @@
-{% extends 'secretariat/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
 {% load customfilter %}
+{% comment %}
+Notes de colle d'un colleur (secretariat.views.notes) : marge des filtres (colleur, matière et classe
+du colleur, période, exports), puis liste des notes rechargée par htmx (#notes-zone). Même mise en
+page que les résultats (partials/resultats/marge.html, ecolle.css 3.o). Les listes de matières et
+de classes et les exports suivent le colleur choisi : ils reviennent « hors bande » avec la liste.
+{% endcomment %}
+{% block title %}Notes par colleur · e-colle{% endblock %}
 {% block body %}
-<table class="tableausimple">
-	<tr class="entete">
-		<th>Récapitulatif de toutes les notes</th>
-		<td><a href="{% url 'compta' %}"><img src="{% static 'images/csv.png' %}"/></a></td>
-	</tr>
-</table>
-
-<table class="accueil"><tr><td>Notes{% if colleur %} de {{colleur}}{% endif %}</td></tr></table>
-<form method="post">
-	<table class="tableausimple">
-	{% csrf_token %}
-	{{ form.as_table }}
-	<tr><td colspan="2"><input type="submit"/></td></tr>
-</table>
-</form>
-
-{% if notes %}
-<table class="tableausimple">
-	<tr class="entete">
-		<td>Matière</td>
-		<td>Classe</td>
-		<td>Semaine</td>
-		<td>Date</td>
-		<td>Heure</td>
-		<td>Élève</td>
-		<td>Note</td>
-	</tr>
-{% for note in notes %}
-	<tr {% cycle '' 'class="plusclair"'%} >
-		<td>{{note.matiere}}</td>
-		<td>{{note.classe|upper}}</td>
-		<td>S{{note.semaine.numero}}</td>
-		<td>{{note.date_colle|date:"l j F"}}</td>
-		<td>{{note.heure|heure}}</td>
-		<td>{% if note.eleve %}{{note.eleve.user}}{% else %}Élève fictif{% endif %}</td>
-		<td>{% if note.note == 22 %}Abs.{% elif note.note == 21 %}n.n.{% else %}{{note.note}}{% endif %}</td>
-	</tr>
-{% endfor %}
-</table>
-{% endif %}
-
-
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_secret' %}">Accueil</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Notes</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Notes par colleur</h1>
+	</div>
+</div>
+{{ semaines|json_script:"semaines-donnees" }}
+<div class="row g-4 align-items-start">
+	<aside class="col-lg-auto ec-notes-cote ec-resultats-marge" aria-label="Options d'affichage">
+		<form method="get" action="{% url 'notes_secret' %}" class="card"
+			hx-get="{% url 'notes_secret' %}" hx-target="#notes-zone" hx-push-url="true" hx-sync="this:replace"
+			hx-trigger="change[!target.matches('.ec-calendrier-champ, .ec-liste > input')], submit">
+			<div class="card-body">
+				<div class="mb-3">
+					<label class="ec-bloc-titre" for="{{ form.colleur.id_for_label }}"><i class="bi bi-person"></i>Colleur</label>
+					{{ form.colleur|widget_bootstrap }}
+				</div>
+				{% include 'secretariat/partials/notes_choix.html' %}
+				<fieldset class="mb-3">
+					<legend class="ec-bloc-titre ec-legende-periode"><span><i class="bi bi-calendar-range"></i>Période</span>
+						<button type="button" class="btn btn-sm btn-outline-secondary ec-bouton-bascule ec-bouton-mini{% if toute_annee %} active{% endif %}"
+							aria-pressed="{% if toute_annee %}true{% else %}false{% endif %}" data-ec-toute-annee data-ec-js>Toute l'année</button>
+						<button type="submit" name="annee" value="1" class="btn btn-sm btn-outline-secondary ec-bouton-bascule ec-bouton-mini{% if toute_annee %} active{% endif %}" data-ec-sans-js>Toute l'année</button>
+					</legend>
+					<div class="ec-periode">
+						<label for="{{ form.du.id_for_label }}">Du</label>
+						{% include "partials/semaine.html" with champ=form.du donnees="semaines-donnees" calendrier=True etiquette="première semaine" %}
+						<label for="{{ form.au.id_for_label }}">Au</label>
+						{% include "partials/semaine.html" with champ=form.au donnees="semaines-donnees" calendrier=True etiquette="dernière semaine" %}
+					</div>
+				</fieldset>
+				<button type="submit" class="btn btn-primary btn-sm" data-ec-sans-js>Afficher</button>
+				{% include 'secretariat/partials/notes_exports.html' %}
+				<div class="ec-exports">
+					<p class="ec-bloc-titre mb-1"><i class="bi bi-collection"></i>Toutes les notes</p>
+					<p class="small text-body-secondary mb-2">Tous les colleurs, toute l'année</p>
+					<div class="d-flex flex-wrap gap-2">
+						<a class="btn btn-sm btn-outline-success" href="{% url 'compta_format' 'xlsx' %}"><i class="bi bi-file-earmark-excel"></i>Excel</a>
+						<a class="btn btn-sm btn-outline-secondary" href="{% url 'compta_format' 'csv' %}"><i class="bi bi-filetype-csv"></i>CSV</a>
+					</div>
+				</div>
+			</div>
+		</form>
+	</aside>
+	<div class="col-lg ec-resultats-colonne">
+		<div id="notes-zone" class="ec-resultats-zone" aria-live="polite">
+			{% include 'secretariat/partials/notes_liste.html' %}
+		</div>
+	</div>
+</div>
+{% endblock %}
+{% block javascript %}
+<script src="{% static_v 'javascript/periode.js' %}"></script>
 {% endblock %}

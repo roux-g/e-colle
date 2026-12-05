@@ -1,0 +1,7 @@
+{% comment %}Exports du récapitulatif affiché : liens qui suivent les options (reviennent « hors bande »).{% endcomment %}<div class="ec-bande-champ ms-auto" id="recap-exports"{% if oob %} hx-swap-oob="true"{% endif %}>
+	<span class="ec-bande-libelle">Exporter</span>
+	<div class="d-flex gap-2">
+		<a class="btn btn-sm btn-outline-success" href="{% url 'recapitulatif_export' 'xlsx' %}?{{ parametres }}"><i class="bi bi-file-earmark-excel"></i>Excel</a>
+		<a class="btn btn-sm btn-outline-secondary" href="{% url 'recapitulatif_export' 'csv' %}?{{ parametres }}"><i class="bi bi-filetype-csv"></i>CSV</a>
+	</div>
+</div>
