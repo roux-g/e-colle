@@ -691,24 +691,33 @@ html:not(.ec-js) .ec-action-choix { display: flex; }
 
 /* 3.r Groupes de colle (mixte/groupes.html ; groupes.js) : une carte par groupe, marge des élèves
    sans groupe à droite, glisser-déposer des élèves */
-.ec-case-semestres { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .45rem; color: var(--ec-texte-doux); }
-.ec-case-semestres .form-check-input { cursor: pointer; }
-.ec-case-semestres .form-check-label { cursor: pointer; }
+.ec-case-semestres { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .45rem; }
+/* case bien visible (la bordure par défaut, grise, se perd sur le fond de la page) */
+.ec-case-semestres .form-check-input { cursor: pointer; width: 1.15em; height: 1.15em; border: 2px solid var(--bs-secondary-color); background-color: var(--ec-surface); }
+.ec-case-semestres .form-check-input:checked { background-color: var(--ec-accent); border-color: var(--ec-accent); }
+.ec-case-semestres .form-check-label { cursor: pointer; font-weight: 500; }
+.ec-icone-xlsx { color: #198754; }
+.ec-icone-csv { color: #6c757d; }
+[data-bs-theme="dark"] .ec-icone-xlsx { color: #40c057; }
+[data-bs-theme="dark"] .ec-icone-csv { color: #adb5bd; }
 .ec-groupes-barre { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-bottom: 1.25rem; }
-.ec-groupes-resume { margin: 0; color: var(--ec-texte-doux); }
-.ec-groupes-resume strong { color: var(--bs-warning-text-emphasis); }
 .ec-groupes-barre form { margin: 0; }
 .ec-groupes-colonne { min-width: 0; }
-.ec-grille-groupes { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); align-items: start; }
+/* autant de colonnes que la largeur le permet (cartes de 16rem au moins), trois au plus : une
+   carte ne descend jamais sous le tiers de la largeur (2rem = deux espaces entre les colonnes) */
+.ec-grille-groupes { grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 16rem), calc((100% - 2rem) / 3)), 1fr)); align-items: start; }
 @media (min-width: 992px) { .ec-groupes-marge { width: 18rem; } }
 .ec-carte-groupe > .card-header { display: flex; align-items: center; gap: .5rem; padding-block: .4rem; min-height: 2.6rem; }
 .ec-carte-groupe > .card-header form { margin: 0; }
 .ec-carte-groupe .list-group-item { padding: .4rem .75rem; font-size: .9rem; }
-.ec-groupe-eleve { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .4rem; }
+/* poignée à gauche, nom (qui passe à la ligne s'il est trop long) et langues dessous, alignés */
+.ec-groupe-eleve { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: .4rem; }
+.ec-groupe-eleve > .ec-poignee { grid-column: 1; }
+.ec-groupe-eleve > .ec-groupe-eleve-nom, .ec-groupe-eleve > .ec-langues { grid-column: 2; }
 .ec-js .ec-groupe-eleve[draggable="true"] { cursor: grab; }
 .ec-poignee { color: var(--ec-texte-doux); opacity: .55; margin-left: -.3rem; }
 .ec-groupe-eleve:hover .ec-poignee { opacity: 1; }
-.ec-groupe-eleve-nom { flex: 1 1 auto; min-width: 0; }
+.ec-groupe-eleve-nom { min-width: 0; overflow-wrap: anywhere; }
 .ec-langues { display: inline-flex; flex-wrap: wrap; gap: .1rem .5rem; font-size: .75rem; color: var(--ec-texte-doux); }
 .ec-langue { display: inline-flex; align-items: center; gap: .25rem; white-space: nowrap; }
 .ec-langue .ec-puce { width: .5rem; height: .5rem; }

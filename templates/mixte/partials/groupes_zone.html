@@ -1,11 +1,13 @@
 {% comment %}
-Zone des groupes (mixte/groupes.py) : onglets des semestres, actions, une carte par groupe et la
-marge des élèves sans groupe. Renvoyée entière par htmx après chaque modification (glisser-déposer,
+Zone des groupes (mixte/groupes.py) : onglets des semestres, une carte par groupe et la marge des
+élèves sans groupe. Les boutons Importer et Nouveau groupe (en-tête de la page) suivent hors bande
+(`oob`), car ils dépendent du semestre affiché. Renvoyée entière par htmx après chaque modification (glisser-déposer,
 enregistrement, suppression) et au changement d'onglet. Glisser-déposer : public/javascript/groupes.js
 (cibles [data-ec-depot], élèves [data-eleve]).
 {% endcomment %}<div id="groupes-zone" class="ec-groupes-zone" data-url-placer="{% url n.groupeplacer classe.pk %}" data-semestre="{{ semestre }}">
+	{% if oob %}{% include 'mixte/partials/groupes_actions.html' %}{% endif %}
+	{% if classe.semestres %}
 	<div class="ec-groupes-barre">
-		{% if classe.semestres %}
 		<nav class="nav nav-pills ec-sous-nav mb-0" aria-label="Semestre">
 			{% url n.groupe classe.pk as url_s1 %}
 			<a class="nav-link{% if semestre == 1 %} active{% endif %}" href="{{ url_s1 }}"{% if semestre == 1 %} aria-current="page"{% endif %}
@@ -13,25 +15,15 @@ enregistrement, suppression) et au changement d'onglet. Glisser-déposer : publi
 			<a class="nav-link{% if semestre == 2 %} active{% endif %}" href="{{ url_s1 }}?semestre=2"{% if semestre == 2 %} aria-current="page"{% endif %}
 				hx-get="{{ url_s1 }}?semestre=2" hx-target="#groupes-zone" hx-swap="outerHTML" hx-push-url="true">Semestre 2</a>
 		</nav>
+		{% if semestre == 2 %}
+		<form method="post" action="{% url n.groupecopie classe.pk %}"
+			data-ec-confirmer="Remplacer les groupes du second semestre par ceux du premier ?" data-ec-confirmer-bouton="Recopier">
+			{% csrf_token %}
+			<button type="submit" class="btn btn-outline-secondary"><i class="bi bi-copy"></i>Recopier le semestre 1</button>
+		</form>
 		{% endif %}
-		<p class="ec-groupes-resume">
-			{{ groupes|length }} groupe{{ groupes|length|pluralize }} · {{ nb_eleves }} élève{{ nb_eleves|pluralize }}{% if sans_groupe %}, dont <strong>{{ sans_groupe|length }} sans groupe</strong>{% endif %}
-		</p>
-		<div class="ec-actions ms-md-auto">
-			{% if semestre == 2 %}
-			<form method="post" action="{% url n.groupecopie classe.pk %}"
-				data-ec-confirmer="Remplacer les groupes du second semestre par ceux du premier ?" data-ec-confirmer-bouton="Recopier">
-				{% csrf_token %}
-				<button type="submit" class="btn btn-outline-secondary"><i class="bi bi-copy"></i>Recopier le semestre 1</button>
-			</form>
-			{% endif %}
-			<a class="btn btn-outline-secondary" href="{% url n.groupeimport classe.pk %}{% if semestre == 2 %}?semestre=2{% endif %}"><i class="bi bi-upload"></i>Importer</a>
-			{% if groupes|length < nb_max %}
-			<a class="btn btn-primary" href="{% url n.groupecreer classe.pk %}?semestre={{ semestre }}"
-				hx-get="{% url n.groupecreer classe.pk %}?semestre={{ semestre }}" hx-target="#groupe-nouveau" hx-swap="outerHTML"><i class="bi bi-plus-lg"></i>Nouveau groupe</a>
-			{% endif %}
-		</div>
 	</div>
+	{% endif %}
 
 	<div class="row g-4 align-items-start">
 		<div class="col-lg ec-groupes-colonne">
@@ -48,7 +40,7 @@ enregistrement, suppression) et au changement d'onglet. Glisser-déposer : publi
 				<section class="card ec-carte-groupe ec-sans-groupe" data-ec-depot data-groupe="" aria-labelledby="sans-groupe-titre">
 					<div class="card-header">
 						<h2 class="h6 mb-0" id="sans-groupe-titre">Élèves sans groupe</h2>
-						<span class="badge rounded-pill {% if sans_groupe %}text-bg-warning{% else %}text-bg-secondary{% endif %} ms-auto">{{ sans_groupe|length }}</span>
+						<span class="badge rounded-pill {% if sans_groupe %}text-bg-warning{% else %}text-bg-secondary{% endif %} ms-auto" id="sans-groupe-nombre">{{ sans_groupe|length }}</span>
 					</div>
 					<ul class="list-group list-group-flush">
 						{% for eleve in sans_groupe %}{% include 'mixte/partials/groupe_eleve.html' %}

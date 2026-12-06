@@ -725,12 +725,13 @@ Aucune donnée ni migration modifiée.
 
 - **Page** (`mixte/groupes.html`, fragments `mixte/partials/groupes_zone.html`, `groupe_carte.html`,
   `groupe_eleve.html`) : une carte par groupe (élèves, places libres = élèves fictifs, crayon et
-  poubelle), marge « Élèves sans groupe » (auparavant invisibles), résumé (groupes, élèves, sans
-  groupe). Langues et option des élèves affichées seulement si elles distinguent les élèves
+  poubelle), trois colonnes au plus, marge « Élèves sans groupe » (auparavant invisibles, avec leur
+  nombre). En-tête : menu « Exporter », boutons « Importer » et « Nouveau groupe » (renvoyés hors
+  bande avec la zone, car ils dépendent du semestre affiché). Langues et option des élèves affichées seulement si elles distinguent les élèves
   (plusieurs LV1, ou des LV2 ou options).
 - **Création et modification** dans la carte (htmx ; page à part sans JavaScript) : numéro parmi
   les libres, trois listes filtrables au clavier (nom, prénom ou langue). Un élève d'un autre
-  groupe est proposé (« — groupe 5 ») et en est retiré à l'enregistrement : auparavant, seuls les
+  groupe est proposé (« JOLY Victor (G5) ») et en est retiré à l'enregistrement : auparavant, seuls les
   élèves sans groupe étaient proposés, et déplacer un élève demandait deux modifications.
   Toujours au plus 3 élèves, sans doublon. Les filtres LV1 / LV2 de l'ancien formulaire sont
   remplacés par la recherche par langue.
@@ -746,7 +747,7 @@ Aucune donnée ni migration modifiée.
   par groupe). Chaque formulaire, glisser-déposer ou import porte sur le semestre affiché.
 - **Suppression** en POST avec confirmation (auparavant, lien GET) ; refusée pour un groupe du
   colloscope, avec le nombre de colles concernées.
-- **Exports** : CSV inchangé, Excel nouveau (`groupexlsx_*`).
+- **Exports** (menu « Exporter ») : CSV inchangé, Excel nouveau (`groupexlsx_*`).
 - **Import** (`mixte/groupes_import.html`, nouveau) : fichier CSV ou Excel à deux colonnes Nom,
   Prénom (en-têtes facultatives), un bloc de lignes par groupe, séparés par des lignes vides
   (`lire_tableau(…, garder_vides=True)`). Chaque ligne est rapprochée d'un élève de la classe

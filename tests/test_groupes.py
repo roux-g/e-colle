@@ -97,14 +97,18 @@ class PageTests(BaseGroupes):
         reponse = self.client.get(self.url("groupe"))
         eleve = Eleve.objects.filter(groupe=self.groupes[0]).select_related("user").first()
         self.assertPageEntiere(reponse, "Groupe 1", eleve.user.last_name.upper(), "Tous les élèves ont un groupe.",
-                               "6 groupes · 18 élèves", 'data-ec-depot data-groupe="{}"'.format(self.groupes[0].pk))
+                               'id="sans-groupe-nombre">0<', 'data-ec-depot data-groupe="{}"'.format(self.groupes[0].pk))
+        # boutons de l'en-tête : une seule fois (pas de copie hors bande dans la page entière)
+        contenu = reponse.content.decode()
+        self.assertEqual(contenu.count('id="groupes-actions"'), 1)
+        self.assertNotIn("hx-swap-oob", contenu.split('id="groupes-actions"')[1].split(">")[0])
         self.assertNotIn('aria-label="Semestre"', reponse.content.decode())  # pas d'onglets
 
     def test_eleve_sans_groupe(self):
         eleve = Eleve.objects.filter(classe=self.mpsi).select_related("user").first()
         Eleve.objects.filter(pk=eleve.pk).update(groupe=None)
         reponse = self.client.get(self.url("groupe"))
-        self.assertPageEntiere(reponse, "dont <strong>1 sans groupe</strong>", "Place libre")
+        self.assertPageEntiere(reponse, 'id="sans-groupe-nombre">1<', "Place libre")
 
     def test_fragment_htmx(self):
         self.assertFragment(self.get_htmx(self.url("groupe")), 'id="groupes-zone"', "Groupe 6")
@@ -116,7 +120,10 @@ class PageTests(BaseGroupes):
         eleve = Eleve.objects.filter(classe=self.mpsi).select_related("user").first()
         Eleve.objects.filter(pk=eleve.pk).update(groupe2=self.groupes[1])
         reponse = self.get_htmx(self.url("groupe") + "?semestre=2")
-        self.assertFragment(reponse, "Semestre 1", "Recopier le semestre 1", 'data-semestre="2"', "<strong>17 sans groupe</strong>")
+        self.assertFragment(reponse, "Semestre 1", "Recopier le semestre 1", 'data-semestre="2"', 'id="sans-groupe-nombre">17<')
+        # les boutons de l'en-tête suivent le semestre (hors bande)
+        self.assertIn('id="groupes-actions" hx-swap-oob="true"', reponse.content.decode())
+        self.assertIn("/creer/{}?semestre=2".format(self.mpsi.pk), reponse.content.decode())
         self.assertNotIn("Recopier le semestre 1", self.get_htmx(self.url("groupe")).content.decode())
         self.assertIn(eleve.user.last_name.upper(), reponse.content.decode())
 
@@ -136,7 +143,8 @@ class FormulaireTests(BaseGroupes):
         self.assertNotIn('<option value="1">', reponse.content.decode())
         self.assertIn('<option value="7" selected>', reponse.content.decode())
         # élève déjà placé : son groupe est indiqué ; sans JavaScript, page entière
-        self.assertIn("— groupe 1", reponse.content.decode())
+        eleve = Eleve.objects.filter(groupe=self.groupes[0]).select_related("user").first()
+        self.assertIn("{} {} (G1)".format(eleve.user.last_name.upper(), eleve.user.first_name.title()), reponse.content.decode())
         self.assertPageEntiere(self.client.get(self.url("groupecreer")), "Nouveau groupe", "breadcrumb")
         reponse = self.get_htmx(self.url("groupemodif", self.groupes[0].pk))
         self.assertFragment(reponse, 'id="groupe-{}"'.format(self.groupes[0].pk), "Groupe 1", '<option value="1" selected>')
@@ -203,7 +211,7 @@ class PlacerTests(BaseGroupes):
     def test_retrait_puis_placement(self):
         eleve = Eleve.objects.filter(groupe=self.groupes[0]).first()
         reponse = self.placer(eleve)
-        self.assertFragment(reponse, 'id="groupes-zone"', "1 sans groupe")
+        self.assertFragment(reponse, 'id="groupes-zone"', 'id="sans-groupe-nombre">1<', 'hx-swap-oob="true"')
         eleve.refresh_from_db()
         self.assertIsNone(eleve.groupe)
         reponse = self.placer(eleve, self.groupes[0])

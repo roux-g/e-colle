@@ -1,0 +1,10 @@
+{% comment %}
+Boutons Importer et Nouveau groupe de l'en-tête de la page des groupes : ils portent le semestre
+affiché, d'où leur retour hors bande avec la zone des groupes (groupes_zone.html, `oob`).
+{% endcomment %}<div class="ec-actions" id="groupes-actions"{% if oob %} hx-swap-oob="true"{% endif %}>
+	<a class="btn btn-outline-secondary" href="{% url n.groupeimport classe.pk %}{% if semestre == 2 %}?semestre=2{% endif %}"><i class="bi bi-upload"></i>Importer</a>
+	{% if groupes|length < nb_max %}
+	<a class="btn btn-primary" href="{% url n.groupecreer classe.pk %}?semestre={{ semestre }}"
+		hx-get="{% url n.groupecreer classe.pk %}?semestre={{ semestre }}" hx-target="#groupe-nouveau" hx-swap="outerHTML"><i class="bi bi-plus-lg"></i>Nouveau groupe</a>
+	{% endif %}
+</div>

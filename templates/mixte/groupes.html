@@ -29,8 +29,16 @@ secrétariat (si la configuration le permet). Les adresses dépendent du rôle :
 		</form>
 	</div>
 	<div class="ec-actions">
-		<a class="btn btn-outline-success" href="{% url n.groupexlsx classe.pk %}"><i class="bi bi-file-earmark-excel"></i>Excel</a>
-		<a class="btn btn-outline-secondary" href="{% url n.groupecsv classe.pk %}"><i class="bi bi-filetype-csv"></i>CSV</a>
+		<div class="dropdown" data-ec-js>
+			<button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-download"></i>Exporter</button>
+			<ul class="dropdown-menu dropdown-menu-end">
+				<li><a class="dropdown-item" href="{% url n.groupexlsx classe.pk %}"><i class="bi bi-file-earmark-excel me-2 ec-icone-xlsx"></i>Excel (.xlsx)</a></li>
+				<li><a class="dropdown-item" href="{% url n.groupecsv classe.pk %}"><i class="bi bi-filetype-csv me-2 ec-icone-csv"></i>CSV</a></li>
+			</ul>
+		</div>
+		<a class="btn btn-outline-secondary" href="{% url n.groupexlsx classe.pk %}" data-ec-sans-js><i class="bi bi-file-earmark-excel"></i>Excel</a>
+		<a class="btn btn-outline-secondary" href="{% url n.groupecsv classe.pk %}" data-ec-sans-js><i class="bi bi-filetype-csv"></i>CSV</a>
+		{% include 'mixte/partials/groupes_actions.html' %}
 	</div>
 </div>
 {% include 'mixte/partials/groupes_zone.html' %}

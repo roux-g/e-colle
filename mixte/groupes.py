@@ -101,6 +101,9 @@ def contexte(request, classe, semestre, **extra):
         "nb_eleves": len(eleves), "avec_langues": _avec_langues(eleves), "n": Adresses(request),
         "taille_max": TAILLE_MAX, "nb_max": len(NUMEROS), "mis_a_jour": set(),
         "url_page": _url_page(request, classe, semestre),
+        # boutons de l'en-tête renvoyés hors bande avec la zone (requête htmx, sauf restauration
+        # de l'historique, qui recharge la page entière)
+        "oob": est_htmx(request) and not request.headers.get("HX-History-Restore-Request"),
     }
     ctx.update(extra)
     return ctx
@@ -140,7 +143,7 @@ class SelectEleves(forms.Select):
 
 
 class ChampEleve(forms.ModelChoiceField):
-    """Élève de la classe, avec son groupe actuel s'il est dans un autre groupe."""
+    """Élève de la classe, avec son groupe actuel s'il est dans un autre groupe : « JOLY Victor (G3) »."""
 
     def __init__(self, *args, champ, groupe, **kwargs):
         super().__init__(*args, **kwargs)
@@ -150,7 +153,7 @@ class ChampEleve(forms.ModelChoiceField):
         libelle = nom_eleve(eleve)
         actuel = getattr(eleve, self.champ)
         if actuel is not None and (self.groupe is None or actuel.pk != self.groupe.pk):
-            libelle += " — groupe {}".format(actuel.nom)
+            libelle += " (G{})".format(actuel.nom)
         return libelle
 
 
