@@ -129,6 +129,9 @@ def creer(request):
     if sauvegarde.a_fichiers:
         texte += " et fichiers déposés ({})".format(filesizeformat(sauvegarde.taille_fichiers))
     messages.success(request, texte + ".")
+    if sauvegarde.restes:
+        messages.info(request, "Restes d'anciennes sauvegardes interrompues supprimés : {}.".format(
+            ", ".join(sauvegarde.restes)))
     signaler_conservation(request, sauvegardes.appliquer_conservation(proteger={sauvegarde.ident}))
     return redirect("gestion_sauvebdd")
 

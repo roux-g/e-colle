@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 from datetime import datetime
 from io import StringIO
 
@@ -251,6 +252,37 @@ def supprimer(ident):
             os.remove(chemin)
 
 
+# ---------- restes d'opérations échouées ----------
+
+# fichiers temporaires de la version d'origine (sauvegarde et restauration), laissés en cas
+# d'échec : ils contiennent une partie des données (élèves, notes)
+RESTES_ANCIENS = ("ecolle.json", "e-colle.json")
+# fichiers temporaires de cette version (.partiel, dossiers .restauration-…) : plus récents que ce
+# délai (en secondes), ils peuvent appartenir à une opération en cours
+DELAI_RESTES = 3600
+
+
+def nettoyer_restes():
+    """Supprime du dossier les restes de sauvegardes ou de restaurations interrompues ; renvoie
+    leurs noms. Appelé au début de chaque sauvegarde."""
+    supprimes = []
+    for nom in sorted(os.listdir(dossier())):
+        chemin = os.path.join(dossier(), nom)
+        temporaire = nom.endswith(".partiel") or nom.startswith(".restauration-")
+        try:
+            if not (nom in RESTES_ANCIENS or (temporaire and time.time() - os.path.getmtime(chemin) > DELAI_RESTES)):
+                continue
+            if os.path.isdir(chemin):
+                shutil.rmtree(chemin)
+            else:
+                os.remove(chemin)
+        except OSError:
+            logger.warning("Reste d'une ancienne sauvegarde impossible à supprimer : %s", chemin, exc_info=True)
+            continue
+        supprimes.append(nom)
+    return supprimes
+
+
 # ---------- création ----------
 
 def _sauver_base(destination):
@@ -285,7 +317,9 @@ def _sauver_fichiers(destination):
 
 def creer_sauvegarde(fichiers=False, origine="manuelle", **info):
     """Sauvegarde la base (et les fichiers déposés si `fichiers`) ; renvoie la Sauvegarde.
-    Rien ne reste dans le dossier si elle échoue."""
+    Rien ne reste dans le dossier si elle échoue. Les restes d'anciennes opérations échouées sont
+    supprimés au passage (attribut `restes` de la Sauvegarde renvoyée)."""
+    restes = nettoyer_restes()
     ident = nouvel_identifiant()
     try:
         _sauver_base(chemin_base(ident))
@@ -296,7 +330,9 @@ def creer_sauvegarde(fichiers=False, origine="manuelle", **info):
     except Exception:
         supprimer(ident)
         raise
-    return Sauvegarde(ident)
+    sauvegarde = Sauvegarde(ident)
+    sauvegarde.restes = restes
+    return sauvegarde
 
 
 # ---------- lecture et vérification ----------

@@ -116,6 +116,21 @@ class SauvegardesTests(TestAvecDonnees):
         self.assertEqual(self.contenu_dossier(), [])
         self.assertContains(self.client.get(reverse("gestion_sauvebdd")), "disque plein")
 
+    def test_restes_supprimes(self):
+        os.makedirs(self.backup)
+        vieux = os.path.join(self.backup, ".restauration-ancienne")
+        os.makedirs(vieux)
+        for nom in ("ecolle.json", "e-colle.json", "ecolle_2025-01-01.json.bz2.partiel", "recent.partiel"):
+            with open(os.path.join(self.backup, nom), "w") as f:
+                f.write("[]")
+        il_y_a_2_h = os.path.getmtime(vieux) - 7200
+        for chemin in (vieux, os.path.join(self.backup, "ecolle_2025-01-01.json.bz2.partiel")):
+            os.utime(chemin, (il_y_a_2_h, il_y_a_2_h))
+        self.client.post(reverse("creer_sauvegarde"))
+        restes = [f for f in self.contenu_dossier() if not f.startswith("ecolle_20") or f.endswith(".partiel")]
+        self.assertEqual(restes, ["recent.partiel"])  # peut-être une opération en cours : gardé
+        self.assertContains(self.client.get(reverse("gestion_sauvebdd")), "e-colle.json, ecolle.json")
+
     def test_commande_backup(self):
         call_command("backup", "--media", stdout=io.StringIO())
         [s] = sauvegardes.liste_sauvegardes()

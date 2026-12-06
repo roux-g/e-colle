@@ -805,8 +805,11 @@ Ce qui a été fait :
   - **conservation** : réglage « Garder seulement les N dernières sauvegardes » (activé, 10 par
     défaut), rangé dans `backup/reglages.json` (pas dans la base : une restauration ne le change
     pas), appliqué après chaque nouvelle sauvegarde (manuelle, de sécurité, importée ou en ligne
-    de commande), sans jamais supprimer celle qu'on vient de restaurer.
-- **Page** `administrateur/sauvegardes.py` (vues décorées dans `administrateur/views.py`),
+    de commande), sans jamais supprimer celle qu'on vient de restaurer ;
+  - **restes supprimés** au début de chaque sauvegarde : `ecolle.json` et `e-colle.json`
+    (fichiers temporaires de la version d'origine, laissés par ses échecs), fichiers `.partiel` et
+    dossiers `.restauration-…` de plus d'une heure (opération interrompue).
+- **Page** `administrateur/sauvegardes.py` (marge élargie, vues décorées dans `administrateur/views.py`),
   gabarits `sauvegardes.html` et `restaure_sauvegarde.html` réécrits, `sauve_bdd.js` remplacé par
   `sauvegardes.js` (bouton occupé pendant les opérations longues) :
   - marge : nouvelle sauvegarde (case « Inclure les fichiers déposés »), **import** d'une

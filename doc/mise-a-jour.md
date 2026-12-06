@@ -329,11 +329,19 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
     revanche, une sauvegarde faite par la nouvelle version **ne doit pas être restaurée par
     l'ancienne** (format et colonnes différents) : pour revenir en arrière, utiliser la sauvegarde
     native de la base (section 3) ;
-  - supprimer le fichier `backup/ecolle.json` s'il existe : reste d'une sauvegarde échouée (il
-    contient une partie des données) ;
+  - le fichier `backup/ecolle.json`, reste des sauvegardes échouées de l'ancienne version (il
+    contient une partie des données), est supprimé automatiquement à la première sauvegarde ;
   - recommandé (sans effet obligatoire) : ajouter `lang='fr_FR.UTF-8' locale='fr_FR.UTF-8'` à la
     ligne `WSGIDaemonProcess` de `/etc/apache2/sites-available/e-colle.conf` (locale à générer au
     besoin : `sudo dpkg-reconfigure locales`), pour que Python n'utilise plus l'ASCII sous Apache.
+    Ce réglage concerne le processus Python, pas le serveur placé devant : avec un nginx en
+    mandataire devant Apache, il reste dans Apache ; avec nginx et gunicorn ou uWSGI à la place
+    d'Apache, il se met dans l'environnement du service (`Environment=LANG=fr_FR.UTF-8` dans
+    l'unité systemd, ou `env = LANG=fr_FR.UTF-8` pour uWSGI) ;
+  - avec nginx devant e-colle : sa limite d'envoi par défaut (`client_max_body_size 1m`) refuse
+    l'import d'une sauvegarde (et des documents de plus d'1 Mo) ; la relever (par exemple
+    `client_max_body_size 500m;`), et allonger `proxy_read_timeout` si une sauvegarde ou une
+    restauration dépasse une minute.
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
   installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).
   Les commandes `manage.py` fonctionnent maintenant depuis n'importe quel dossier.

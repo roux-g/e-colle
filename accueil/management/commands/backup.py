@@ -22,5 +22,7 @@ class Command(BaseCommand):
         if sauvegarde.a_fichiers:
             self.stdout.write("Fichiers sauvegardés : {} ({})".format(sauvegarde.nom_fichiers,
                                                                      filesizeformat(sauvegarde.taille_fichiers)))
+        for reste in sauvegarde.restes:
+            self.stdout.write("Reste d'une ancienne sauvegarde interrompue supprimé : {}".format(reste))
         for ancienne in sauvegardes.appliquer_conservation(proteger={sauvegarde.ident}):
             self.stdout.write("Ancienne sauvegarde supprimée (conservation) : {}".format(ancienne.nom_base))
