@@ -6,3 +6,4 @@ ecolle/debug.py
 # Environnement local de développement
 .venv/
 db.sqlite3
+db.sqlite3.avant-informatique
