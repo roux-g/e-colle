@@ -3,7 +3,8 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login
 from colleur.forms import PreferencesNotesForm, ColleurConnexionForm, ProgrammeForm, SemaineForm, EleveForm, MatiereECTSForm, SelectEleveForm, NoteEleveForm, NoteGlobaleEleveForm, NoteEleveFormSet, NoteGlobaleEleveFormSet, ECTSForm, DevoirForm, CopieForm, CopiesForm, TDForm, CoursForm, DocumentForm, PlancheForm, MultiPlancheForm, SelectPlancheForm, PlancheProfForm
 from accueil.models import Config, Colleur, Matiere, Prof, Classe, Note, Eleve, Semaine, Programme, Groupe, Creneau, Colle, MatiereECTS, NoteECTS, NoteGlobaleECTS, Devoir, DevoirCorrige, DevoirRendu, Ramassage, Decompte, TD, Cours, Document, Planche
-from mixte.mixte import mixtegroupe, mixtegroupesuppr, mixtegroupemodif, mixtecolloscope, mixtecolloscopemodif, mixtecreneaudupli, mixtecreneausuppr, mixteajaxcompat, mixteajaxcolloscope, mixteajaxcolloscopeeleve, mixteajaxmajcolleur, mixteajaxcolloscopeeffacer, mixteajaxcolloscopemulti, mixteajaxcolloscopemulticonfirm, mixteRamassagePdfParColleur, mixteCSV, mixtegroupeSwap, mixtegroupeCreer, mixtegroupecsv, mixteColloscopeImport
+from mixte import groupes
+from mixte.mixte import mixtecolloscope, mixtecolloscopemodif, mixtecreneaudupli, mixtecreneausuppr, mixteajaxcompat, mixteajaxcolloscope, mixteajaxcolloscopeeleve, mixteajaxmajcolleur, mixteajaxcolloscopeeffacer, mixteajaxcolloscopemulti, mixteajaxcolloscopemulticonfirm, mixteRamassagePdfParColleur, mixteCSV, mixteColloscopeImport
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
 from django.db.models import Avg, Min, Max, StdDev, Sum, Count, F
@@ -17,7 +18,7 @@ import inspect
 from django.urls import resolve, Resolver404
 from django.utils.http import url_has_allowed_host_and_scheme
 from customfilter.templatetags.customfilter import nom_matiere
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.views.decorators.http import require_POST
 from accueil.htmx import rendre, rediriger, est_htmx
 from accueil.securite import rester_connecte
@@ -679,55 +680,69 @@ def programmeModif(request,id_programme):
         return redirect('programme_colleur', programme.classe.pk)
     return render(request,"colleur/programmeModif.html",{'programme':programme,'form':form})
 
-@user_passes_test(is_colleur, login_url='accueil')
-def groupe(request,id_classe):
-    """Renvoie la vue de la page de gestion des groupes de la classe dont l'id est id_classe"""
-    classe=get_object_or_404(Classe,pk=id_classe)
-    if not modifgroupe(request.user.colleur,classe):
-        return HttpResponseForbidden("Accès non autorisé")
-    groupes = Groupe.objects.filter(classe=classe).prefetch_related('groupeeleve__user')
-    return mixtegroupe(request,classe,groupes)
+def _classe_groupes(request, id_classe):
+    """Classe dont le colleur peut gérer les groupes (sinon erreur 403)."""
+    classe = get_object_or_404(Classe, pk=id_classe)
+    if not modifgroupe(request.user.colleur, classe):
+        raise PermissionDenied
+    return classe
+
+def _groupe_groupes(request, id_groupe):
+    groupe = get_object_or_404(Groupe.objects.select_related('classe'), pk=id_groupe)
+    _classe_groupes(request, groupe.classe_id)
+    return groupe
 
 @user_passes_test(is_colleur, login_url='accueil')
-def groupeCreer(request,id_classe):
-    """Renvoie la vue de la page de création d'un groupe de la classe dont l'id est id_classe"""
-    classe=get_object_or_404(Classe,pk=id_classe)
-    if not modifgroupe(request.user.colleur,classe):
-        return HttpResponseForbidden("Accès non autorisé")
-    return mixtegroupeCreer(request,classe)
+def groupe(request, id_classe):
+    """Page des groupes de colle de la classe (mixte/groupes.py)"""
+    return groupes.page(request, _classe_groupes(request, id_classe))
 
 @user_passes_test(is_colleur, login_url='accueil')
-def groupeSuppr(request,id_groupe):
-    """Essaie de supprimer la groupe dont l'id est id_groupe, puis redirige vers la page de gestion des groupes"""
-    groupe=get_object_or_404(Groupe,pk=id_groupe)
-    if not modifgroupe(request.user.colleur,groupe.classe):
-        return HttpResponseForbidden("Accès non autorisé")
-    return mixtegroupesuppr(request,groupe)
+def groupeCreer(request, id_classe):
+    """Création d'un groupe de la classe"""
+    return groupes.formulaire(request, _classe_groupes(request, id_classe))
 
 @user_passes_test(is_colleur, login_url='accueil')
-def groupeModif(request,id_groupe):
-    """Renvoie la vue de la page de modification du groupe dont l'id est id_groupe"""
-    groupe=get_object_or_404(Groupe,pk=id_groupe)
-    if not modifgroupe(request.user.colleur,groupe.classe):
-        return HttpResponseForbidden("Accès non autorisé")
-    return mixtegroupemodif(request,groupe)
+def groupeModif(request, id_groupe):
+    """Modification d'un groupe"""
+    groupe = _groupe_groupes(request, id_groupe)
+    return groupes.formulaire(request, groupe.classe, groupe)
+
+@user_passes_test(is_colleur, login_url='accueil')
+def groupeSuppr(request, id_groupe):
+    """Suppression d'un groupe (POST)"""
+    return groupes.supprimer(request, _groupe_groupes(request, id_groupe))
+
+@user_passes_test(is_colleur, login_url='accueil')
+def groupePlacer(request, id_classe):
+    """Glisser-déposer d'un élève (POST)"""
+    return groupes.placer(request, _classe_groupes(request, id_classe))
 
 @user_passes_test(is_colleur, login_url='accueil')
 def groupeSwap(request, id_classe):
-    """change pour la classe dont l'id est id_classe la propriété de groupes différents ou égaux chaque semestres et renvoie la page des groupes"""
-    classe = get_object_or_404(Classe, pk=id_classe)
-    if not modifgroupe(request.user.colleur,classe):
-        return HttpResponseForbidden("Accès non autorisé")
-    return mixtegroupeSwap(request,classe)
+    """Case « Groupes différents au second semestre » (POST)"""
+    return groupes.semestres(request, _classe_groupes(request, id_classe))
+
+@user_passes_test(is_colleur, login_url='accueil')
+def groupeCopie(request, id_classe):
+    """Recopie des groupes du premier semestre au second (POST)"""
+    return groupes.recopier(request, _classe_groupes(request, id_classe))
+
+@user_passes_test(is_colleur, login_url='accueil')
+def groupeImport(request, id_classe):
+    """Import des groupes depuis un fichier CSV ou Excel"""
+    return groupes.importer(request, _classe_groupes(request, id_classe))
 
 @user_passes_test(is_colleur, login_url='accueil')
 def groupecsv(request, id_classe):
-    """change pour la classe dont l'id est id_classe la propriété de groupes différents ou égaux chaque semestres et renvoie la page des groupes"""
-    classe = get_object_or_404(Classe, pk=id_classe)
-    if not modifgroupe(request.user.colleur,classe):
-        return HttpResponseForbidden("Accès non autorisé")
-    return mixtegroupecsv(request,classe)
-    
+    """Export CSV des groupes de la classe"""
+    return groupes.exporter(request, _classe_groupes(request, id_classe), "csv")
+
+@user_passes_test(is_colleur, login_url='accueil')
+def groupexlsx(request, id_classe):
+    """Export Excel des groupes de la classe"""
+    return groupes.exporter(request, _classe_groupes(request, id_classe), "xlsx")
+
 @user_passes_test(is_colleur, login_url='accueil')
 def colloscope(request,transpose,id_classe):
     """Renvoie la vue de la page de gestion du colloscope de la classe dont l'id est id_classe"""

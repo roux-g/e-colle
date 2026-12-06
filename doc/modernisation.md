@@ -712,6 +712,57 @@ les professeurs) ; colloscopes (lots 4a et 4b). Aucune donnée ni migration modi
 
 Tests : `tests/test_secretariat.py` (et `tests/test_exports.py`, adapté aux nouvelles adresses).
 
+## 25. Groupes de colle (hors lots, commit « Groupes de colle : page commune, glisser-déposer et import »)
+
+Page partagée par les professeurs (professeur principal, ou droit « groupes » accordé par lui ;
+réglage `Config.modif_prof_groupe`) et le secrétariat (seulement si l'administrateur coche
+« Modification des groupes par le secrétariat », `Config.modif_secret_groupe`, décochée par
+défaut : sinon le secrétariat n'a ni menu ni accès, comme avant). Toute la logique est dans
+`mixte/groupes.py` ; les vues de `colleur/` et `secretariat/` ne vérifient que les droits (refus
+en 403). Les fonctions `mixtegroupe*` de `mixte/mixte.py`, `GroupeForm` / `Groupe2Form`, les
+quatre gabarits `mixte/groupe*.html` et `groupelangue.js` / `groupe2langue.js` disparaissent.
+Aucune donnée ni migration modifiée.
+
+- **Page** (`mixte/groupes.html`, fragments `mixte/partials/groupes_zone.html`, `groupe_carte.html`,
+  `groupe_eleve.html`) : une carte par groupe (élèves, places libres = élèves fictifs, crayon et
+  poubelle), marge « Élèves sans groupe » (auparavant invisibles), résumé (groupes, élèves, sans
+  groupe). Langues et option des élèves affichées seulement si elles distinguent les élèves
+  (plusieurs LV1, ou des LV2 ou options).
+- **Création et modification** dans la carte (htmx ; page à part sans JavaScript) : numéro parmi
+  les libres, trois listes filtrables au clavier (nom, prénom ou langue). Un élève d'un autre
+  groupe est proposé (« — groupe 5 ») et en est retiré à l'enregistrement : auparavant, seuls les
+  élèves sans groupe étaient proposés, et déplacer un élève demandait deux modifications.
+  Toujours au plus 3 élèves, sans doublon. Les filtres LV1 / LV2 de l'ancien formulaire sont
+  remplacés par la recherche par langue.
+- **Glisser-déposer** (`public/javascript/groupes.js`, vue `placer`) : un élève déposé sur un
+  groupe y est placé (refusé avec un message si le groupe est complet), sur un élève d'un autre
+  groupe les deux sont échangés, sur la marge il quitte son groupe. Le serveur fait le
+  déplacement et renvoie la zone des groupes.
+- **Semestres** : la case « Groupes différents au second semestre » remplace le lien « Changer »
+  (GET, sans confirmation) ; elle s'envoie après confirmation. À l'activation, si aucun élève n'a
+  de groupe au second semestre, ceux du premier y sont recopiés (auparavant, le second semestre
+  partait vide) ; sinon la composition précédente revient. Onglets « Semestre 1 / Semestre 2 »,
+  bouton « Recopier le semestre 1 » (remplace la case « recopier » de l'ancien formulaire, groupe
+  par groupe). Chaque formulaire, glisser-déposer ou import porte sur le semestre affiché.
+- **Suppression** en POST avec confirmation (auparavant, lien GET) ; refusée pour un groupe du
+  colloscope, avec le nombre de colles concernées.
+- **Exports** : CSV inchangé, Excel nouveau (`groupexlsx_*`).
+- **Import** (`mixte/groupes_import.html`, nouveau) : fichier CSV ou Excel à deux colonnes Nom,
+  Prénom (en-têtes facultatives), un bloc de lignes par groupe, séparés par des lignes vides
+  (`lire_tableau(…, garder_vides=True)`). Chaque ligne est rapprochée d'un élève de la classe
+  (`rapprocher`) : d'abord à l'identique (accents, casse, ponctuation ignorés ; colonnes inversées
+  ou nom et prénom dans une seule case acceptés), puis avec de légères différences (ressemblance
+  `difflib` ≥ 0,8 sur le nom et sur le prénom), puis par une seule partie d'un nom composé
+  (« Faure » ou « L'Héritier » pour « L'Héritier-Faure », dans les deux sens). Une ligne qui
+  correspond autant à deux élèves, ou au même élève qu'une ligne précédente, reste sans élève.
+  L'import remplace la composition du semestre choisi : groupes 1, 2, 3… dans l'ordre du fichier
+  (créés si besoin), élèves absents ou non reconnus sans groupe, groupes en surnombre gardés
+  vides. Messages : bilan, lignes sans correspondance, correspondances approchées à vérifier.
+  Un bloc de plus de 3 lignes fait refuser tout le fichier, sans rien modifier.
+
+Tests : `tests/test_groupes.py` (droits des quatre profils, formulaire, glisser-déposer,
+suppression, semestres, exports, rapprochement des noms, import CSV / Excel).
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

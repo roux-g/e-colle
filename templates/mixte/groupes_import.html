@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% load customfilter %}
+{% comment %}Import des groupes de colle depuis un fichier CSV ou Excel (mixte/groupes.py, importer).{% endcomment %}
+{% block title %}Importer les groupes · {{ classe.nom }} · e-colle{% endblock %}
+{% block body %}
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url n.accueil %}">Accueil</a></li>
+		<li class="breadcrumb-item"><a href="{{ url_page }}">Groupes de {{ classe.nom }}</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Importer</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Importer les groupes de {{ classe.nom }}</h1>
+		<p class="ec-sous-titre">Les groupes du fichier remplacent les groupes actuels{% if classe.semestres %} du semestre choisi{% endif %}.</p>
+	</div>
+</div>
+<div class="row g-4 align-items-start">
+	<div class="col-lg-5">
+		<section class="card ec-carte-formulaire" aria-labelledby="import-titre">
+			<div class="card-header"><h2 class="h6 mb-0" id="import-titre"><i class="bi bi-upload me-2"></i>Fichier des groupes</h2></div>
+			<div class="card-body">
+				<form method="post" enctype="multipart/form-data"
+					data-ec-confirmer="Remplacer les groupes actuels de {{ classe.nom }} par ceux du fichier ? Les élèves absents du fichier, ou non reconnus, n'auront plus de groupe."
+					data-ec-confirmer-bouton="Importer">
+					{% csrf_token %}
+					{{ form }}
+					<div class="d-flex flex-wrap gap-2">
+						<button type="submit" class="btn btn-primary"><i class="bi bi-upload"></i>Importer</button>
+						<a class="btn btn-outline-secondary" href="{{ url_page }}">Annuler</a>
+					</div>
+				</form>
+			</div>
+		</section>
+	</div>
+	<div class="col-lg-7">
+		<section class="card" aria-labelledby="format-titre">
+			<div class="card-header"><h2 class="h6 mb-0" id="format-titre"><i class="bi bi-info-circle me-2"></i>Format attendu</h2></div>
+			<div class="card-body">
+				<div class="row g-4">
+					<div class="col-sm-auto">
+						<table class="table table-sm table-bordered ec-exemple-import mb-0">
+							<caption class="visually-hidden">Exemple de fichier</caption>
+							<thead><tr><th scope="col">Nom</th><th scope="col">Prénom</th><th scope="col" class="ec-exemple-note"></th></tr></thead>
+							<tbody>
+								<tr><td>Dupont</td><td>Pierre</td><td class="ec-exemple-note" rowspan="3">groupe 1</td></tr>
+								<tr><td>Martin</td><td>Olivier</td></tr>
+								<tr><td>Bonnin</td><td>Astrid</td></tr>
+								<tr class="ec-exemple-vide"><td></td><td></td><td class="ec-exemple-note">ligne vide</td></tr>
+								<tr><td>Durand</td><td>Léa</td><td class="ec-exemple-note" rowspan="3">groupe 2</td></tr>
+								<tr><td>L'Héritier-Faure</td><td>Hugo</td></tr>
+								<tr><td>Petit</td><td>Inès</td></tr>
+								<tr class="ec-exemple-vide"><td></td><td></td><td class="ec-exemple-note">ligne vide</td></tr>
+								<tr><td>…</td><td>…</td><td class="ec-exemple-note">groupe 3…</td></tr>
+							</tbody>
+						</table>
+					</div>
+					<div class="col-sm">
+						<ul class="ec-liste-aide">
+							<li>Deux colonnes, <strong>Nom</strong> et <strong>Prénom</strong> ; la ligne d'en-têtes est facultative.</li>
+							<li>Les élèves d'un même groupe sont sur des lignes consécutives (au plus {{ taille_max }}) ; une ou plusieurs <strong>lignes vides</strong> séparent les groupes, numérotés 1, 2, 3… dans l'ordre du fichier.</li>
+							<li>Chaque ligne est rapprochée d'un élève de {{ classe.nom }} : majuscules, accents et ponctuation ne comptent pas, les petites fautes de frappe sont tolérées, et une seule partie d'un nom composé suffit (« Faure » pour « L'Héritier-Faure »).</li>
+							<li>Après l'import, un message indique les lignes sans élève correspondant, et les correspondances approchées à vérifier.</li>
+							<li>Les élèves absents du fichier n'ont plus de groupe ; les groupes en surnombre restent, vides.</li>
+						</ul>
+					</div>
+				</div>
+			</div>
+		</section>
+	</div>
+</div>
+{% endblock %}

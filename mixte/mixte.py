@@ -1,83 +1,15 @@
 #-*- coding: utf-8 -*-
 from accueil.models import Groupe, JourFerie, Colle, Semaine, Eleve, Colleur, Creneau, Ramassage, Matiere, Classe, Config
 from datetime import timedelta
-from django.db.models import Count, F, Min, Max, Case, Value, When
+from django.db.models import Count, F, Min, Max
 from django.http import Http404, HttpResponse
 from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
-from colleur.forms import SemaineForm, CreneauForm, ColleForm, GroupeForm, Groupe2Form, ColloscopeImportForm
+from colleur.forms import SemaineForm, CreneauForm, ColleForm, ColloscopeImportForm
 from pdf.pdf import easyPdf
 from reportlab.platypus import Table, TableStyle
 import json
 from accueil.exports import nom_de_fichier, reponse_csv
-
-def mixtegroupe(request,classe,groupes):
-    lv1 = dict(Matiere.objects.filter(matieresclasse = classe, lv = 1).values_list('pk', 'nom'))
-    lv2 = dict(Matiere.objects.filter(matieresclasse = classe, lv = 2).values_list('pk', 'nom'))
-    return render(request,"mixte/groupe.html",{'classe':classe,'groupes':groupes,'lv1':lv1, 'lv2':lv2})
-
-def mixtegroupeCreer(request,classe):
-    if classe.semestres:
-        form = Groupe2Form(classe,None,request.POST or None)
-        html = "mixte/groupe2Modif.html"
-    else:
-        form = GroupeForm(classe,None,request.POST or None)
-        html = "mixte/groupeModif.html"
-    if form.is_valid():
-        form.save()
-        return redirect('groupe_colleur' if request.user.colleur else 'groupe_secret', classe.pk)
-    hide = json.dumps([(eleve.id,"" if not eleve.lv1 else eleve.lv1.pk,"" if not eleve.lv2 else eleve.lv2.pk) for eleve in form.fields['eleve0'].queryset])
-    return render(request,html,{'modif': False, 'form':form,'classe':classe,'hide':hide})
-
-def mixtegroupesuppr(request,groupe):
-    try:
-        groupe.delete()
-    except Exception:
-        messages.error(request,"Impossible de supprimer le groupe car il est présent dans le colloscope")
-    return redirect('groupe_colleur' if request.user.colleur else 'groupe_secret',groupe.classe.pk)
-
-def mixtegroupemodif(request,groupe):
-    initial = {"eleve{}".format(i):eleve for i,eleve in enumerate(groupe.groupeeleve.all())}
-    initial['nom']=groupe.nom
-    classe = groupe.classe
-    if classe.semestres:
-        initial2 = {"eleve2{}".format(i):eleve for i,eleve in enumerate(groupe.groupe2eleve.all())}
-        initial = {**initial, **initial2}
-        form = Groupe2Form(classe,groupe,request.POST or None, initial=initial)
-        html = "mixte/groupe2Modif.html"
-    else:
-        form = GroupeForm(classe,groupe,request.POST or None, initial=initial)
-        html = "mixte/groupeModif.html"
-    if form.is_valid():
-        form.save()
-        return redirect('groupe_colleur' if request.user.colleur else 'groupe_secret', groupe.classe.pk)
-    hide = json.dumps([(eleve.id,"" if not eleve.lv1 else eleve.lv1.pk,"" if not eleve.lv2 else eleve.lv2.pk,"" if not eleve.option else eleve.option.pk) for eleve in form.fields['eleve0'].queryset])
-    return render(request,html,{'modif':True, 'form':form,'classe':classe,'hide':hide})
-
-def mixtegroupeSwap(request, classe):
-    queryset = Classe.objects.filter(pk=classe.pk)
-    queryset.update(semestres=Case(
-        When(semestres=True, then=Value(False)),
-        When(semestres=False, then=Value(True))))
-    return redirect('groupe_colleur' if request.user.colleur else 'groupe_secret', classe.pk)
-
-def mixtegroupecsv(request, classe):
-    """Fichier CSV des groupes de la classe (accueil/exports.py : lisible par Excel en français)."""
-    def nom(eleve):
-        return "{} {}".format(eleve.user.last_name.upper(), eleve.user.first_name.title())
-    lignes = []
-    if classe.semestres:
-        entetes = ["semestre 1", "groupe", "eleve 1", "eleve 2", "eleve 3", "semestre 2", "groupe", "eleve 1", "eleve 2", "eleve 3"]
-        for groupe in Groupe.objects.filter(classe = classe).order_by("nom"):
-            eleves = [nom(e) for e in groupe.groupeeleve.order_by("user__last_name", "user__first_name")]
-            eleves2 = [nom(e) for e in groupe.groupe2eleve.order_by("user__last_name", "user__first_name")]
-            lignes.append([None, groupe.nom] + (eleves + [None]*3)[:max(3, len(eleves))] + [None, groupe.nom] + eleves2)
-    else:
-        entetes = ["groupe", "eleve 1", "eleve 2", "eleve 3"]
-        for groupe in Groupe.objects.filter(classe = classe).order_by("nom"):
-            lignes.append([groupe.nom] + [nom(e) for e in groupe.groupeeleve.order_by("user__last_name", "user__first_name")])
-    return reponse_csv(nom_de_fichier("groupes", classe.nom, extension="csv"), entetes, lignes)
-
 
 def mixtecolloscope(request,classe,semin,semax,isprof,transpose): 
     form=SemaineForm(request.POST or None,initial={'semin':semin,'semax':semax})

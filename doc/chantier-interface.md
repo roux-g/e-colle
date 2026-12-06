@@ -27,7 +27,8 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | — | Paramètres du tableau des notes (colleur, hors lots) | fait | « Tableau des notes : paramètres du colleur… » ; préférences sur `Colleur` (migration `0037`), colonne « Ramassée » déduite des ramassages (`colleur/notes.py`) |
 | — | Colleurs de plusieurs matières (hors lots) | fait | « Colleurs de plusieurs matières… » ; choix de la matière par bouton (barre, notes, résultats), mémorisée (migration `0038`), colles individuelles hors 20 min (`colleur/declaration.py`) |
 | — | Correctifs et retouches (hors lots) | fait | « Rester connecté, agenda de l'élève, élèves fictifs… » ; case « Rester connecté », agenda de l'élève réécrit (dates sous SQLite), duplication des élèves fictifs (migration `0039`), marge des résultats ajustée, notifications qui ne s'empilent plus |
-| — | Espace du secrétariat (hors lots) | fait (sauf groupes, ECTS, colloscopes) | « Secrétariat : récapitulatif, ramassage et notes » ; calculs `secretariat/heures.py` et `secretariat/ramassages.py`. Groupes et ECTS (pages `mixte/` partagées avec les professeurs) : session dédiée à prévoir |
+| — | Espace du secrétariat (hors lots) | fait (sauf ECTS, colloscopes) | « Secrétariat : récapitulatif, ramassage et notes » ; calculs `secretariat/heures.py` et `secretariat/ramassages.py`. ECTS (pages `mixte/` partagées avec les professeurs) : session dédiée à prévoir |
+| — | Groupes de colle (professeurs et secrétariat, hors lots) | fait | « Groupes de colle : page commune, glisser-déposer et import » ; logique commune `mixte/groupes.py`, glisser-déposer `public/javascript/groupes.js` |
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
 | 5 | Gestion par l'administrateur | fait (sauf configuration, sauvegardes, nouvelle année) | 5a « Lot 5a : pages « liste + marge »… » ; 5b « Lot 5b : listes des élèves et des colleurs » ; 5c « Lot 5c : ajout, modification et import… » ; 5d « Lot 5d : professeurs des classes et informations d'accueil ». Restes : voir la section du lot 5 |
@@ -326,8 +327,8 @@ Cahier des charges d'origine :
 ## Lot 6 — Balayage et nettoyage
 
 - Lister les pages encore héritées : `grep -rl 'class="accueil"\|class="tableausimple"' templates`.
-- Les réécrire (programmes, documents et devoirs, planches, ECTS et groupes (pages `mixte/`, aussi
-  utilisées par le secrétariat ; le reste de son espace est fait),
+- Les réécrire (programmes, documents et devoirs, planches, ECTS (pages `mixte/`, aussi
+  utilisées par le secrétariat ; le reste de son espace est fait, groupes compris),
   pages élève : la page des notes est faite, voir [modernisation.md](modernisation.md) section 18 ;
   les pages de résultats aussi, section 19).
 - Quand il n'en reste plus : supprimer la section 5 de `ecolle.css` (contenu hérité), l'enveloppe

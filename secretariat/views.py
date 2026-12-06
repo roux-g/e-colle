@@ -15,7 +15,9 @@ from accueil.semaines import donnees_semaines, periode_par_defaut
 from django.urls import reverse
 from urllib.parse import urlencode
 from accueil.models import Config, Note, Semaine, Matiere, Colleur, Ramassage, Classe, Eleve, Groupe, Creneau, MatiereECTS, NoteECTS, Information
-from mixte.mixte import mixtegroupe, mixtegroupesuppr, mixtegroupeSwap, mixtegroupemodif, mixtecolloscope,mixtecolloscopemodif, mixtecreneaudupli, mixtecreneausuppr, mixteajaxcompat, mixteajaxcolloscope, mixteajaxcolloscopeeleve, mixteajaxmajcolleur, mixteajaxcolloscopeeffacer, mixteajaxcolloscopemulti, mixteajaxcolloscopemulticonfirm, mixteCSV, mixtegroupeCreer, mixtegroupecsv, mixteColloscopeImport
+from mixte import groupes
+from mixte.mixte import mixtecolloscope,mixtecolloscopemodif, mixtecreneaudupli, mixtecreneausuppr, mixteajaxcompat, mixteajaxcolloscope, mixteajaxcolloscopeeleve, mixteajaxmajcolleur, mixteajaxcolloscopeeffacer, mixteajaxcolloscopemulti, mixteajaxcolloscopemulticonfirm, mixteCSV, mixteColloscopeImport
+from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse, HttpResponseForbidden, QueryDict
 from pdf.pdf import Pdf, creditsects, attestationects, publipostage
 SECRETARIAT = 2
@@ -563,55 +565,69 @@ def ramassagePdfParColleur(request, id_ramassage, parmois, full=0):
     """Ancienne adresse du PDF par colleur (parmois ≥ 2 : par mois)."""
     return _ancien_fichier(id_ramassage, ramassages.PAR_COLLEUR, 'pdf', int(parmois) // 2, full)
 
-@user_passes_test(is_secret, login_url='accueil')
-def groupe(request,id_classe):
-    """Renvoie la vue de la page de gestion des groupes de la classe dont l'id est id_classe"""
+def _droit_groupes():
+    """Le secrétariat ne gère les groupes que si l'administrateur l'y autorise (configuration)."""
     if not Config.objects.get_config().modif_secret_groupe:
-        return HttpResponseForbidden("Accès non autorisé")
-    classe=get_object_or_404(Classe,pk=id_classe)
-    groupes = Groupe.objects.filter(classe=classe).prefetch_related('groupeeleve__user')
-    return mixtegroupe(request,classe,groupes)
+        raise PermissionDenied
+
+def _classe_groupes(id_classe):
+    _droit_groupes()
+    return get_object_or_404(Classe, pk=id_classe)
+
+def _groupe_groupes(id_groupe):
+    _droit_groupes()
+    return get_object_or_404(Groupe.objects.select_related('classe'), pk=id_groupe)
 
 @user_passes_test(is_secret, login_url='accueil')
-def groupeCreer(request,id_classe):
-    """Renvoie la vue de la page de création d'un groupe de la classe dont l'id est id_classe"""
-    if not Config.objects.get_config().modif_secret_groupe:
-        return HttpResponseForbidden("Accès non autorisé")
-    classe=get_object_or_404(Classe,pk=id_classe)
-    return mixtegroupeCreer(request,classe)
-
+def groupe(request, id_classe):
+    """Page des groupes de colle de la classe (mixte/groupes.py)"""
+    return groupes.page(request, _classe_groupes(id_classe))
 
 @user_passes_test(is_secret, login_url='accueil')
-def groupeSuppr(request,id_groupe):
-    """Essaie de supprimer la groupe dont l'id est id_groupe, puis redirige vers la page de gestion des groupes"""
-    if not Config.objects.get_config().modif_secret_groupe:
-        return HttpResponseForbidden("Accès non autorisé")
-    groupe=get_object_or_404(Groupe,pk=id_groupe)
-    return mixtegroupesuppr(request,groupe)
+def groupeCreer(request, id_classe):
+    """Création d'un groupe de la classe"""
+    return groupes.formulaire(request, _classe_groupes(id_classe))
 
 @user_passes_test(is_secret, login_url='accueil')
-def groupeModif(request,id_groupe):
-    """Renvoie la vue de la page de modification du groupe dont l'id est id_groupe"""
-    if not Config.objects.get_config().modif_secret_groupe:
-        return HttpResponseForbidden("Accès non autorisé")
-    groupe=get_object_or_404(Groupe,pk=id_groupe)
-    return mixtegroupemodif(request,groupe)
+def groupeModif(request, id_groupe):
+    """Modification d'un groupe"""
+    groupe = _groupe_groupes(id_groupe)
+    return groupes.formulaire(request, groupe.classe, groupe)
+
+@user_passes_test(is_secret, login_url='accueil')
+def groupeSuppr(request, id_groupe):
+    """Suppression d'un groupe (POST)"""
+    return groupes.supprimer(request, _groupe_groupes(id_groupe))
+
+@user_passes_test(is_secret, login_url='accueil')
+def groupePlacer(request, id_classe):
+    """Glisser-déposer d'un élève (POST)"""
+    return groupes.placer(request, _classe_groupes(id_classe))
 
 @user_passes_test(is_secret, login_url='accueil')
 def groupeSwap(request, id_classe):
-    """change pour la classe dont l'id est id_classe la propriété de groupes différents ou égaux chaque semestres et renvoie la page des groupes"""
-    if not Config.objects.get_config().modif_secret_groupe:
-        return HttpResponseForbidden("Accès non autorisé")
-    classe = get_object_or_404(Classe, pk=id_classe)
-    return mixtegroupeSwap(request,classe)
+    """Case « Groupes différents au second semestre » (POST)"""
+    return groupes.semestres(request, _classe_groupes(id_classe))
+
+@user_passes_test(is_secret, login_url='accueil')
+def groupeCopie(request, id_classe):
+    """Recopie des groupes du premier semestre au second (POST)"""
+    return groupes.recopier(request, _classe_groupes(id_classe))
+
+@user_passes_test(is_secret, login_url='accueil')
+def groupeImport(request, id_classe):
+    """Import des groupes depuis un fichier CSV ou Excel"""
+    return groupes.importer(request, _classe_groupes(id_classe))
 
 @user_passes_test(is_secret, login_url='accueil')
 def groupecsv(request, id_classe):
-    """change pour la classe dont l'id est id_classe la propriété de groupes différents ou égaux chaque semestres et renvoie la page des groupes"""
-    if not Config.objects.get_config().modif_secret_groupe:
-        return HttpResponseForbidden("Accès non autorisé")
-    classe = get_object_or_404(Classe, pk=id_classe)
-    return mixtegroupecsv(request,classe)
+    """Export CSV des groupes de la classe"""
+    return groupes.exporter(request, _classe_groupes(id_classe), "csv")
+
+@user_passes_test(is_secret, login_url='accueil')
+def groupexlsx(request, id_classe):
+    """Export Excel des groupes de la classe"""
+    return groupes.exporter(request, _classe_groupes(id_classe), "xlsx")
 
 @user_passes_test(is_secret_modif_ects, login_url='login_secret')
 def ectsmatieres(request,id_classe):

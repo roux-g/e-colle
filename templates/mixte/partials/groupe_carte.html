@@ -1,0 +1,21 @@
+{% comment %}Carte d'un groupe (groupes_zone.html) ; le crayon la remplace par le formulaire (groupe_formulaire.html).{% endcomment %}<section class="card ec-carte-groupe{% if groupe.pk in mis_a_jour %} ec-mis-a-jour{% endif %}" id="groupe-{{ groupe.pk }}" data-ec-depot data-groupe="{{ groupe.pk }}" aria-labelledby="groupe-{{ groupe.pk }}-titre">
+	<div class="card-header">
+		<h2 class="h6 mb-0" id="groupe-{{ groupe.pk }}-titre">Groupe {{ groupe.nom }}</h2>
+		{% if groupe.eleves|length > taille_max %}<span class="badge text-bg-warning" title="Un groupe compte normalement au plus {{ taille_max }} élèves">{{ groupe.eleves|length }} élèves</span>{% endif %}
+		<div class="ms-auto d-flex">
+			<a class="btn btn-sm ec-bouton-icone" href="{% url n.groupemodif groupe.pk %}?semestre={{ semestre }}"
+				hx-get="{% url n.groupemodif groupe.pk %}?semestre={{ semestre }}" hx-target="#groupe-{{ groupe.pk }}" hx-swap="outerHTML"
+				title="Modifier le groupe {{ groupe.nom }}"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Modifier le groupe {{ groupe.nom }}</span></a>
+			<form method="post" action="{% url n.groupesuppr groupe.pk %}"
+				hx-post="{% url n.groupesuppr groupe.pk %}" hx-target="#groupes-zone" hx-swap="outerHTML"
+				data-ec-confirmer="Supprimer le groupe {{ groupe.nom }} ? {% if classe.semestres %}Ses élèves, aux deux semestres,{% else %}Ses élèves{% endif %} n'auront plus de groupe." data-ec-confirmer-bouton="Supprimer">
+				{% csrf_token %}<input type="hidden" name="semestre" value="{{ semestre }}">
+				<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-danger" title="Supprimer le groupe {{ groupe.nom }}"><i class="bi bi-trash me-0"></i><span class="visually-hidden">Supprimer le groupe {{ groupe.nom }}</span></button>
+			</form>
+		</div>
+	</div>
+	<ul class="list-group list-group-flush">
+		{% for eleve in groupe.eleves %}{% include 'mixte/partials/groupe_eleve.html' %}{% endfor %}
+		{% for place in groupe.places %}<li class="list-group-item ec-place-libre">Place libre<span class="visually-hidden"> (élève fictif)</span></li>{% endfor %}
+	</ul>
+</section>

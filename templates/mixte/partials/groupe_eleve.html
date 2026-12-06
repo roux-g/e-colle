@@ -1,0 +1,5 @@
+{% comment %}Élève d'une carte de groupe ou de la marge « sans groupe » : déplaçable (groupes.js).{% endcomment %}<li class="list-group-item ec-groupe-eleve" draggable="true" data-eleve="{{ eleve.pk }}">
+	<i class="bi bi-grip-vertical ec-poignee" aria-hidden="true" data-ec-js></i>
+	<span class="ec-groupe-eleve-nom">{{ eleve.user.last_name|upper }} {{ eleve.user.first_name|title }}</span>
+	{% if avec_langues and eleve.les_langues %}<span class="ec-langues">{% for matiere in eleve.les_langues %}<span class="ec-langue" title="{% if matiere.lv %}LV{{ matiere.lv }}{% else %}Option{% endif %} : {{ matiere.nom_affiche }}"><span class="ec-puce" style="background:{{ matiere.couleur }}"></span>{{ matiere.nom_affiche }}</span>{% endfor %}</span>{% endif %}
+</li>

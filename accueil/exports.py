@@ -91,10 +91,11 @@ def lire_csv(fichier):
     return list(csv.reader(StringIO(texte, newline=""), delimiter=separateur))
 
 
-def lire_tableau(fichier):
+def lire_tableau(fichier, garder_vides=False):
     """Lignes (listes de textes) d'un fichier déposé : classeur Excel (.xlsx, première feuille ;
     dates écrites jj/mm/aaaa, nombres entiers sans « ,0 ») ou fichier CSV (`lire_csv`). Les lignes
-    entièrement vides sont retirées."""
+    entièrement vides sont retirées, sauf avec `garder_vides` (elles séparent alors des blocs, comme
+    les groupes de l'import des groupes de colle)."""
     debut = fichier.read(4)
     fichier.seek(0)
     if debut == b"PK":  # archive zip : classeur .xlsx
@@ -116,6 +117,8 @@ def lire_tableau(fichier):
         classeur.close()
     else:
         lignes = [[valeur.strip() for valeur in ligne] for ligne in lire_csv(fichier)]
+    if garder_vides:
+        return lignes
     return [ligne for ligne in lignes if any(ligne)]
 
 

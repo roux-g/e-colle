@@ -1,0 +1,29 @@
+{% comment %}
+Création ou modification d'un groupe (mixte/groupes.py, formulaire), à la place de sa carte (htmx)
+ou sur une page à part sans JavaScript (groupe_formulaire.html). Après un enregistrement réussi,
+la vue renvoie toute la zone des groupes (en-têtes HX-Retarget / HX-Reswap).
+{% endcomment %}{% if groupe %}{% url n.groupemodif groupe.pk as url_formulaire %}{% else %}{% url n.groupecreer classe.pk as url_formulaire %}{% endif %}<section class="card ec-carte-groupe ec-carte-formulaire ec-carte-modification" id="{% if groupe %}groupe-{{ groupe.pk }}{% else %}groupe-nouveau{% endif %}" aria-labelledby="groupe-formulaire-titre-{{ groupe.pk|default:'nouveau' }}">
+	<div class="card-header">
+		<h2 class="h6 mb-0" id="groupe-formulaire-titre-{{ groupe.pk|default:'nouveau' }}">{% if groupe %}<i class="bi bi-pencil me-2"></i>Groupe {{ groupe.nom }}{% else %}<i class="bi bi-plus-lg me-2"></i>Nouveau groupe{% endif %}{% if classe.semestres %}<span class="fw-normal text-body-secondary"> · semestre {{ semestre }}</span>{% endif %}</h2>
+	</div>
+	<div class="card-body">
+		{% if form.fields.nom.choices %}
+		<form method="post" action="{{ url_formulaire }}"
+			hx-post="{{ url_formulaire }}" hx-target="closest section" hx-swap="outerHTML"
+			hx-disabled-elt="find button[type='submit']">
+			{% csrf_token %}<input type="hidden" name="semestre" value="{{ semestre }}">
+			{{ form }}
+			<p class="form-text mt-0">Une case vide est une place libre (élève fictif). Choisir un élève d'un autre groupe l'en retire.</p>
+			<div class="d-flex flex-wrap gap-2">
+				<button type="submit" class="btn btn-primary">
+					<span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-check-lg"></i>Enregistrer
+				</button>
+				<a class="btn btn-outline-secondary" href="{{ url_page }}" hx-get="{{ url_page }}" hx-target="#groupes-zone" hx-swap="outerHTML">Annuler</a>
+			</div>
+		</form>
+		{% else %}
+		<p>Les {{ nb_max }} numéros de groupe sont déjà pris.</p>
+		<a class="btn btn-outline-secondary" href="{{ url_page }}" hx-get="{{ url_page }}" hx-target="#groupes-zone" hx-swap="outerHTML">Retour</a>
+		{% endif %}
+	</div>
+</section>

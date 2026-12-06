@@ -305,6 +305,13 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   et Excel par colleur nouveaux), suppression limitée au dernier ramassage ; notes par colleur
   filtrables par période, avec exports. Les anciennes adresses des fichiers de ramassage
   redirigent vers les nouvelles.
+- **Groupes de colle** (rien à faire sur le serveur, données inchangées) : une carte par groupe,
+  élèves sans groupe affichés, modification dans la carte (un élève d'un autre groupe peut y être
+  choisi directement), glisser-déposer des élèves, export Excel, **import des groupes depuis un
+  fichier CSV ou Excel** (noms rapprochés de ceux des élèves). Changement de comportement : en
+  cochant « Groupes différents au second semestre », les groupes du premier semestre sont recopiés
+  au second s'il est vide. Le secrétariat n'y a toujours accès que si l'administrateur l'autorise
+  dans la configuration (« Modification des groupes par le secrétariat »).
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
   installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).
   Les commandes `manage.py` fonctionnent maintenant depuis n'importe quel dossier.

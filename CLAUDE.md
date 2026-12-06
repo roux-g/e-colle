@@ -79,7 +79,9 @@ garder cette langue.
     actions sur la sélection, suppressions, RGPD) ; `test_admin_import` : ajout / modification des
     comptes, import CSV / Excel avec aperçu ; `test_secretariat` : récapitulatif des heures
     (totaux par catégorie, regroupements, exports), ramassages (fichiers, anciennes adresses,
-    suppression du dernier seulement), notes par colleur.
+    suppression du dernier seulement), notes par colleur ; `test_groupes` : groupes de colle
+    (droits des professeurs et du secrétariat, carte, glisser-déposer, semestres, rapprochement des
+    noms et import).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -213,7 +215,9 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   récapitulatif des heures du secrétariat (`secretariat/heures.py`). Pour lire un CSV
   déposé : `lire_csv` (« ; » ou « , », UTF-8 ou Windows-1252), comme l'import du colloscope ;
   pour accepter aussi un classeur Excel : `lire_tableau` (comme l'import des élèves et des
-  colleurs, `administrateur/importation.py` : dépôt, puis aperçu avant création).
+  colleurs, `administrateur/importation.py` : dépôt, puis aperçu avant création) ;
+  `lire_tableau(…, garder_vides=True)` garde les lignes vides qui séparent des blocs (import des
+  groupes, `mixte/groupes.py`).
 - **Filtres d'une page de consultation** (exemple : `eleve/notes.html`) : formulaire en GET avec
   `hx-get`, `hx-trigger="change"` et `hx-push-url="true"` ; la vue renvoie les résultats seuls,
   ou aussi la marge des filtres quand la requête vise une zone plus large (en-tête `HX-Target`).
@@ -223,6 +227,10 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   modification de l'objet `pk` dans la marge) et `suppression` (POST, raison du refus tirée de
   `ProtectedError` par `decompte_objets`) font le reste. Boutons crayon / poubelle d'une ligne :
   `partials/actions_ligne.html`.
+- **Glisser-déposer** (exemple : groupes de colle, `public/javascript/groupes.js`) : le script ne
+  fait que repérer l'élément déposé et la cible (`data-*`), puis envoie un POST par `htmx.ajax` ;
+  la vue fait la modification et renvoie la zone mise à jour. Toujours une autre façon de faire
+  la même chose sans souris (formulaire dans la carte).
 - **Liste avec sélection et actions groupées** (lot 5b, `administrateur/comptes.py`, exemple :
   `partials/eleves_zone.html`) : bande de filtres en GET (`.ec-bande-filtres`) ; la liste est un
   formulaire POST (`data-ec-selection`) qui recopie les filtres en champs cachés, avec des cases
@@ -308,6 +316,10 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   réserver le bouton d'envoi au cas sans JavaScript (`data-ec-sans-js`).
 - `app_mobile/` renvoie tel quel le résultat de `Note.objects.bilanEleve` (en JSON) : pour un besoin
   du site, ajouter un paramètre facultatif (comme `avec_pk`) plutôt que changer ce résultat.
+- Groupes de colle : un `Groupe` ne contient pas ses élèves, c'est l'élève qui pointe vers son
+  groupe du premier semestre (`Eleve.groupe`) et du second (`Eleve.groupe2`, utilisé seulement si
+  `Classe.semestres`). Page commune professeurs / secrétariat : `mixte/groupes.py` (le secrétariat
+  n'y a accès que si `Config.modif_secret_groupe`). Au plus 3 élèves par groupe.
 - Heures de colle du secrétariat (récapitulatif `secretariat/heures.py`, ramassages
   `secretariat/ramassages.py`) : elles sont réparties par catégorie de classe (année et effectif),
   payées différemment ; ne jamais les additionner d'une catégorie à l'autre.

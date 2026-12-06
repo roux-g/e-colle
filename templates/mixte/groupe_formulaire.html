@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% load customfilter %}
+{% comment %}Création ou modification d'un groupe sans JavaScript (avec htmx, le formulaire s'ouvre dans la carte du groupe).{% endcomment %}
+{% block title %}Groupes · {{ classe.nom }} · e-colle{% endblock %}
+{% block body %}
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url n.accueil %}">Accueil</a></li>
+		<li class="breadcrumb-item"><a href="{{ url_page }}">Groupes de {{ classe.nom }}</a></li>
+		<li class="breadcrumb-item active" aria-current="page">{% if groupe %}Groupe {{ groupe.nom }}{% else %}Nouveau groupe{% endif %}</li>
+	</ol>
+</nav>
+<div class="ec-groupe-seul">
+	{% include 'mixte/partials/groupe_formulaire.html' %}
+</div>
+{% endblock %}

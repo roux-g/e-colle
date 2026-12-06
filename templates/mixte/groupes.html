@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% load customfilter %}
+{% comment %}
+Groupes de colle d'une classe (mixte/groupes.py) : professeurs ayant le droit de les modifier et
+secrétariat (si la configuration le permet). Les adresses dépendent du rôle : `n` (Adresses).
+{% endcomment %}
+{% block title %}Groupes · {{ classe.nom }} · e-colle{% endblock %}
+{% block body %}
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url n.accueil %}">Accueil</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Groupes de {{ classe.nom }}</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Groupes de colle de {{ classe.nom }}</h1>
+		<form method="post" action="{% url n.groupeSwap classe.pk %}" class="ec-case-semestres"
+			{% if classe.semestres %}data-ec-confirmer="Utiliser les mêmes groupes aux deux semestres ? Ceux du premier semestre s'appliqueront toute l'année ; la composition actuelle du second semestre est conservée et revient si vous recochez la case."
+			data-ec-confirmer-bouton="Mêmes groupes"
+			{% else %}data-ec-confirmer="Avoir des groupes différents au second semestre ? Les groupes actuels y sont repris, puis vous les modifiez dans l'onglet « Semestre 2 » (le colloscope utilise ces groupes à partir du début du second semestre)."
+			data-ec-confirmer-bouton="Groupes différents"{% endif %}>
+			{% csrf_token %}
+			<div class="form-check mb-0">
+				<input class="form-check-input" type="checkbox" name="semestres" id="ec-semestres" data-ec-soumettre{% if classe.semestres %} checked{% endif %}>
+				<label class="form-check-label" for="ec-semestres">Groupes différents au second semestre</label>
+			</div>
+			<button type="submit" class="btn btn-sm btn-outline-secondary" data-ec-sans-js>Enregistrer</button>
+		</form>
+	</div>
+	<div class="ec-actions">
+		<a class="btn btn-outline-success" href="{% url n.groupexlsx classe.pk %}"><i class="bi bi-file-earmark-excel"></i>Excel</a>
+		<a class="btn btn-outline-secondary" href="{% url n.groupecsv classe.pk %}"><i class="bi bi-filetype-csv"></i>CSV</a>
+	</div>
+</div>
+{% include 'mixte/partials/groupes_zone.html' %}
+{% endblock %}
+{% block javascript %}
+<script src="{% static_v 'javascript/groupes.js' %}"></script>
+{% endblock %}
