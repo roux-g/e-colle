@@ -568,6 +568,7 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
    largeur fixe à gauche, tableau ajusté à droite ; widgets palette de couleurs et menu de cases
    (accueil/widgets.py, ecolle.js section 10) */
 @media (min-width: 992px) { .ec-gestion-marge { width: 21rem; } }
+.ec-nombre-court { width: 5rem; }
 .ec-gestion-colonne { min-width: 0; }
 .ec-gestion-colonne .ec-notes-cadre { overflow-x: auto; }  /* tableaux sans menu déroulant : défilement sans risque */
 .ec-carte-modification { border-color: var(--ec-accent); }

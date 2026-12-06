@@ -15,19 +15,17 @@ from django.db.models import Prefetch
 from datetime import date, timedelta
 from administrateur import gestion
 from administrateur.gestion import page_gestion, suppression
-from administrateur import comptes, importation
+from administrateur import comptes, importation, sauvegardes
 from django.urls import reverse
 from reportlab.platypus import Table, TableStyle, Image, SimpleDocTemplate, PageBreak, Paragraph
 from reportlab.lib.styles import ParagraphStyle, TA_CENTER, TA_LEFT
 from reportlab.lib.pagesizes import A4
 from os.path import join
 import os
-from ecolle.settings import IP_FILTRE_ADMIN, IP_FILTRE_ADRESSES, MEDIA_ROOT, BACKUP_ROOT, GESTION_ADMIN_BDD, PASSWORDMIN, PASSWORDSPEC
+from ecolle.settings import IP_FILTRE_ADMIN, IP_FILTRE_ADRESSES, MEDIA_ROOT, GESTION_ADMIN_BDD, PASSWORDMIN, PASSWORDSPEC
 import re 
 from io import BytesIO
 from accueil.management.commands.nouvelle_annee import Command as NouvelleAnnee
-from accueil.management.commands.restore import Command as Restore
-from accueil.management.commands.backup import Command as Backup
 
 def is_admin(user):
     """Renvoie True si l'utilisateur courant est l'administateur, False sinon"""
@@ -760,75 +758,41 @@ def nouvelle_annee_confirm(request):
     messages.info(request, "\n".join(command.reinit()))
     return redirect('action_admin')
 
+# ---------- Sauvegardes et restauration (administrateur/sauvegardes.py, lot 5f) ----------
+
 @ip_filter
 def sauvebdd(request):
-    """Renvoie la vue de la page de gestion des sauvegardes de la base de donnée et des fichiers média"""
-    if not GESTION_ADMIN_BDD:
-        return HttpResponseForbidden("Vous n'avez pas les droits suffisants pour accéder à cette page")
-    fichiers_bz2 = sorted([f.split("_")[1].split(".")[0] for f in os.listdir(BACKUP_ROOT) if f[-4:] == ".bz2"], reverse=True)
-    fichiers_xz = [os.path.isfile(os.path.join(BACKUP_ROOT,"ecolle-media_{}.tar.xz".format(f)))
-    for f in fichiers_bz2] # on regarde s'il y a des fichiers média associés
-    return render(request,"administrateur/sauvegardes.html", {'sauvegardes': zip(fichiers_bz2,fichiers_xz)})
+    """Liste des sauvegardes, création, import, réglage de conservation"""
+    return sauvegardes.page(request)
 
 @ip_filter
-def sauvegarde_bdd(request, media):
-    """Effectue une sauvegarde de la base de données et renvoie sur les pages des sauvegardes
-    le paramètre media indique si l'on doit inclure (1) ou pas (0) les fichiers media"""
-    if not GESTION_ADMIN_BDD:
-        return HttpResponseForbidden("Vous n'avez pas les droits suffisants pour accéder à cette page")
-    command = Backup()
-    try:
-        taille, comp = command.json_backup()
-        messages.success(request, "sauvegarde de la base de données effectuée avec succès, taille:{} octets, taux de compression: {:.02f}".format(taille, comp))
-    except Exception as e:
-        messages.error(request, str(e))
-    if media == "1":
-        try:
-            taille, comp = command.media_backup()
-            messages.success(request, "sauvegarde des fichiers média effectuée avec succès, taille:{} octets, taux de compression: {}".format(taille, comp))
-        except Exception as e:
-            messages.error(request, str(e))
-    return redirect('gestion_sauvebdd')
+def sauvegarde_creer(request):
+    return sauvegardes.creer(request)
 
 @ip_filter
-def suppr_sauvegarde(request, date):
-    """supprime la sauvegarde de date indiquée et renvoie la page sur les différentes sauvegardes"""
-    if not GESTION_ADMIN_BDD:
-        return HttpResponseForbidden("Vous n'avez pas les droits suffisants pour accéder à cette page")
-    try:
-        fichier_bz2 = os.path.join(BACKUP_ROOT,"ecolle_{}.json.bz2".format(date))
-        os.remove(fichier_bz2)
-    except Exception as e:
-        messages.error(request, "Erreur dans la suppression de la sauvegarde de la Base de données: {}".format(e))
-    try:
-        fichier_xz = os.path.join(BACKUP_ROOT,"ecolle_{}.json.bz2".format(date))
-        if os.path.isfile(fichier_xz):
-            os.remove(fichier_xz)
-    except Exception as e:
-        messages.error(request, "Erreur dans la suppression de la sauvegarde des fichiers : {}".format(e))
-    return redirect('gestion_sauvebdd')
+def sauvegarde_importer(request):
+    return sauvegardes.importer(request)
 
 @ip_filter
-def restaure_sauvegarde(request, date):
-    """renvoie la page de restauration de la sauvegarde de la date indiquée"""
-    if not GESTION_ADMIN_BDD:
-        return HttpResponseForbidden("Vous n'avez pas les droits suffisants pour accéder à cette page")
-    return render(request, "administrateur/restaure_sauvegarde.html", {'date': date})
+def sauvegarde_conservation(request):
+    return sauvegardes.conservation(request)
 
 @ip_filter
-def restaure_sauvegarde_confirm(request, date, choix):
-    """restaure le système à la sauvegarde en question, selon le choix fait concernant les fichiers média"""
-    if not GESTION_ADMIN_BDD:
-        return HttpResponseForbidden("Vous n'avez pas les droits suffisants pour accéder à cette page")
-    command = Restore()
-    fichier_bz2 = os.path.join(BACKUP_ROOT,"ecolle_{}.json.bz2".format(date))
-    fichier_xz = os.path.join(BACKUP_ROOT,"ecolle_{}.json.bz2".format(date))
-    try:
-        command.gere_media(fichier_xz, choix)
-    except Exception as e:
-        messages.error(request, str(e))
-    try:
-        command.gere_json(fichier_bz2)
-    except Exception as e:
-        messages.error(request, str(e))
+def sauvegarde_telecharger(request, ident, quoi):
+    return sauvegardes.telecharger(request, ident, quoi)
+
+@ip_filter
+def sauvegarde_supprimer(request, ident):
+    return sauvegardes.supprimer(request, ident)
+
+@ip_filter
+def sauvegarde_restaurer(request, ident):
+    return sauvegardes.restaurer(request, ident)
+
+@ip_filter
+def sauvegarde_ancienne_adresse(request, ident=None, *args):
+    """Anciennes adresses (actions par lien GET) : plus aucune action, retour à la liste, ou à la
+    page de restauration de la sauvegarde visée"""
+    if ident and request.resolver_match.url_name == "restaure_sauvegarde":
+        return redirect("restaurer_sauvegarde", ident)
     return redirect("gestion_sauvebdd")

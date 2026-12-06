@@ -81,7 +81,8 @@ garder cette langue.
     (totaux par catégorie, regroupements, exports), ramassages (fichiers, anciennes adresses,
     suppression du dernier seulement), notes par colleur ; `test_groupes` : groupes de colle
     (droits des professeurs et du secrétariat, carte, glisser-déposer, semestres, rapprochement des
-    noms et import).
+    noms et import) ; `test_sauvegardes` : sauvegarde, import, conservation et restauration
+    (dossiers temporaires, encodage ASCII simulé, échec sans perte, ancien format).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -307,6 +308,13 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   `0036_colleprevue_decalagegroupes`, `0037_colleur_preferences`, `0038_colleur_derniere_matiere`,
   `0039_colleprevue_fictifs`) n'existent pas dans le dépôt d'origine. Si celui-ci ajoute
   un jour ses propres `0034_…`, il faudra une migration de fusion.
+- Sauvegardes (lot 5f) : tout passe par `accueil/sauvegardes.py` (page de l'administrateur et
+  commandes `backup` / `restore`). La base est sauvegardée par `dumpdata` (toutes les applications
+  sauf `auth`, `contenttypes`, `sessions` : une nouvelle table est donc incluse d'office) et
+  restaurée dans **une seule transaction**, vidée par `sql_flush` et jamais par l'ORM (les
+  signaux `post_delete` effaceraient les fichiers de `media/`). Un signal `post_save` qui touche à
+  des fichiers doit ignorer `raw` (chargement d'une sauvegarde). Le réglage de conservation est
+  dans `backup/reglages.json`, pas dans la base.
 - `accueil/management/commands/nouvelle_annee.py` vide les tables en **SQL brut** : toute nouvelle
   table liée à `Semaine`, `Note`, `Colle`… doit y être ajoutée (trois variantes : PostgreSQL,
   MySQL, SQLite), avant les tables qu'elle référence.

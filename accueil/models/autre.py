@@ -144,6 +144,8 @@ def programme_post_delete_function(sender, instance, **kwargs):
 
 @receiver(post_save, sender=Programme) # après une sauvegarde/modification de programme
 def programme_post_save_function(sender, instance, **kwargs):
+    if kwargs.get("raw"):  # chargement d'une sauvegarde : les miniatures viennent de son archive
+        return
     try:
         nomfichier=instance.fichier.name # on récupère le nom du fichier joint
         if IMAGEMAGICK and nomfichier: # si le fichier existe et qu'on fait des mini images
@@ -157,6 +159,8 @@ def programme_post_save_function(sender, instance, **kwargs):
 
 @receiver(post_save, sender=Eleve)
 def eleve_post_save_function(sender, instance, **kwargs):
+    if kwargs.get("raw"):  # chargement d'une sauvegarde : photos déjà retaillées
+        return
     if instance.photo and os.path.isfile(os.path.join(MEDIA_ROOT,instance.photo.name)):  # si il y a une photo
         image=Image.open(os.path.join(MEDIA_ROOT,instance.photo.name))
         taille=image.size

@@ -585,9 +585,8 @@ l'agenda), `tests/test_prevues.py` (élèves fictifs).
 
 ## 23. Gestion par l'administrateur (lot 5, commits « Lot 5a » à « Lot 5d »)
 
-Restent hérités, à la demande du propriétaire : configuration, sauvegardes (avec un bug de
-restauration des fichiers noté dans [chantier-interface.md](chantier-interface.md), lot 5) et
-nouvelle année.
+Restent hérités, à la demande du propriétaire : configuration et nouvelle année. Les sauvegardes
+ont été reprises au lot 5f (section 26).
 
 - **Pages « liste + marge »** (5a) : classes, matières, établissements, semaines de colle, jours
   fériés. Tableau ajusté à droite, carte d'ajout dans une marge à gauche ; le crayon d'une ligne
@@ -763,6 +762,70 @@ Aucune donnée ni migration modifiée.
 
 Tests : `tests/test_groupes.py` (droits des quatre profils, formulaire, glisser-déposer,
 suppression, semestres, exports, rapprochement des noms, import CSV / Excel).
+
+## 26. Sauvegardes et restauration (lot 5f, commit « Lot 5f : sauvegardes et restauration réparées »)
+
+Analyse préalable (reproduite sur une copie de la base) : les deux fonctions étaient cassées.
+
+- **Sauvegarde depuis la page web impossible en production** (« 'ascii' codec can't encode
+  character '\xe9' ») : `dumpdata` ouvre son fichier de sortie sans préciser d'encodage, donc dans
+  celui du système ; Apache démarre en `LANG=C`, c'est-à-dire en ASCII, et le premier « é » de la
+  base fait échouer l'écriture. En ligne de commande (`manage.py backup`, terminal en UTF-8), ça
+  marchait. Le fichier temporaire `backup/ecolle.json` restait sur place, le `.json.bz2` était
+  compressé deux fois et une seconde sauvegarde du même jour écrasait la première.
+- **Restauration dangereuse** : la page passait le fichier de la base au lieu de l'archive des
+  fichiers ; avec « effacer et remplacer », les photos et documents étaient effacés, puis
+  l'extraction échouait (message `UnboundLocalError`). Surtout, la base était vidée puis
+  rechargée en deux étapes séparées : si le rechargement échouait (sauvegarde d'une autre version,
+  fichier abîmé), l'erreur n'était écrite nulle part de visible et **la base restait vide**, compte
+  administrateur compris. La suppression laissait l'archive des fichiers ; restaurer et supprimer
+  se faisaient par simple lien.
+
+Ce qui a été fait :
+
+- **Logique commune** `accueil/sauvegardes.py`, utilisée par la page et par les commandes
+  `manage.py backup [--media]` et `manage.py restore` (toujours interactive) :
+  - sauvegarde écrite en UTF-8 explicite, directement dans le `.json.bz2` (une seule compression,
+    lisible par `bunzip2` ou `loaddata`), sous un nom provisoire renommé à la fin : rien ne reste
+    si elle échoue ;
+  - identifiant horodaté (`ecolle_2026-12-06_14-30-05.json.bz2`, `ecolle-media_….tar.xz`) et fiche
+    `ecolle_….info.json` (origine, version d'e-colle, migrations appliquées, nombre d'élèves,
+    colleurs et notes) ; les sauvegardes de la version d'origine (date seule, pas de fiche, bz2
+    dans bz2) restent lisibles et restaurables ;
+  - **restauration** : la sauvegarde est lue et vérifiée en entier (modèles et champs connus,
+    présence du compte `admin`), l'archive des fichiers est contrôlée (fichiers et dossiers
+    ordinaires seulement, ni chemin absolu, ni `..`, ni lien) et extraite dans un dossier
+    temporaire ; une **sauvegarde de sécurité** de l'état actuel est faite ; la base est vidée
+    (`sql_flush`, en SQL : les signaux `post_delete` de l'ORM effaceraient les fichiers) et
+    rechargée (`loaddata`) **dans une seule transaction** ; enfin les fichiers sont remplacés ou
+    ajoutés. Les tables `auth`, `contenttypes` et `sessions` ne sont ni sauvegardées ni vidées ;
+    les sessions sont supprimées, sauf celle de l'administrateur qui restaure (il voit le
+    résultat) ;
+  - signaux `post_save` d'`Eleve` et de `Programme` ignorés pendant un chargement (`raw`) ;
+  - **conservation** : réglage « Garder seulement les N dernières sauvegardes » (activé, 10 par
+    défaut), rangé dans `backup/reglages.json` (pas dans la base : une restauration ne le change
+    pas), appliqué après chaque nouvelle sauvegarde (manuelle, de sécurité, importée ou en ligne
+    de commande), sans jamais supprimer celle qu'on vient de restaurer.
+- **Page** `administrateur/sauvegardes.py` (vues décorées dans `administrateur/views.py`),
+  gabarits `sauvegardes.html` et `restaure_sauvegarde.html` réécrits, `sauve_bdd.js` remplacé par
+  `sauvegardes.js` (bouton occupé pendant les opérations longues) :
+  - marge : nouvelle sauvegarde (case « Inclure les fichiers déposés »), **import** d'une
+    sauvegarde depuis l'ordinateur (base `.json.bz2` ou `.json`, archive `.tar.xz` facultative :
+    vérifiée puis ajoutée à la liste, à restaurer ensuite), réglage de conservation ;
+  - liste : date et heure, origine (manuelle, ligne de commande, sécurité, importée), contenu et
+    tailles, version (signalée si plus récente que celle du serveur), **téléchargement** de la base
+    et des fichiers, restauration, suppression (POST, confirmation ; supprime base, archive et
+    fiche) ; espace occupé et effet du réglage de conservation ;
+  - page de restauration : résumé de la sauvegarde, choix pour les fichiers déposés (seulement si
+    l'archive existe), étapes expliquées, confirmation ; erreurs en clair (« La base n'a pas été
+    modifiée ») ;
+  - anciennes adresses (liens GET) redirigées vers la liste sans rien faire ; accès toujours
+    réservé à l'administrateur (filtre IP) et à `GESTION_ADMIN_BDD`.
+
+Tests : `tests/test_sauvegardes.py` (encodage ASCII simulé, format, échec sans fichier restant,
+aller-retour complet, base intacte après un échec de chargement, sauvegarde incompatible refusée
+avant toute modification, ancien format, archive piégée, fusion des fichiers, import, conservation,
+téléchargement, suppression, anciennes adresses, commandes).
 
 ## Migrations ajoutées
 

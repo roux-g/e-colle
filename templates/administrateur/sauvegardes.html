@@ -1,27 +1,137 @@
-{% extends 'administrateur/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
 {% load customfilter %}
+{% comment %}
+Sauvegardes de la base et des fichiers déposés (administrateur/sauvegardes.py, accueil/sauvegardes.py).
+Marge à gauche : nouvelle sauvegarde, import depuis l'ordinateur, réglage de conservation ; à droite,
+la liste (télécharger, restaurer, supprimer). Opérations longues : bouton occupé (sauvegardes.js).
+{% endcomment %}
+{% block title %}Sauvegardes · e-colle{% endblock %}
 {% block body %}
-<table class="accueil"><tr><td>Sauvegardes de la base de données et des fichiers média</td></tr></table>
-<table class="accueil" ><tr><td id="sauve_bdd" ><a href="{% url 'sauvegarde_bdd' 0 %}">Effectuer une nouvelle sauvegarde de la base de données</a></td></tr></table>
-<table class="tableausimple" id="suppr">
-	<tr class="entete">
-		<td>Date de la sauvegarde</td>
-		<td>fichiers médias</td>
-		<td>supprimer</td>
-		<td>restaurer e-colle à cette sauvegarde</td>
-	</tr>
-	{% for date, media in sauvegardes %}
-	<tr>
-		<td>{{date|fromiso}}</td>
-		{% if media %}<td style="color:green;">✓</td>{% else %}<td style="color:red;">❌</td>{% endif %}
-		<td><a class="bouton" href="{% url 'suppr_sauvegarde' date %}">Supprimer</a></td>
-		<td><a class="bouton" href="{% url 'restaure_sauvegarde' date %}">restaurer</a></td>
-	</tr>
-	{% endfor %}
-</table>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_admin' %}">Administration</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Sauvegardes</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Sauvegardes</h1>
+		<p class="ec-sous-titre">Base de données et fichiers déposés, rangés sur le serveur : téléchargez régulièrement une sauvegarde pour en garder une copie ailleurs.</p>
+	</div>
+</div>
+
+<div class="row g-4 align-items-start">
+	<aside class="col-lg-auto ec-gestion-marge" aria-label="Nouvelle sauvegarde, import et conservation">
+		<div class="ec-notes-cote d-flex flex-column gap-3">
+			<section class="card ec-carte-formulaire">
+				<div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-plus-circle me-2"></i>Nouvelle sauvegarde</h2></div>
+				<div class="card-body">
+					<form method="post" action="{% url 'creer_sauvegarde' %}" data-ec-occupe>
+						{% csrf_token %}
+						{{ creation }}
+						<button type="submit" class="btn btn-primary"><span class="spinner-border spinner-border-sm ec-indicateur" aria-hidden="true"></span><i class="bi bi-archive"></i>Sauvegarder maintenant</button>
+					</form>
+				</div>
+			</section>
+
+			<section class="card ec-carte-formulaire">
+				<div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-upload me-2"></i>Importer une sauvegarde</h2></div>
+				<div class="card-body">
+					<p class="small text-body-secondary">Une sauvegarde téléchargée auparavant (depuis ce serveur ou un autre). Elle est vérifiée puis ajoutée à la liste, sans rien modifier : vous la restaurerez ensuite.</p>
+					<form method="post" action="{% url 'importer_sauvegarde' %}" enctype="multipart/form-data" data-ec-occupe>
+						{% csrf_token %}
+						{{ import_form }}
+						<button type="submit" class="btn btn-outline-primary"><span class="spinner-border spinner-border-sm ec-indicateur" aria-hidden="true"></span><i class="bi bi-upload"></i>Importer</button>
+					</form>
+				</div>
+			</section>
+
+			<section class="card ec-carte-formulaire">
+				<div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-clock-history me-2"></i>Conservation</h2></div>
+				<div class="card-body">
+					<form method="post" action="{% url 'conservation_sauvegardes' %}">
+						{% csrf_token %}
+						<div class="form-check d-flex align-items-center flex-wrap gap-2 mb-2">
+							<input class="form-check-input mt-0" type="checkbox" name="limiter" id="id_limiter"{% if regle.limiter %} checked{% endif %}>
+							<label class="form-check-label" for="id_limiter">Garder seulement les</label>
+							<label class="visually-hidden" for="id_nombre">Nombre de sauvegardes à garder</label>
+							<input type="number" name="nombre" id="id_nombre" min="1" max="999" required value="{{ regle.nombre }}" class="form-control form-control-sm ec-nombre-court">
+							<span>dernières sauvegardes</span>
+						</div>
+						<p class="form-text mt-0">Les plus anciennes sont supprimées après chaque nouvelle sauvegarde (y compris celles de sécurité et les importées).</p>
+						<button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-check-lg"></i>Enregistrer</button>
+					</form>
+				</div>
+			</section>
+		</div>
+	</aside>
+
+	<div class="col-lg ec-gestion-colonne">
+		{% if sauvegardes %}
+		<div class="ec-notes-cadre ec-cadre-ajuste">
+			<table class="table table-hover align-middle mb-0 ec-tableau-notes ec-tableau-gestion">
+				<thead>
+					<tr>
+						<th scope="col">Date <span class="badge rounded-pill text-bg-secondary ms-1">{{ sauvegardes|length }}</span></th>
+						<th scope="col">Contenu</th>
+						<th scope="col">Version</th>
+						<th scope="col"><span class="visually-hidden">Actions</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for s in sauvegardes %}
+					<tr>
+						<td>
+							<span class="text-nowrap">{{ s.date|date:"l j F Y" }}</span>
+							{% if s.heure_connue %}<span class="text-nowrap">à {{ s.date|time:"H:i" }}</span>{% endif %}
+							{% if s.origine %}<br><span class="badge {% if s.info.origine == 'securite' %}text-bg-warning{% elif s.info.origine == 'importee' %}text-bg-info{% else %}text-bg-light border{% endif %}"
+								{% if s.info.origine == 'securite' %}title="Faite automatiquement avant une restauration"{% elif s.info.nom_origine %}title="Fichier importé : {{ s.info.nom_origine }}"{% endif %}>{{ s.origine }}</span>{% endif %}
+						</td>
+						<td>
+							<span class="text-nowrap"><i class="bi bi-database me-1" aria-hidden="true"></i>Base <span class="text-body-secondary">({{ s.taille_base|filesizeformat }})</span></span>
+							{% if s.a_fichiers %}<br><span class="text-nowrap"><i class="bi bi-folder2 me-1" aria-hidden="true"></i>Fichiers <span class="text-body-secondary">({{ s.taille_fichiers|filesizeformat }})</span></span>{% endif %}
+							{% if s.info.resume %}<br><small class="text-body-secondary text-nowrap">{{ s.info.resume.eleves }} élèves, {{ s.info.resume.colleurs }} colleurs, {{ s.info.resume.notes }} notes</small>{% endif %}
+						</td>
+						<td class="text-nowrap">
+							{% if s.info.version %}{{ s.info.version }}{% else %}<span class="text-body-secondary">inconnue</span>{% endif %}
+							{% if s.recente %}<br><span class="badge text-bg-danger" title="Faite par une version d'e-colle plus récente que celle-ci ({{ version }})">plus récente</span>{% endif %}
+						</td>
+						<td class="ec-cellule-actions">
+							<div class="d-flex flex-nowrap align-items-center gap-1 justify-content-end">
+								{% if s.a_fichiers %}
+								<div class="dropdown">
+									<button class="btn btn-sm ec-bouton-icone dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Télécharger"><i class="bi bi-download me-0"></i><span class="visually-hidden">Télécharger la sauvegarde {{ s.libelle }}</span></button>
+									<ul class="dropdown-menu dropdown-menu-end">
+										<li><a class="dropdown-item" href="{% url 'telecharger_sauvegarde' s.ident 'base' %}"><i class="bi bi-database me-2"></i>Base ({{ s.taille_base|filesizeformat }})</a></li>
+										<li><a class="dropdown-item" href="{% url 'telecharger_sauvegarde' s.ident 'fichiers' %}"><i class="bi bi-folder2 me-2"></i>Fichiers ({{ s.taille_fichiers|filesizeformat }})</a></li>
+									</ul>
+								</div>
+								{% else %}
+								<a class="btn btn-sm ec-bouton-icone" href="{% url 'telecharger_sauvegarde' s.ident 'base' %}" title="Télécharger"><i class="bi bi-download me-0"></i><span class="visually-hidden">Télécharger la sauvegarde {{ s.libelle }}</span></a>
+								{% endif %}
+								<a class="btn btn-sm btn-outline-danger" href="{% url 'restaurer_sauvegarde' s.ident %}"><i class="bi bi-arrow-counterclockwise"></i>Restaurer</a>
+								<form method="post" action="{% url 'supprimer_sauvegarde' s.ident %}"
+									data-ec-confirmer="Supprimer définitivement la sauvegarde {{ s.libelle }}{% if s.a_fichiers %} (base et fichiers){% endif %} ?" data-ec-confirmer-bouton="Supprimer">
+									{% csrf_token %}
+									<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-danger" title="Supprimer"><i class="bi bi-trash me-0"></i><span class="visually-hidden">Supprimer la sauvegarde {{ s.libelle }}</span></button>
+								</form>
+							</div>
+						</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+		<p class="small text-body-secondary text-center mt-2 mb-0">
+			Espace occupé : {{ total|filesizeformat }}.
+			{% if a_supprimer %}Avec le réglage de conservation, la prochaine sauvegarde supprimera {% if a_supprimer == 1 %}la plus ancienne{% else %}les {{ a_supprimer }} plus anciennes{% endif %}.{% endif %}
+		</p>
+		{% else %}
+		<p class="text-body-secondary">Aucune sauvegarde pour l'instant : créez-en une avec le bouton « Sauvegarder maintenant ».</p>
+		{% endif %}
+	</div>
+</div>
 {% endblock %}
 {% block javascript %}
-<script type="text/javascript" src="{% static 'javascript/suppression.js' %}"></script>
-<script type="text/javascript" src="{% static 'javascript/sauve_bdd.js' %}"></script>
+<script src="{% static_v 'javascript/sauvegardes.js' %}"></script>
 {% endblock %}

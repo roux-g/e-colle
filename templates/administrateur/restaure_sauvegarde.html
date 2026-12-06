@@ -1,19 +1,76 @@
-{% extends 'administrateur/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
 {% load customfilter %}
+{% comment %}Restauration d'une sauvegarde (administrateur/sauvegardes.py, restaurer) : résumé, conséquences, choix pour les fichiers déposés, confirmation.{% endcomment %}
+{% block title %}Restaurer une sauvegarde · e-colle{% endblock %}
 {% block body %}
-<table class="accueil"><tr><td>restauration de la sauvegarde du {{date|fromiso}}</td></tr></table>
-<table class="tableausimple" id="suppr">
-	<tr class="entete">
-		<td colspan="3">restauration des fichiers média</td>
-	</tr>
-	<tr>
-		<td><a href="{% url 'restaure_sauvegarde_confirm' date 1 %}">Ne rien faire</a></td>
-		<td><a href="{% url 'restaure_sauvegarde_confirm' date 2 %}">Effacer ceux actuellements présent pour les remplacer par ceux de la sauvegarde</a></td>
-		<td><a href="{% url 'restaure_sauvegarde_confirm' date 3 %}">Fusionner ceux actuellement présents et ceux de la sauvegarde (en écrasant les doublons)</a></td>
-	</tr>
-	<tr><td colspan="3">La restauration à une sauvegarde antérieure prend du temps, soyez patient une fois que vous avez cliqué <br/>
-	Une fois la restauration terminée, vous serez déconnecté(e)</td></tr>
-</table>
-<table class="accueil"><tr><td><a href="{% url 'gestion_sauvebdd' %}">Annuler</a></td></tr></table>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_admin' %}">Administration</a></li>
+		<li class="breadcrumb-item"><a href="{% url 'gestion_sauvebdd' %}">Sauvegardes</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Restaurer</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Restaurer la sauvegarde {{ s.libelle }}</h1>
+		<p class="ec-sous-titre">Toute la base actuelle sera remplacée par le contenu de cette sauvegarde.</p>
+	</div>
+</div>
+
+<div class="row g-4">
+	<div class="col-lg-7 col-xl-6">
+		{% if recente %}
+		<div class="alert alert-danger" role="alert">
+			<i class="bi bi-exclamation-octagon me-2"></i>Cette sauvegarde a été faite par une version d'e-colle plus récente ({{ s.info.version }}) que celle-ci ({{ version }}) : sa restauration échouera probablement. Dans ce cas, rien ne sera modifié.
+		</div>
+		{% endif %}
+		<section class="card ec-carte-formulaire">
+			<div class="card-body">
+				<form method="post" data-ec-occupe
+					data-ec-confirmer="Remplacer toute la base actuelle par la sauvegarde {{ s.libelle }} ? Les modifications faites depuis seront perdues (une sauvegarde de sécurité de l'état actuel est faite juste avant)."
+					data-ec-confirmer-bouton="Restaurer">
+					{% csrf_token %}
+					{% if s.a_fichiers %}
+					{{ form }}
+					{% else %}
+					<p class="text-body-secondary"><i class="bi bi-info-circle me-2"></i>Cette sauvegarde ne contient pas les fichiers déposés (photos, documents) : les fichiers actuels ne seront pas modifiés.</p>
+					{% endif %}
+					<div class="d-flex flex-wrap gap-2">
+						<button type="submit" class="btn btn-danger"><span class="spinner-border spinner-border-sm ec-indicateur" aria-hidden="true"></span><i class="bi bi-arrow-counterclockwise"></i>Restaurer cette sauvegarde</button>
+						<a class="btn btn-outline-secondary" href="{% url 'gestion_sauvebdd' %}">Annuler</a>
+					</div>
+				</form>
+			</div>
+		</section>
+	</div>
+	<div class="col-lg-5 col-xl-6">
+		<section class="card mb-3">
+			<div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-archive me-2"></i>La sauvegarde</h2></div>
+			<div class="card-body small">
+				<dl class="row mb-0">
+					<dt class="col-5">Date</dt><dd class="col-7">{{ s.date|date:"l j F Y" }}{% if s.heure_connue %} à {{ s.date|time:"H:i" }}{% endif %}</dd>
+					{% if s.origine %}<dt class="col-5">Origine</dt><dd class="col-7">{{ s.origine }}{% if s.info.nom_origine %} ({{ s.info.nom_origine }}){% endif %}</dd>{% endif %}
+					<dt class="col-5">Version d'e-colle</dt><dd class="col-7">{{ s.info.version|default:"inconnue" }}</dd>
+					{% if s.info.resume %}<dt class="col-5">Contenu</dt><dd class="col-7">{{ s.info.resume.eleves }} élèves, {{ s.info.resume.colleurs }} colleurs, {{ s.info.resume.notes }} notes</dd>{% endif %}
+					<dt class="col-5">Taille</dt><dd class="col-7 mb-0">base {{ s.taille_base|filesizeformat }}{% if s.a_fichiers %}, fichiers {{ s.taille_fichiers|filesizeformat }}{% endif %}</dd>
+				</dl>
+			</div>
+		</section>
+		<section class="card">
+			<div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-list-ol me-2"></i>Ce qui va se passer</h2></div>
+			<div class="card-body small">
+				<ol class="mb-0 ps-3">
+					<li>La sauvegarde est lue et vérifiée en entier : si elle ne convient pas, rien n'est modifié.</li>
+					<li>Une <strong>sauvegarde de sécurité</strong> de l'état actuel est faite (elle apparaîtra en tête de la liste), pour pouvoir revenir en arrière.</li>
+					<li>La base est remplacée en une seule opération : comptes, notes, colloscope, messages… Tout ce qui a été saisi depuis la date de la sauvegarde est perdu. En cas d'erreur, la base reste telle qu'elle était.</li>
+					<li>Les autres utilisateurs sont déconnectés.</li>
+				</ol>
+				<p class="mt-2 mb-0 text-body-secondary">L'opération peut prendre un moment : ne fermez pas la page.</p>
+			</div>
+		</section>
+	</div>
+</div>
+{% endblock %}
+{% block javascript %}
+<script src="{% static_v 'javascript/sauvegardes.js' %}"></script>
 {% endblock %}

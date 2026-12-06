@@ -140,6 +140,9 @@ sudo -u postgres psql e-colle < ~/e-colle-avant-maj.sql
 sudo service apache2 reload
 ```
 
+Ne pas utiliser pour cela une sauvegarde faite par la nouvelle version : l'ancienne ne sait pas
+la lire et viderait la base avant d'échouer.
+
 Attention : si le retour a lieu après plusieurs jours d'utilisation, les notes saisies entre-temps
 sont perdues. Il faut donc vérifier soigneusement juste après la bascule.
 
@@ -312,6 +315,25 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   cochant « Groupes différents au second semestre », les groupes du premier semestre sont recopiés
   au second s'il est vide. Le secrétariat n'y a toujours accès que si l'administrateur l'autorise
   dans la configuration (« Modification des groupes par le secrétariat »).
+- **Sauvegardes** (rien d'obligatoire sur le serveur, données inchangées) : la sauvegarde depuis
+  la page de l'administrateur fonctionne de nouveau (elle échouait avec une erreur d'encodage
+  ASCII) et la restauration est sûre (vérification complète, sauvegarde de sécurité automatique,
+  base rechargée en une seule opération qui s'annule en cas d'erreur ; l'ancienne pouvait effacer
+  les fichiers déposés ou laisser la base vide). Nouveautés : téléchargement des sauvegardes,
+  import d'une sauvegarde depuis l'ordinateur, réglage « Garder seulement les N dernières
+  sauvegardes ». Points d'attention :
+  - ce réglage est **activé par défaut (10)** : à la première sauvegarde faite avec la nouvelle
+    version, les sauvegardes au-delà des 10 plus récentes du dossier `backup/` sont supprimées.
+    Télécharger d'abord celles à garder, ou décocher le réglage sur la page ;
+  - les anciennes sauvegardes (`ecolle_<date>.json.bz2`) restent lisibles et restaurables ; en
+    revanche, une sauvegarde faite par la nouvelle version **ne doit pas être restaurée par
+    l'ancienne** (format et colonnes différents) : pour revenir en arrière, utiliser la sauvegarde
+    native de la base (section 3) ;
+  - supprimer le fichier `backup/ecolle.json` s'il existe : reste d'une sauvegarde échouée (il
+    contient une partie des données) ;
+  - recommandé (sans effet obligatoire) : ajouter `lang='fr_FR.UTF-8' locale='fr_FR.UTF-8'` à la
+    ligne `WSGIDaemonProcess` de `/etc/apache2/sites-available/e-colle.conf` (locale à générer au
+    besoin : `sudo dpkg-reconfigure locales`), pour que Python n'utilise plus l'ASCII sous Apache.
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
   installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).
   Les commandes `manage.py` fonctionnent maintenant depuis n'importe quel dossier.
