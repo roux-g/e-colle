@@ -6,6 +6,6 @@ renvoyée seule par htmx avec une coche après l'enregistrement.
 	{% csrf_token %}
 	<input type="hidden" name="contexte" value="agenda">
 	<label class="ec-agenda-nom" for="agenda-note-{{ note.pk }}">{{ nom }}</label>
-	<input type="text" id="agenda-note-{{ note.pk }}" name="note" value="{{ texte }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="n.n" data-ec-note data-ec-note-seule>
+	<input type="text" id="agenda-note-{{ note.pk }}" name="note" value="{{ texte }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5" placeholder="n.n" data-ec-note data-ec-note-seule>
 	{% if enregistre %}<i class="bi bi-check-lg ec-coche" aria-hidden="true"></i><span class="visually-hidden" role="status">Note enregistrée</span>{% endif %}
 </form>

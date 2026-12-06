@@ -137,11 +137,11 @@ durée que 20 min, declaration.individuelle) : pas de bloc « groupe », un seul
 	{% endif %}
 
 	<div class="ec-barre-actions">
-		<a class="btn btn-outline-secondary" href="{% url 'note_colleur' classe.pk %}">Annuler</a>
+		<a class="btn btn-outline-secondary" href="{% url 'note_colleur' classe.pk %}" title="Annuler"><i class="bi bi-x-lg me-0 d-sm-none" aria-hidden="true"></i><span class="d-none d-sm-inline">Annuler</span><span class="visually-hidden d-sm-none">Annuler</span></a>
 		<span class="ms-auto d-none d-sm-inline small text-body-secondary" data-ec-js>Ctrl + Entrée : enregistrer</span>
 		{% if not modification %}
 		<button type="submit" name="suivante" value="1" class="btn btn-outline-primary">
-			<span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-plus-lg"></i>Enregistrer et saisir la suivante
+			<span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-plus-lg"></i><span class="d-none d-sm-inline">Enregistrer et saisir la suivante</span><span class="d-sm-none">Suivante</span>
 		</button>
 		{% endif %}
 		<button type="submit" class="btn btn-primary" data-ec-enregistrer>

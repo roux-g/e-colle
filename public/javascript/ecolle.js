@@ -9,7 +9,8 @@
    8. Sélecteur de semaine : .ec-semaine (partials/semaine.html)
    9. Choix de la matière courante d'un colleur (partials/choix_matiere.html)
    10. Widgets : palette de couleurs, menu de cases (accueil/widgets.py)
-   11. Marges collantes plus hautes que l'écran (.ec-notes-cote, .ec-compte-cote) */
+   11. Marges collantes plus hautes que l'écran (.ec-notes-cote, .ec-compte-cote)
+   12. Notes au toucher : boutons « n.n » et « Abs » sous le champ de note (input[data-ec-note]) */
 (function () {
 	'use strict';
 
@@ -666,4 +667,112 @@
 	chercherMarges();
 	window.addEventListener('resize', placerMarges);
 	document.addEventListener('htmx:afterSettle', chercherMarges);
+
+	/* ---------- 12. Notes au toucher ----------
+	   Le clavier numérique d'un téléphone (inputmode="numeric") n'a pas de lettres : les touches
+	   « a » (Abs) et « n » (n.n) du tableau des notes et de l'agenda y sont inaccessibles. Sur un écran
+	   tactile, deux boutons « n.n » et « Abs » s'affichent donc sous le champ de note qui a le focus
+	   (input[data-ec-note]). Ils ne prennent pas le focus (le clavier reste ouvert) : la valeur est
+	   écrite, puis l'événement change déclenche l'enregistrement s'il y en a un (hx-trigger="change"),
+	   comme après une saisie. Après un échange htmx, le champ garde le focus s'il a un identifiant. */
+	var tactile = window.matchMedia('(hover: none) and (pointer: coarse)');
+	var choixNote = null, champNote = null;
+
+	function creerChoixNote() {
+		choixNote = document.createElement('div');
+		choixNote.className = 'ec-choix-note btn-group';
+		choixNote.setAttribute('role', 'group');
+		choixNote.setAttribute('aria-label', 'Note particulière');
+		choixNote.hidden = true;
+		[['n.n', 'Non noté'], ['Abs', 'Absent']].forEach(function (choix) {
+			var bouton = document.createElement('button');
+			bouton.type = 'button';
+			bouton.className = 'btn btn-outline-secondary';
+			bouton.textContent = choix[0];
+			bouton.title = choix[1];
+			bouton.tabIndex = -1;
+			bouton.dataset.valeur = choix[0];
+			choixNote.appendChild(bouton);
+		});
+		// un appui ne doit pas retirer le focus du champ (le clavier se refermerait)
+		choixNote.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+		choixNote.addEventListener('mousedown', function (e) { e.preventDefault(); });
+		choixNote.addEventListener('click', function (e) {
+			var bouton = e.target.closest('button');
+			var champ = champNote;
+			if (!bouton || !champ || !champ.isConnected) {
+				return;
+			}
+			champ.value = bouton.dataset.valeur;
+			champ.dispatchEvent(new Event('input', { bubbles: true }));
+			champ.dispatchEvent(new Event('change', { bubbles: true }));
+			if (champ.isConnected && document.activeElement === champ) {
+				champ.select();
+			}
+		});
+		document.body.appendChild(choixNote);
+	}
+
+	function placerChoixNote() {
+		if (!champNote || !champNote.isConnected) {
+			fermerChoixNote();
+			return;
+		}
+		// à gauche du champ, à sa hauteur (sur le nom de l'élève : les notes voisines restent
+		// accessibles) ; sous le champ s'il n'y a pas la place
+		var r = champNote.getBoundingClientRect();
+		choixNote.hidden = false;
+		var largeur = choixNote.offsetWidth, hauteur = choixNote.offsetHeight;
+		var gauche = r.left - largeur - 6, haut = r.top + r.height / 2 - hauteur / 2;
+		if (gauche < 8) {
+			gauche = Math.min(Math.max(8, r.left + r.width / 2 - largeur / 2), document.documentElement.clientWidth - largeur - 8);
+			haut = r.bottom + 4;
+		}
+		choixNote.style.top = (haut + window.scrollY) + 'px';
+		choixNote.style.left = (gauche + window.scrollX) + 'px';
+	}
+
+	function fermerChoixNote() {
+		if (choixNote) {
+			choixNote.hidden = true;
+		}
+		champNote = null;
+	}
+
+	document.addEventListener('focusin', function (e) {
+		if (tactile.matches && e.target.matches && e.target.matches('input[data-ec-note]')) {
+			if (!choixNote) {
+				creerChoixNote();
+			}
+			champNote = e.target;
+			placerChoixNote();
+		} else if (champNote) {
+			fermerChoixNote();
+		}
+	});
+	document.addEventListener('focusout', function (e) {
+		if (champNote && e.target === champNote) {
+			setTimeout(function () {
+				if (champNote && document.activeElement !== champNote) {
+					fermerChoixNote();
+				}
+			}, 0);
+		}
+	});
+	// champ remplacé par htmx (cellule de note) : suivre le nouveau, ou fermer
+	document.addEventListener('htmx:afterSettle', function () {
+		if (!choixNote || choixNote.hidden) {
+			return;
+		}
+		var actif = document.activeElement;
+		if (actif && actif.matches && actif.matches('input[data-ec-note]')) {
+			champNote = actif;
+		}
+		placerChoixNote();
+	});
+	window.addEventListener('resize', function () {
+		if (champNote) {
+			placerChoixNote();
+		}
+	});
 })();

@@ -342,6 +342,14 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
     l'import d'une sauvegarde (et des documents de plus d'1 Mo) ; la relever (par exemple
     `client_max_body_size 500m;`), et allonger `proxy_read_timeout` si une sauvegarde ou une
     restauration dépasse une minute.
+- **Affichage sur téléphone des pages du colleur** (rien à faire sur le serveur, données
+  inchangées) : sur un écran de moins de 768 px, le tableau des notes et l'agenda s'affichent en
+  fiches (une par colle, notes alignées à droite, commentaires du tableau des notes masqués : ils se
+  consultent et se modifient par le crayon de la colle) ; sur un écran tactile, des boutons
+  « n.n » et « Abs » accompagnent le champ de note (le clavier numérique n'a pas de lettres) ; la
+  page des résultats n'affiche que l'élève, son rang et sa moyenne, options repliées. Barre du haut
+  et barre « Enregistrer » sur une seule ligne, flèches et boutons plus grands au doigt. L'agenda de
+  l'élève et les résultats du secrétariat en profitent aussi.
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
   installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).
   Les commandes `manage.py` fonctionnent maintenant depuis n'importe quel dossier.

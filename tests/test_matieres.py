@@ -130,11 +130,13 @@ class MatieresTests(TestAvecDonnees):
         contenu = self.client.get(reverse("note_colleur", args=(self.mpstar.pk,))).content.decode()
         self.assertNotIn('form="ec-matiere-page"', contenu)
         self.assertIn("ec-choix-matiere-seule", contenu)
-        # résultats : matière dans le titre et dans la marge, plus de résumé au-dessus du tableau
+        # résultats : matière dans le titre et dans la marge ; résumé au-dessus du tableau seulement sur
+        # téléphone (options repliées)
         contenu = self.client.get(reverse("resultat_colleur", args=(self.mpsi.pk,))).content.decode()
         self.assertIn("Résultats de MPSI <span class=\"text-nowrap\">(Mathématiques – 20 min)</span>", contenu)
         self.assertIn('form="ec-matiere-page" name="matiere" value="{}"'.format(self.info.pk), contenu)
-        self.assertNotIn("ec-resultats-resume", contenu)
+        self.assertEqual(contenu.count("ec-resultats-resume"), 1)
+        self.assertIn('class="ec-resultats-resume small text-body-secondary d-md-none"', contenu)
 
     # ---------- décompte ----------
 

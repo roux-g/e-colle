@@ -18,7 +18,7 @@ venir : les noms seuls. Le bouton ↗ ouvre la page complète (commentaires, hor
 		<input type="hidden" name="creneau" value="{{ creneau.cle }}">
 		{% for cle, nom, note, texte in creneau.eleves_notes %}
 		<label class="ec-agenda-eleve"><span class="ec-agenda-nom">{{ nom }}</span>
-			<input type="text" name="note-{{ cle }}" value="{{ valeurs|lookup:cle }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="n.n" data-ec-note>
+			<input type="text" name="note-{{ cle }}" value="{{ valeurs|lookup:cle }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5" placeholder="n.n" data-ec-note>
 		</label>
 		{% endfor %}
 		<button type="submit" class="btn btn-sm btn-primary" title="Enregistrer les notes (champ vide : non noté)">

@@ -29,6 +29,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | — | Correctifs et retouches (hors lots) | fait | « Rester connecté, agenda de l'élève, élèves fictifs… » ; case « Rester connecté », agenda de l'élève réécrit (dates sous SQLite), duplication des élèves fictifs (migration `0039`), marge des résultats ajustée, notifications qui ne s'empilent plus |
 | — | Espace du secrétariat (hors lots) | fait (sauf ECTS, colloscopes) | « Secrétariat : récapitulatif, ramassage et notes » ; calculs `secretariat/heures.py` et `secretariat/ramassages.py`. ECTS (pages `mixte/` partagées avec les professeurs) : session dédiée à prévoir |
 | — | Groupes de colle (professeurs et secrétariat, hors lots) | fait | « Groupes de colle : page commune, glisser-déposer et import » ; logique commune `mixte/groupes.py`, glisser-déposer `public/javascript/groupes.js` |
+| — | Affichage sur téléphone (colleur, hors lots) | fait | « Téléphone : notes, agenda et résultats du colleur » ; tableau des notes et agendas en fiches (CSS sur le même HTML), « n.n » / « Abs » au toucher (`ecolle.js` section 12), résultats réduits à Élève / Rang / Moyenne |
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
 | 5 | Gestion par l'administrateur | fait (sauf configuration, nouvelle année) | 5a « Lot 5a : pages « liste + marge »… » ; 5b « Lot 5b : listes des élèves et des colleurs » ; 5c « Lot 5c : ajout, modification et import… » ; 5d « Lot 5d : professeurs des classes et informations d'accueil ». Restes : voir la section du lot 5 |
@@ -55,8 +56,12 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
   ni de modification par simple lien (point M6 de [securite.md](securite.md)).
 - **Adresses** : on peut en créer de nouvelles. Les anciennes adresses encore utiles (favoris,
   liens dans des messages) doivent rediriger vers les nouvelles plutôt que de disparaître.
-- **Mobile** : toujours reporté, mais les pages réécrites utilisent la grille Bootstrap et ne
-  doivent pas être moins lisibles sur téléphone qu'avant.
+- **Téléphone** : les pages réécrites utilisent la grille Bootstrap et doivent rester utilisables
+  sous 768 px. Les pages du colleur ont été adaptées (voir [modernisation.md](modernisation.md),
+  section 27) : un tableau de saisie se replie en fiches par CSS, sur le même HTML ; un tableau de
+  consultation garde ses colonnes essentielles ; un champ de note `input[data-ec-note]` reçoit
+  tout seul les boutons « n.n » / « Abs » au toucher. Vérifier chaque page réécrite en taille
+  téléphone.
 - **Thèmes** : vérifier chaque page en clair et en sombre (les couleurs passent par les variables
   `--ec-*` et `--bs-*`, jamais de couleur codée en dur, sauf celles des matières).
 - **Tests** : compléter `tests/` pour chaque vue réécrite (affichage, envoi valide, envoi refusé,

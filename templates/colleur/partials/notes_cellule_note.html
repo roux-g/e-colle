@@ -1,12 +1,13 @@
 {% comment %}
 Cellule d'une note dans le tableau (notes_tableau.html) : renvoyée seule par htmx après une
 modification de la note (coche si elle a été enregistrée). Sans JavaScript, Entrée envoie le petit
-formulaire et la vue ramène au tableau.
+formulaire et la vue ramène au tableau. L'identifiant du champ permet à htmx de lui rendre le focus
+après l'échange (choix « n.n » / « Abs » au toucher, ecolle.js section 12).
 {% endcomment %}<td class="ec-cellule-note">
 	<form method="post" action="{% url 'notevaleur_colleur' note.pk %}"
 		hx-post="{% url 'notevaleur_colleur' note.pk %}" hx-target="closest td" hx-swap="outerHTML" hx-trigger="change">
 		{% csrf_token %}
-		<input type="text" name="note" value="{{ texte }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" autocomplete="off" maxlength="5"
+		<input type="text" name="note" value="{{ texte }}" id="note-{{ note.pk }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="5"
 			placeholder="n.n" aria-label="Note de {% if note.eleve %}{{ note.eleve.user.first_name|title }} {{ note.eleve.user.last_name|upper }}{% else %}l'élève fictif{% endif %}" data-ec-note>
 		{% if enregistre %}<i class="bi bi-check-lg ec-coche" aria-hidden="true"></i><span class="visually-hidden" role="status">Note enregistrée</span>{% endif %}
 	</form>

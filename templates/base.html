@@ -29,7 +29,7 @@
 			<span class="ec-logo"><i class="bi bi-journal-check"></i></span>
 			<span class="d-flex flex-column lh-1">
 				<span class="ec-brand-nom">e-colle</span>
-				{% with 0|nometab as etab %}{% if etab %}<small class="ec-brand-etab">{{ etab }}</small>{% endif %}{% endwith %}
+				{% with 0|nometab as etab %}{% if etab %}<small class="ec-brand-etab d-none d-sm-block">{{ etab }}</small>{% endif %}{% endwith %}
 			</span>
 		</a>
 		{% if user.is_authenticated %}

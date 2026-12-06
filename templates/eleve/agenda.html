@@ -36,15 +36,13 @@ masquée si aucun programme n'est chargé.
 	<tbody>
 	{% for colle in colles %}
 		<tr class="{% ifchanged colle.numero %}{% if not forloop.first %}ec-debut-semaine{% endif %}{% endifchanged %}{% if colle.jour == aujourdhui %} ec-aujourdhui{% elif colle.jour < aujourdhui %} ec-passee{% endif %}">
-			<td class="text-nowrap"><span class="d-none d-sm-inline">{{ colle.jour|date:"l j F" }}</span><span class="d-sm-none">{{ colle.jour|date:"d/m" }}</span>{% if colle.jour == aujourdhui %} <span class="badge text-bg-primary">aujourd'hui</span>{% endif %}</td>
+			<td class="text-nowrap"><span class="d-none d-sm-inline">{{ colle.jour|date:"l j F" }}</span><span class="d-sm-none">{{ colle.jour|date:"D d/m" }}</span>{% if colle.jour == aujourdhui %} <span class="badge text-bg-primary">aujourd'hui</span>{% endif %}</td>
 			<td class="text-nowrap text-center">{{ colle.heure|heure }}</td>
 			<td class="text-nowrap"><span class="ec-puce" style="background:{{ colle.couleur }}"></span> {{ colle.nom_matiere|title }}</td>
 			<td class="text-nowrap">{{ colle.prenom|title }} {{ colle.nom|upper }}</td>
-			{% if avec_programmes %}<td>
-				{% if colle.fichier %}<a href="{{ colle.fichier|media }}">{{ colle.titre|default:"Programme" }}</a>{% elif colle.titre %}{{ colle.titre }}{% endif %}
-				{% if colle.detail %}<details class="ec-details"><summary>Détails</summary><div class="small">{{ colle.detail|linebreaksbr }}</div></details>{% endif %}
-			</td>{% endif %}
-			<td class="text-center">{{ colle.salle|default_if_none:'' }}</td>
+			{% if avec_programmes %}<td class="ec-agenda-programme">{% if colle.fichier %}<a href="{{ colle.fichier|media }}">{{ colle.titre|default:"Programme" }}</a>{% elif colle.titre %}{{ colle.titre }}{% endif %}{% if colle.detail %}
+				<details class="ec-details"><summary>Détails</summary><div class="small">{{ colle.detail|linebreaksbr }}</div></details>{% endif %}</td>{% endif %}
+			<td class="text-center" data-ec-etiquette="Salle">{{ colle.salle|default_if_none:'' }}</td>
 		</tr>
 	{% endfor %}
 	</tbody>

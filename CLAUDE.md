@@ -16,7 +16,8 @@ garder cette langue.
   changements sans effet sur le schéma réel.
 - Pas de CDN : toute bibliothèque front-end est copiée dans `public/vendor/` (données d'élèves,
   RGPD). Pas d'outil de compilation (pas de Node/npm).
-- Apparence mobile : souhaitée, mais reportée à plus tard (les grands tableaux défilent pour l'instant).
+- Téléphone : les pages du colleur (notes, agenda, résultats, nouvelle colle) sont adaptées ; pour
+  les autres, les grands tableaux défilent encore (voir « Interface », « Téléphone »).
 
 ## Environnement local (Windows)
 
@@ -70,7 +71,8 @@ garder cette langue.
     `test_preferences_notes` : menu « Paramètres » du tableau des notes (colonnes Commentaire et
     Ramassée, confirmation, note par défaut) et calcul « colle ramassée » ;
     `test_resultats` : pages « Résultats » du colleur et du secrétariat, exports CSV / Excel
-    (noms piégés) ; `test_exports` : format des autres exports CSV, aller-retour export / import
+    (noms piégés) ; `test_mobile` : balisage de l'affichage sur téléphone (fiches, champs de
+    note, résultats réduits) ; `test_exports` : format des autres exports CSV, aller-retour export / import
     du colloscope ; `test_matieres` : colleur de plusieurs matières (matière mémorisée, boutons
     de choix, décompte, colles individuelles hors 20 min) ;
     `test_admin_gestion` : pages « liste + marge » de l'administrateur (classes, matières,
@@ -252,6 +254,17 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   `classe:<pk>`…), jamais dans le gabarit ni le JavaScript. Le sélecteur
   (`<select multiple data-ec-destinataires>`, `messagerie.js`) n'est que l'affichage de ces choix.
   Pour proposer « écrire à » depuis une autre page : lien `{% url 'ecrire' %}?a=u:<pk>`.
+- **Téléphone** (moins de 768 px, exemples : tableau des notes `ecolle.css` 3.j, agendas 3.k,
+  résultats 3.o) : un tableau de saisie se replie en **fiches par CSS, sur le même HTML** (lignes en
+  boîtes flexibles, largeurs fixes pour aligner les champs, cellule réservée au téléphone en
+  `d-md-none`, cellule masquée sur téléphone par une classe dédiée, étiquettes par
+  `data-ec-etiquette`) ; un tableau de consultation ne garde que ses colonnes essentielles ; des
+  options de marge peuvent se replier dans un `<details>` (`resultats.js`). Un champ de note
+  `input[data-ec-note]` reçoit tout seul, au toucher, les boutons « n.n » / « Abs »
+  (`ecolle.js` section 12) : lui donner un `id` s'il est remplacé par htmx, et un `enterkeyhint`.
+  Les règles des fiches doivent l'emporter sur celles du tableau (sélecteurs plus précis ; une
+  règle placée avant une autre de même poids perd). Vérifier en taille téléphone (`resize_window`
+  « mobile » de l'aperçu, qui simule aussi le tactile).
 - **Tests** (`tests/outils.py`) : `self.get_htmx(url)`, `self.post_htmx(url, donnees)`,
   `assertFragment(reponse, *textes)`, `assertPageEntiere`, `assertHxRedirect(reponse, url)`,
   `assertNotification(reponse, texte)`. Pour un POST qui redirige, `assertRedirects(…,

@@ -112,7 +112,7 @@ class ResultatsTests(TestAvecDonnees):
         self.assertIn('aria-pressed="true" data-ec-toute-annee', contenu)
         self.assertNotIn('name="classe"', contenu)  # pas de choix de classe pour le colleur
         nb_semaines = self.notes_mpsi().values("semaine").distinct().count()
-        self.assertEqual(contenu.count('<th scope="col" class="text-center" title="Semaine du'), nb_semaines)
+        self.assertEqual(contenu.count('<th scope="col" class="text-center ec-col-semaine" title="Semaine du'), nb_semaines)
 
     def test_periode_et_htmx(self):
         s2, s4 = self.semaines[1], self.semaines[3]

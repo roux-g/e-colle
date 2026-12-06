@@ -3,7 +3,9 @@
       horizontalement : chaque colonne est décalée de la largeur des précédentes.
    2. Infobulles des cases de notes ([data-ec-infobulle] : colleur, note, commentaire), créées au
       premier survol ou à la première prise de focus (infobulles Bootstrap, placées hors du
-      tableau défilant pour ne pas être rognées). */
+      tableau défilant pour ne pas être rognées).
+   3. Options de la marge (<details data-ec-options>) : repliées sur téléphone (moins de 768 px),
+      toujours ouvertes au-delà (leur titre y est masqué). */
 (function () {
 	'use strict';
 
@@ -56,4 +58,14 @@
 			}
 		});
 	});
+
+	// ---------- 3. Options repliables ----------
+	var large = window.matchMedia('(min-width: 768px)');
+	function ouvrirOptions() {
+		document.querySelectorAll('details[data-ec-options]').forEach(function (options) {
+			options.open = large.matches;
+		});
+	}
+	ouvrirOptions();
+	large.addEventListener('change', ouvrirOptions);
 })();

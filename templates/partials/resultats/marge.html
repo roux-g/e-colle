@@ -8,11 +8,15 @@ bande » avec les résultats. Le calendrier caché du sélecteur de semaine est 
 il change ensuite le champ de semaine. Bouton « Toute l'année » : periode.js (sans JavaScript, un
 autre bouton envoie le formulaire avec annee=1, que la vue traite).
 Sur grand écran, la marge prend la largeur de son plus large contenu (ec-resultats-marge, ecolle.css
-3.o) ; en dessous, elle passe au-dessus des résultats, sur toute la largeur.
+3.o) ; en dessous, elle passe au-dessus des résultats, sur toute la largeur. Sur téléphone (moins de
+768 px), les options sont repliées sous un titre (<details>, ouvert par défaut pour la page sans
+JavaScript ; resultats.js le referme sur téléphone et le garde ouvert au-delà, où le titre est masqué).
 {% endcomment %}<aside class="col-lg-auto ec-notes-cote ec-resultats-marge" aria-label="Options d'affichage">
 	<form method="get" action="{{ url_page }}" class="card"
 		hx-get="{{ url_page }}" hx-target="#resultats-zone" hx-push-url="true" hx-sync="this:replace"
 		hx-trigger="change[!target.matches('.ec-calendrier-champ')], submit">
+		<details class="ec-options" open data-ec-options>
+		<summary class="card-header ec-options-titre"><span><i class="bi bi-sliders"></i>Options d'affichage</span><span class="small text-body-secondary">matière, période, ordre, exports</span></summary>
 		<div class="card-body">
 			{% if matieres_classe %}
 			<div class="mb-3">
@@ -53,5 +57,6 @@ Sur grand écran, la marge prend la largeur de son plus large contenu (ec-result
 			<button type="submit" class="btn btn-primary btn-sm mt-3" data-ec-sans-js>Afficher</button>
 			{% include 'partials/resultats/exports.html' %}
 		</div>
+		</details>
 	</form>
 </aside>

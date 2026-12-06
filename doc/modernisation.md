@@ -830,6 +830,56 @@ aller-retour complet, base intacte après un échec de chargement, sauvegarde in
 avant toute modification, ancien format, archive piégée, fusion des fichiers, import, conservation,
 téléchargement, suppression, anciennes adresses, commandes).
 
+## 27. Affichage sur téléphone des pages du colleur (hors lots, commit « Téléphone : notes, agenda et résultats du colleur »)
+
+Constat (fenêtre de 375 × 812, compte `p.martin`) : les pages s'adaptaient à la largeur, mais la
+saisie des notes était presque impossible. Tableau des notes de 793 px pour 350 disponibles (la
+colonne Note hors de l'écran), colonne de saisie de l'agenda entièrement hors de l'écran, « Abs »
+impossible à saisir (le clavier numérique, `inputmode="numeric"`, n'a pas de lettres), crayons des
+cellules modifiables visibles seulement au survol, résultats où les trois colonnes fixées à gauche
+ne laissaient voir qu'une semaine, barre du haut (100 px) et barre « Enregistrer » (107 px) sur deux
+lignes. Réglages faits avec le propriétaire.
+
+Tout se joue **sous 768 px** (`max-width: 767.98px`) ou selon le pointeur (`hover: none`,
+`pointer: coarse`), sans changer les vues ni les données ; au-delà, rien ne change.
+
+- **Tableau des notes en fiches** (`ecolle.css` 3.j, `notes_tableau.html`) : le même HTML (les
+  fragments htmx et les tests restent valables), replié en CSS. `<tbody>` et ses `<tr>` deviennent
+  des blocs ; chaque ligne est une boîte flexible : bande de la semaine (« Semaine [12] 30/11 …
+  dupliquer »), ligne de la colle (date, heure, groupe, crayon), puis une ligne par élève : nom,
+  note, ramassée, poubelle, de **largeurs fixes dont la somme fait toute la ligne** (notes alignées,
+  et le nom ne peut pas remonter à côté de la colle). Nouvelles classes : `ec-ligne-colle` (première
+  ligne d'une colle), `ec-cellule-date`, `ec-cellule-heure`, cellule `ec-cellule-colle d-md-none`
+  (crayon de la colle, réservée au téléphone) et `ec-action-modifier` (crayon de chaque ligne,
+  masqué sur téléphone). Colle prévue : ses boutons ✓ / crayon / poubelle passent sur la ligne de la
+  colle (`order`). **Commentaires masqués** à la demande du propriétaire : ils se lisent et se
+  modifient par le crayon (page de la colle). Cellule en cours de modification (élève, groupe,
+  confirmation) : toute la largeur, les autres cellules de sa ligne masquées le temps du choix.
+- **« n.n » et « Abs » au toucher** (`ecolle.js` section 12) : sur un écran tactile, deux boutons
+  apparaissent à gauche du champ de note qui a le focus (`input[data-ec-note]` : tableau des notes,
+  agenda). Ils ne prennent pas le focus (le clavier reste ouvert), écrivent la valeur et déclenchent
+  `change`, donc l'enregistrement htmx. Le champ de la cellule de note a un identifiant
+  (`note-<pk>`) pour que htmx lui rende le focus après l'échange. Touche Entrée du clavier virtuel :
+  `enterkeyhint="next"` (tableau : note suivante) ou `"done"` (colle prévue, agenda).
+- **Agendas du colleur et de l'élève en fiches** (`ecolle.css` 3.k) : en-tête sur une ligne
+  (cases vides masquées, étiquettes « Groupe » et « Salle » tirées de `data-ec-etiquette`), puis un
+  élève par ligne, note à droite.
+- **Résultats** (`partials/resultats/`, `ecolle.css` 3.o, `resultats.js` section 3) : colonnes des
+  semaines (`ec-col-semaine`) masquées, Élève / Rang / Moyenne seulement, colonnes plus fixées,
+  nom (`.ec-nom-eleve`) tronqué au-delà de 55 % de l'écran ; phrase « Le détail des notes par
+  semaine s'affiche sur un écran plus large ». Options de la marge dans un `<details>` (ouvert dans
+  le HTML pour la page sans JavaScript ; `resultats.js` le referme sur téléphone, le garde ouvert
+  au-delà, où son titre est masqué) ; pour le colleur, résumé de la période au-dessus du tableau,
+  sur téléphone seulement. Tableaux ajustés (statistiques…) un peu moins aérés sous 576 px.
+- **Barres** : nom de l'établissement masqué sous 576 px (barre du haut sur une ligne : 59 px) ;
+  barre d'actions de « Nouvelle colle » sur une ligne (« Annuler » réduit à une croix, « Suivante »).
+- **Tactile** (fin de `ecolle.css`) : crayons des cellules modifiables toujours visibles (pas de
+  survol), flèches ▲▼ (36 px) et boutons d'icône plus grands.
+
+Tests : `tests/test_mobile.py` (balisage des fiches, identifiant et `enterkeyhint` des champs, colle
+prévue, agenda, barre d'actions, résultats du colleur et du secrétariat, agenda de l'élève). Le rendu
+se vérifie dans le navigateur (taille téléphone, thèmes clair et sombre).
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |
@@ -852,4 +902,5 @@ Voir [mise-a-jour.md](mise-a-jour.md).
 
 La réécriture des écrans (Bootstrap + htmx), découpée en lots avec leur état d'avancement, est
 décrite dans [chantier-interface.md](chantier-interface.md). Restent en dehors de ce chantier :
-l'affichage mobile (reporté) et les actions serveur de [securite.md](securite.md).
+l'affichage sur téléphone des pages des autres rôles (celles du colleur sont faites, section 27)
+et les actions serveur de [securite.md](securite.md).

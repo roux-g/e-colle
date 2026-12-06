@@ -293,6 +293,13 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 	display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
 	margin-top: 1rem; padding: .75rem 0; background: var(--ec-fond); border-top: 1px solid var(--ec-bordure);
 }
+@media (max-width: 575.98px) {  /* tableaux ajustés (résultats, statistiques…) : cellules moins aérées */
+	.ec-notes-cadre.ec-cadre-ajuste > .ec-tableau-notes:not(.ec-agenda) > :not(caption) > * > * { padding: .4rem .35rem; }
+}
+@media (max-width: 575.98px) {  /* téléphone : une seule ligne (libellés courts), bouton principal élargi */
+	.ec-barre-actions { flex-wrap: nowrap; padding-block: .5rem; }
+	.ec-barre-actions > .btn-primary { flex-grow: 1; }
+}
 
 /* 3.i Déclaration d'une colle (colleur/declaration.html) */
 .ec-horaire { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2.5rem; }
@@ -383,6 +390,96 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-cellule-ramassee { text-align: center; width: 1%; }
 .ec-cellule-ramassee .form-check-input:disabled { opacity: 1; pointer-events: none; }
 
+/* tableau des notes sur téléphone (moins de 768 px) : le même tableau, replié en fiches. Chaque ligne
+   devient une boîte flexible à retour à la ligne :
+   - bande de la semaine et programme : toute la largeur ;
+   - ligne de la colle (.ec-ligne-colle) : date, heure, groupe puis, poussés à droite, le crayon de la
+     colle (.ec-cellule-colle, réservée au téléphone) ou les boutons d'une colle prévue (order : ils
+     viennent avant les cellules de l'élève, placées après dans le code) ;
+   - élève, note, ramassée, poubelle : largeurs fixes, dont la somme fait toute la ligne (le nom ne
+     tient donc jamais à côté de la colle, et les notes restent alignées d'une ligne à l'autre).
+   Commentaires masqués. Une cellule en cours de modification (liste filtrable, confirmation) prend
+   toute la largeur, les autres cellules de sa ligne étant masquées le temps de la modification. */
+@media (max-width: 767.98px) {
+	#notes-tableau .ec-notes-cadre { width: auto; overflow: visible; }
+	#notes-tableau .ec-tableau-notes, #notes-tableau .ec-tableau-notes > tbody { display: block; }
+	#notes-tableau .ec-tableau-notes > thead,
+	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-commentaire,
+	#notes-tableau .ec-action-modifier { display: none; }
+	#notes-tableau .ec-tableau-notes { --ec-largeur-note: 5.2rem; --ec-largeur-ramassee: 0px; --ec-largeur-actions: 3.25rem; }
+	#notes-tableau .ec-tableau-notes:has(.ec-cellule-ramassee) { --ec-largeur-ramassee: 2.25rem; }
+	#notes-tableau .ec-tableau-notes > tbody > tr { display: flex; flex-wrap: wrap; align-items: center; }
+	#notes-tableau .ec-tableau-notes > tbody > tr > td {
+		display: block; height: auto; border: 0; padding: .3rem .5rem; order: 2; flex: 0 0 auto;
+		background-color: transparent; box-shadow: none;
+	}
+	#notes-tableau .ec-tableau-notes > tbody > tr:last-child { padding-bottom: .3rem; }
+	#notes-tableau tr.ec-ligne-colle { border-top: 1px solid var(--ec-bordure); padding-top: .2rem; }
+	#notes-tableau tr.ec-debut-semaine { border-top: 0; padding-top: 0; }
+	#notes-tableau tr.ec-debut-semaine:not(:first-child) { margin-top: .25rem; border-top: 2px solid var(--ec-bordure); }
+	#notes-tableau tr.ec-semaine-paire { background-color: var(--ec-surface-2); }
+	#notes-tableau tr.ec-virtuelle { background-color: var(--bs-warning-bg-subtle); }
+	#notes-tableau .ec-premiere-ligne { min-height: 0; }
+	/* bande de la semaine : « Semaine [12] 30/11 … dupliquer » */
+	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-semaine {
+		order: 0; flex-basis: 100%; display: flex; align-items: center; gap: .6rem;
+		padding: .4rem .75rem; background-color: var(--ec-entete-fond); color: var(--ec-entete-texte);
+	}
+	#notes-tableau tbody > tr:first-child > .ec-cellule-semaine { border-radius: .75rem .75rem 0 0; }
+	#notes-tableau .ec-semaine-libelle { font-size: .8rem; font-weight: 600; }
+	#notes-tableau .ec-cellule-semaine .ec-semaine-champ { margin: 0; }
+	#notes-tableau .ec-cellule-semaine > div { margin: 0 !important; }
+	#notes-tableau .ec-cellule-semaine > form:last-child { margin-left: auto; }
+	#notes-tableau .ec-cellule-semaine .btn { margin: 0 !important; }
+	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-programme { order: 0; flex-basis: 100%; padding-inline: .75rem; font-size: .85rem; }
+	/* ligne de la colle */
+	#notes-tableau .ec-tableau-notes > tbody > tr > :is(.ec-cellule-date, .ec-cellule-heure, .ec-cellule-groupe, .ec-cellule-colle),
+	#notes-tableau .ec-tableau-notes > tbody > tr.ec-ligne-colle.ec-virtuelle > .ec-cellule-actions { order: 1; }
+	#notes-tableau .ec-tableau-notes > tbody > tr > :is(.ec-cellule-date, .ec-cellule-heure) { font-weight: 600; }
+	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-date { display: flex; align-items: center; gap: .35rem; padding-left: .75rem; }
+	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-groupe { text-align: left; white-space: nowrap; }
+	#notes-tableau .ec-tableau-notes > tbody > tr:not(.ec-ligne-colle) > .ec-cellule-groupe { flex-basis: 100%; padding: .5rem .75rem 0; }
+	#notes-tableau .ec-cellule-groupe .ec-premiere-ligne { justify-content: flex-start; }
+	#notes-tableau .ec-cellule-groupe .ec-editable::before { content: "Groupe "; }
+	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-colle,
+	#notes-tableau .ec-tableau-notes > tbody > tr.ec-ligne-colle.ec-virtuelle > .ec-cellule-actions { margin-left: auto; }
+	/* lignes des élèves */
+	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-eleve {
+		flex-basis: calc(100% - var(--ec-largeur-note) - var(--ec-largeur-ramassee) - var(--ec-largeur-actions));
+		min-width: 0; padding-left: 1rem; overflow: hidden; text-overflow: ellipsis;
+	}
+	#notes-tableau .ec-cellule-eleve > .ec-editable { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-note { flex-basis: var(--ec-largeur-note); }
+	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-ramassee { flex-basis: var(--ec-largeur-ramassee); width: auto; }
+	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-actions { flex-basis: var(--ec-largeur-actions); width: auto; }
+	/* colle prévue : ses boutons (✓, crayon, poubelle) sur la ligne de la colle, resserrée ; la place de
+	   la colonne des boutons reste réservée sur la ligne du premier élève (marge à droite), qui ne
+	   peut donc pas partager sa ligne avec eux s'ils passent à la ligne */
+	#notes-tableau .ec-tableau-notes > tbody > tr.ec-ligne-colle > :is(.ec-cellule-heure, .ec-cellule-groupe) { padding-inline: .35rem; }
+	#notes-tableau .ec-tableau-notes > tbody > tr.ec-ligne-colle.ec-virtuelle > .ec-cellule-actions { flex-basis: auto; padding-inline: .25rem; }
+	#notes-tableau tr.ec-ligne-colle.ec-virtuelle > .ec-cellule-actions .ec-bouton-icone { padding-inline: .45rem; }
+	#notes-tableau tr.ec-ligne-colle.ec-virtuelle:not(:has(> .ec-cellule-ramassee)) > .ec-cellule-note,
+	#notes-tableau tr.ec-ligne-colle.ec-virtuelle > .ec-cellule-ramassee { margin-right: var(--ec-largeur-actions); }
+	#notes-tableau .ec-note-champ { width: 4.2rem; font-size: 1rem; min-height: 2.4rem; }
+	#notes-tableau .ec-cellule-note form { position: relative; }
+	#notes-tableau .ec-cellule-note .ec-coche { position: absolute; left: 100%; }
+	/* cellule en cours de modification (liste filtrable, confirmation) : toute la largeur */
+	#notes-tableau .ec-tableau-notes > tbody > tr > td:has(.ec-editeur, .ec-confirmation-cellule) { flex-basis: 100%; padding-inline: .75rem; }
+	#notes-tableau tr:has(> .ec-cellule-groupe :is(.ec-editeur, .ec-confirmation-cellule)) > :is(.ec-cellule-date, .ec-cellule-heure, .ec-cellule-colle),
+	#notes-tableau tr.ec-virtuelle:has(> .ec-cellule-groupe .ec-editeur) > .ec-cellule-actions,
+	#notes-tableau tr:has(> .ec-cellule-eleve .ec-editeur) > :is(.ec-cellule-note, .ec-cellule-ramassee, .ec-cellule-actions) { display: none; }
+	#notes-tableau .ec-editeur, #notes-tableau .ec-cellule-groupe .ec-editeur, #notes-tableau .ec-confirmation-cellule { min-width: 0; }
+}
+
+/* boutons « n.n » et « Abs » sous le champ de note qui a le focus, sur écran tactile (ecolle.js,
+   section 12 : tableau des notes, agenda) */
+.ec-choix-note {
+	position: absolute; z-index: 1070; background: var(--ec-surface); border-radius: var(--bs-border-radius);
+	box-shadow: var(--ec-ombre-haute);
+}
+.ec-choix-note .btn { min-width: 3.4rem; min-height: 2.6rem; font-weight: 600; }
+.ec-choix-note[hidden] { display: none; }
+
 /* 3.k Agendas du colleur (colleur/agenda.html) et de l'élève (eleve/agenda.html) : reprennent le cadre du tableau des notes (3.j) */
 .ec-agenda tr.ec-passee > td:first-child { color: var(--ec-texte-doux); }
 .ec-agenda tr.ec-aujourdhui > td { --bs-table-bg: var(--ec-accent-doux); }
@@ -390,6 +487,35 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-agenda-notes, .ec-agenda-saisie { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .9rem; }
 .ec-agenda-eleve { display: inline-flex; align-items: center; gap: .4rem; margin: 0; white-space: nowrap; }
 .ec-agenda-nom { font-size: .85rem; }
+/* téléphone (moins de 768 px), agendas du colleur et de l'élève : une fiche par ligne ; en-tête de la colle sur une ligne (cases vides
+   masquées, étiquettes « Groupe » et « Salle »), puis programme, puis un élève par ligne (nom à
+   gauche, note à droite) */
+@media (max-width: 767.98px) {
+	.ec-notes-cadre:has(> .ec-agenda) { width: auto; overflow: visible; }
+	.ec-notes-cadre .ec-agenda, .ec-notes-cadre .ec-agenda > tbody { display: block; }
+	.ec-notes-cadre .ec-agenda > thead { display: none; }
+	.ec-notes-cadre .ec-agenda > tbody > tr {
+		display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .8rem; padding: .55rem .75rem;
+		border-top: 1px solid var(--ec-bordure);
+	}
+	.ec-notes-cadre .ec-agenda > tbody > tr:first-child { border-top: 0; }
+	.ec-notes-cadre .ec-agenda > tbody > tr.ec-debut-semaine { border-top-width: 3px; }
+	.ec-notes-cadre .ec-agenda > tbody > tr > td { display: block; padding: 0; border: 0; background-color: transparent; box-shadow: none; }
+	.ec-notes-cadre .ec-agenda > tbody > tr.ec-aujourdhui { background-color: var(--ec-accent-doux); }
+	.ec-notes-cadre .ec-agenda > tbody > tr.ec-virtuelle { background-color: var(--bs-warning-bg-subtle); }
+	.ec-notes-cadre .ec-agenda > tbody > tr > td:first-child { font-weight: 600; }
+	.ec-notes-cadre .ec-agenda > tbody > tr > td:empty { display: none; }
+	.ec-notes-cadre .ec-agenda td[data-ec-etiquette]::before { content: attr(data-ec-etiquette) "\00a0"; color: var(--ec-texte-doux); }
+	.ec-notes-cadre .ec-agenda > tbody > tr > .ec-agenda-programme { flex-basis: 100%; font-size: .85rem; }
+	.ec-notes-cadre .ec-agenda > tbody > tr > td.ec-agenda-cellule { flex-basis: 100%; min-width: 0; margin-top: .35rem; }
+	.ec-notes-cadre .ec-agenda-notes { justify-content: flex-end; gap: .4rem; }
+	.ec-notes-cadre .ec-agenda-saisie { flex: 1 1 100%; justify-content: flex-end; gap: .4rem; }
+	.ec-notes-cadre .ec-agenda-notes > .ec-agenda-eleve, .ec-notes-cadre .ec-agenda-saisie > .ec-agenda-eleve {
+		display: flex; align-items: center; flex: 1 1 100%; justify-content: space-between; gap: .5rem; white-space: normal;
+	}
+	.ec-notes-cadre .ec-agenda-nom { font-size: .9rem; }
+	.ec-notes-cadre .ec-agenda .ec-note-champ { width: 4.2rem; font-size: 1rem; min-height: 2.4rem; flex-shrink: 0; }
+}
 
 /* 3.l Messagerie (accueil/messages.html, message.html, ecrire.html ; messagerie.js) */
 .ec-filtres-messages { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: 1rem; }
@@ -563,6 +689,25 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-case-abs { color: var(--bs-warning-text-emphasis); font-size: .8rem; font-weight: 600; }
 .ec-ligne-total > * { font-weight: 600; }
 .ec-infobulle-notes .tooltip-inner { white-space: pre-line; text-align: left; max-width: 22rem; }
+/* options de la marge repliables (partials/resultats/marge.html) : titre seulement sur téléphone */
+.ec-options-titre {
+	display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .1rem .75rem;
+	cursor: pointer; list-style: none; font-weight: 600; border-bottom: 0;
+}
+.ec-options-titre::-webkit-details-marker { display: none; }
+.ec-options-titre > span:first-child { display: inline-flex; align-items: center; gap: .45rem; }
+.ec-options-titre > span:first-child::after { content: "\F282"; font-family: "bootstrap-icons"; font-size: .8rem; transition: transform .15s; }
+.ec-options[open] > .ec-options-titre > span:first-child::after { transform: rotate(180deg); }
+.ec-options[open] > .ec-options-titre { border-bottom: 1px solid var(--bs-card-border-color); }
+@media (min-width: 768px) { .ec-options-titre { display: none; } }
+/* téléphone : Élève, Rang et Moyenne seulement (colonnes des semaines masquées), colonnes non
+   fixées, nom tronqué au-delà de 55 % de l'écran */
+@media (max-width: 767.98px) {
+	.ec-tableau-resultats .ec-col-semaine, .ec-tableau-resultats .ec-case { display: none; }
+	.ec-tableau-resultats .ec-fixe { position: static; }
+	.ec-tableau-resultats .ec-fixe-dernier { box-shadow: none; }
+	.ec-nom-eleve { display: block; max-width: 55vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 
 /* 3.p Administration (lot 5) : pages « liste + marge » (administrateur/gestion.py), marge de
    largeur fixe à gauche, tableau ajusté à droite ; widgets palette de couleurs et menu de cases
@@ -998,6 +1143,16 @@ div#grise table.reservation :is(td, th) { border: 0; border-bottom: 1px solid va
 .ec-erreur-code { margin: .5rem 0 0; font-size: .8rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ec-texte-doux); }
 .ec-erreur h1 { font-size: 1.6rem; font-weight: 700; margin: .25rem 0 .75rem; }
 .ec-erreur p { color: var(--ec-texte-doux); }
+
+/* écrans tactiles (placé après les composants, qu'il corrige) : crayons des cellules modifiables
+   toujours visibles (pas de survol), flèches ▲▼ et boutons d'icône assez grands pour un doigt */
+@media (hover: none) {
+	.ec-editable-icone, .ec-lien-matiere-icone { opacity: .55; }
+}
+@media (pointer: coarse) {
+	.ec-compteur-bouton { padding: .3rem 1.1rem; }
+	.ec-bouton-icone { padding: .4rem .6rem; }
+}
 
 /* téléphones */
 @media (max-width: 575.98px) {
