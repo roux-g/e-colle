@@ -19,19 +19,20 @@ durée que 20 min, declaration.individuelle) : pas de bloc « groupe », un seul
 
 	<section class="card ec-bloc" aria-label="Horaire">
 		<div class="card-body">
-			{% comment %}sous-blocs « Libellé : champ », côte à côte (empilés sur téléphone) ; dans chaque
-			compteur, la flèche du bas fait avancer le temps{% endcomment %}
+			{% comment %}sous-blocs « Libellé : champ », côte à côte ; sur téléphone, libellés masqués
+			(gardés pour les lecteurs d'écran), semaine et « En cours » sur une ligne, jour et heure sur
+			la suivante (ecolle.css 3.i) ; dans chaque compteur, la flèche du bas fait avancer le temps{% endcomment %}
 			<div class="ec-horaire">
 				<div class="ec-horaire-champ">
 					<div class="ec-horaire-ligne">
-						<label for="{{ form.semaine.id_for_label }}">Semaine :</label>
+						<label for="{{ form.semaine.id_for_label }}" class="ec-libelle-horaire">Semaine :</label>
 						{% include "partials/semaine.html" with champ=form.semaine donnees="declaration-donnees" %}
 					</div>
 					{% for erreur in form.semaine.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
 				</div>
 				<div class="ec-horaire-champ" data-ec-js>
 					<div class="ec-horaire-ligne gap-1">
-						<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-semaine-courante>Semaine en cours</button>
+						<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-semaine-courante title="Semaine en cours"><span class="d-none d-sm-inline">Semaine en cours</span><span class="d-sm-none">En cours</span></button>
 						<span class="ec-calendrier">
 							<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-calendrier title="Choisir la date dans un calendrier"><i class="bi bi-calendar3 me-0"></i><span class="visually-hidden">Choisir la date dans un calendrier</span></button>
 							<input type="date" class="ec-calendrier-champ" tabindex="-1" aria-hidden="true">
@@ -40,7 +41,7 @@ durée que 20 min, declaration.individuelle) : pas de bloc « groupe », un seul
 				</div>
 				<div class="ec-horaire-champ">
 					<div class="ec-horaire-ligne">
-						<label for="{{ form.jour.id_for_label }}">Jour :</label>
+						<label for="{{ form.jour.id_for_label }}" class="ec-libelle-horaire">Jour :</label>
 						<div class="ec-compteur" data-ec-compteur="jour">
 							<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Jour précédent" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
 							{{ form.jour|widget_bootstrap }}
@@ -51,7 +52,7 @@ durée que 20 min, declaration.individuelle) : pas de bloc « groupe », un seul
 				</div>
 				<div class="ec-horaire-champ">
 					<div class="ec-horaire-ligne">
-						<label for="{{ form.heures.id_for_label }}">Heure :</label>
+						<label for="{{ form.heures.id_for_label }}" class="ec-libelle-horaire">Heure :</label>
 						<div class="ec-compteur" data-ec-compteur="heures">
 							<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="Une heure plus tôt" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
 							{{ form.heures|widget_bootstrap }}
@@ -67,7 +68,7 @@ durée que 20 min, declaration.individuelle) : pas de bloc « groupe », un seul
 					{% for erreur in form.heures.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
 					{% for erreur in form.minutes.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
 				</div>
-				<div class="ec-horaire-champ">
+				<div class="ec-horaire-champ ec-horaire-rattrapage">
 					<div class="ec-horaire-ligne">
 						<div class="form-check mb-0">
 							{{ form.rattrapee|widget_bootstrap }}

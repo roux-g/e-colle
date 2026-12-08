@@ -4,7 +4,8 @@
       précédente (la note quittée est enregistrée) ; Échap = valeur d'origine. Colle prévue (lot 1d) :
       Entrée enregistre les notes de toute la colle
    2. Numéro de semaine : Entrée = envoyer, Échap = annuler
-   3. Éditeurs de cellule (élève, groupe) : la liste s'ouvre, Échap ou un clic ailleurs annulent
+   3. Éditeurs de cellule (élève, groupe) : la liste s'ouvre (sur téléphone, en haut de l'écran),
+      Échap ou un clic ailleurs annulent
    4. Formules (KaTeX) après une mise à jour du tableau */
 (function () {
 	'use strict';
@@ -112,7 +113,13 @@
 		if (editeur) {
 			var select = editeur.querySelector('select[data-ec-liste]');
 			if (select) {
-				ecolle.listeChamp(select).focus();
+				// téléphone : éditeur en haut de l'écran, pour que sa liste tienne au-dessus du clavier
+				if (window.matchMedia('(max-width: 767.98px)').matches) {
+					ecolle.listeChamp(select).focus({ preventScroll: true });
+					editeur.scrollIntoView({ block: 'start' });
+				} else {
+					ecolle.listeChamp(select).focus();
+				}
 			}
 		}
 		var confirmer = racine.querySelector && racine.querySelector('.ec-confirmation-cellule button[type="submit"]');

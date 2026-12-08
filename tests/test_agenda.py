@@ -129,10 +129,14 @@ class AgendaTests(TestAvecDonnees):
                                              eleve__in=self.eleves).exists())
 
     def test_droits(self):
+        # les données de démonstration peuvent déjà contenir des notes de c.durand cette semaine-là
+        # (selon la date du jour) : on vérifie qu'aucune n'est ajoutée
+        notes_durand = Note.objects.filter(semaine=self.passee, colleur=self.durand, eleve__in=self.eleves)
+        avant = notes_durand.count()
         self.assertEqual(self.post_htmx(NOTER, self.donnees(colle=self.colle_durand)).status_code, 404)
         self.assertEqual(self.post_htmx(NOTER, {"creneau": "x1"}).status_code, 404)
         self.assertEqual(self.client.get(NOTER).status_code, 405)
-        self.assertFalse(Note.objects.filter(semaine=self.passee, colleur=self.durand, eleve__in=self.eleves).exists())
+        self.assertEqual(notes_durand.count(), avant)
 
     # ---------- note déjà saisie ----------
 

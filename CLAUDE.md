@@ -263,7 +263,9 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   `input[data-ec-note]` reçoit tout seul, au toucher, les boutons « n.n » / « Abs »
   (`ecolle.js` section 12) : lui donner un `id` s'il est remplacé par htmx, et un `enterkeyhint`.
   Les règles des fiches doivent l'emporter sur celles du tableau (sélecteurs plus précis ; une
-  règle placée avant une autre de même poids perd). Vérifier en taille téléphone (`resize_window`
+  règle placée avant une autre de même poids perd). Menu replié (☰, moins de 1200 px) du
+  colleur : les rubriques de « Plus » y sont répétées à part (`d-xl-none`, `nav_colleur.html`) ;
+  une page ajoutée à « Plus » doit l'être aux deux endroits. Vérifier en taille téléphone (`resize_window`
   « mobile » de l'aperçu, qui simule aussi le tactile).
 - **Tests** (`tests/outils.py`) : `self.get_htmx(url)`, `self.post_htmx(url, donnees)`,
   `assertFragment(reponse, *textes)`, `assertPageEntiere`, `assertHxRedirect(reponse, url)`,

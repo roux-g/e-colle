@@ -349,7 +349,10 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   « n.n » et « Abs » accompagnent le champ de note (le clavier numérique n'a pas de lettres) ; la
   page des résultats n'affiche que l'élève, son rang et sa moyenne, options repliées. Barre du haut
   et barre « Enregistrer » sur une seule ligne, flèches et boutons plus grands au doigt. L'agenda de
-  l'élève et les résultats du secrétariat en profitent aussi.
+  l'élève et les résultats du secrétariat en profitent aussi. Retouches après essai sur téléphone :
+  menus du compte et de la matière de nouveau opaques, menu (☰) du colleur sans « Plus » (ses
+  rubriques à la suite des autres), horaire de « Nouvelle colle » plus compact, et seul le crayon
+  d'un nom ou d'un groupe du tableau des notes ouvre sa liste.
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
   installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).
   Les commandes `manage.py` fonctionnent maintenant depuis n'importe quel dossier.

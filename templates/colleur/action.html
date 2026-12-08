@@ -9,7 +9,8 @@
 		<p class="ec-sous-titre">Matière courante : <span class="ec-puce" style="background:{{ matiere.couleur }}"></span> {{ matiere|nom_matiere }}{% if user.colleur.matieres.count > 1 %} · <span class="text-body-secondary">changez-la par le bouton de la barre du haut</span>{% endif %}</p>
 		{% endif %}{% endwith %}
 	</div>
-	<div class="ec-actions">
+	{# masqués sur téléphone : déjà dans le menu (☰) #}
+	<div class="ec-actions d-none d-md-flex">
 		<a class="btn btn-outline-secondary" href="{% url 'agenda_colleur' %}"><i class="bi bi-calendar-week"></i>Mon agenda</a>
 		<a class="btn btn-outline-secondary" href="{% url 'decompte_colleur' %}"><i class="bi bi-clock-history"></i>Décompte</a>
 	</div>

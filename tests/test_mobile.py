@@ -77,6 +77,36 @@ class MobileColleurTests(TestAvecDonnees):
         # nom de l'établissement masqué sur téléphone (barre du haut sur une ligne)
         self.assertIn('class="ec-brand-etab d-none d-sm-block"', contenu)
 
+    def test_horaire_compact(self):
+        contenu = self.client.get(reverse("colledeclarer_colleur", args=(self.mpsi.pk,))).content.decode()
+        # libellés masqués sur téléphone par leur classe (gardés pour les lecteurs d'écran)
+        for libelle in ("Semaine :", "Jour :", "Heure :"):
+            self.assertIn('class="ec-libelle-horaire">{}</label>'.format(libelle), contenu)
+        self.assertIn('<span class="d-sm-none">En cours</span>', contenu)
+        self.assertIn("ec-horaire-champ ec-horaire-rattrapage", contenu)
+
+    # ---------- menu principal et accueil ----------
+
+    def test_menu_sans_plus_sur_telephone(self):
+        contenu = self.client.get(reverse("action_colleur")).content.decode()
+        # « Plus » seulement dans la barre complète ; ses rubriques, dans le menu replié (☰)
+        self.assertIn('<li class="nav-item dropdown d-none d-xl-block">', contenu)
+        self.assertIn('<li class="nav-item d-xl-none"><a class="nav-link" href="{}">'.format(reverse("decompte_colleur")), contenu)
+        for rubrique in ("Trombinoscope", "Groupes de colle", "Élèves"):
+            self.assertIn('<i class="bi bi-{}"></i>{}</a>'.format(
+                {"Trombinoscope": "person-badge", "Groupes de colle": "diagram-3", "Élèves": "person-lines-fill"}[rubrique],
+                rubrique), contenu)
+        self.assertIn(reverse("trombinoscope_colleur", args=(self.mpsi.pk,)), contenu)
+        # boutons « Mon agenda » et « Décompte » de l'accueil masqués sur téléphone
+        self.assertIn('<div class="ec-actions d-none d-md-flex">', contenu)
+
+    # ---------- notes : seul le crayon ouvre la liste ----------
+
+    def test_nom_et_groupe_modifiables(self):
+        contenu = self.client.get(self.notes).content.decode()
+        self.assertEqual(contenu.count('<span class="ec-editable-texte">'), contenu.count('class="ec-editable"'))
+        self.assertGreater(contenu.count('<span class="ec-editable-texte">'), 0)
+
     # ---------- résultats ----------
 
     def test_resultats(self):

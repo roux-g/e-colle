@@ -13,7 +13,9 @@ public/javascript/notes.js.
 Téléphone (moins de 768 px, ecolle.css 3.j) : le même tableau s'affiche en fiches, une par colle
 (bande de la semaine, ligne de la colle : date, heure, groupe et crayon de la cellule
 .ec-cellule-colle, réservée au téléphone ; puis une ligne par élève : nom, note, poubelle). Les
-commentaires y sont masqués : ils se lisent et se modifient par le crayon (page de la colle).
+commentaires y sont masqués : ils se lisent et se modifient par le crayon (page de la colle). Seul
+le petit crayon d'un nom ou d'un groupe ouvre sa liste (.ec-editable-texte n'est pas cliquable), pour
+éviter les ouvertures involontaires en faisant défiler la page.
 {% endcomment %}<section id="notes-tableau" aria-label="Notes">
 {% if lignes %}
 <div class="ec-notes-cadre ec-cadre-ajuste">
@@ -72,12 +74,12 @@ commentaires y sont masqués : ils se lisent et se modifient par le crayon (page
 			{% if prevue %}
 			<td rowspan="{{ ligne.groupe.lignes }}" id="groupe-p{{ prevue.pk }}" class="ec-cellule-groupe ec-virtuelle">
 				<div class="ec-premiere-ligne"><button type="button" class="ec-editable" hx-get="{% url 'prevuegroupe_colleur' prevue.pk %}" hx-target="closest td" hx-swap="innerHTML"
-					title="Choisir un autre groupe pour cette colle prévue">{% if ligne.groupe.groupe %}{{ ligne.groupe.groupe.nom }}{% else %}<span class="text-body-secondary">—</span>{% endif %}<i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button></div>
+					title="Choisir un autre groupe pour cette colle prévue"><span class="ec-editable-texte">{% if ligne.groupe.groupe %}{{ ligne.groupe.groupe.nom }}{% else %}<span class="text-body-secondary">—</span>{% endif %}</span><i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button></div>
 			</td>
 			{% else %}
 			<td rowspan="{{ ligne.groupe.lignes }}" id="groupe-{{ note.pk }}" class="ec-cellule-groupe">
 				<div class="ec-premiere-ligne"><button type="button" class="ec-editable" hx-get="{% url 'notegroupe_colleur' note.pk %}" hx-target="closest td" hx-swap="innerHTML"
-					title="Remplacer ces élèves par ceux d'un autre groupe">{% if ligne.groupe.groupe %}{{ ligne.groupe.groupe.nom }}{% else %}<span class="text-body-secondary">—</span>{% endif %}<i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button></div>
+					title="Remplacer ces élèves par ceux d'un autre groupe"><span class="ec-editable-texte">{% if ligne.groupe.groupe %}{{ ligne.groupe.groupe.nom }}{% else %}<span class="text-body-secondary">—</span>{% endif %}</span><i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button></div>
 			</td>
 			{% endif %}
 			{% endif %}
@@ -110,7 +112,7 @@ commentaires y sont masqués : ils se lisent et se modifient par le crayon (page
 			{% else %}
 			<td class="ec-cellule-eleve">
 				<button type="button" class="ec-editable" hx-get="{% url 'noteeleve_colleur' note.pk %}" hx-target="closest td" hx-swap="innerHTML"
-					title="Attribuer cette note à un autre élève">{% if note.eleve %}{{ note.eleve.user.first_name|title }} {{ note.eleve.user.last_name|upper }}{% else %}<span class="text-body-secondary">Élève fictif</span>{% endif %}<i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button>
+					title="Attribuer cette note à un autre élève"><span class="ec-editable-texte">{% if note.eleve %}{{ note.eleve.user.first_name|title }} {{ note.eleve.user.last_name|upper }}{% else %}<span class="text-body-secondary">Élève fictif</span>{% endif %}</span><i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button>
 			</td>
 			{% include 'colleur/partials/notes_cellule_note.html' with texte=ligne.texte %}
 			{% if colleur.afficher_commentaires %}

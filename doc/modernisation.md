@@ -876,6 +876,25 @@ Tout se joue **sous 768 px** (`max-width: 767.98px`) ou selon le pointeur (`hove
 - **Tactile** (fin de `ecolle.css`) : crayons des cellules modifiables toujours visibles (pas de
   survol), flèches ▲▼ (36 px) et boutons d'icône plus grands.
 
+Retouches après un essai sur un vrai téléphone (commit « Téléphone : menus, accueil, horaire et
+crayons du tableau des notes ») :
+- menus du compte et de la matière **transparents** sous 1200 px : la règle qui affiche sans cadre
+  les sous-menus du menu replié (☰) visait tous les menus de la barre ; elle se limite maintenant à
+  `.navbar-collapse` ;
+- menu replié du colleur (`nav_colleur.html`) : plus de « Plus » ; ses rubriques (Décompte des
+  heures, Trombinoscope, Groupes de colle, Élèves, Crédits ECTS) suivent les autres, avec leur
+  liste de classes (`d-xl-none`), « Plus » restant dans la barre complète (`d-none d-xl-block`) ;
+- accueil du colleur : boutons « Mon agenda » et « Décompte » masqués sous 768 px (dans le menu) ;
+- « Nouvelle colle » sous 576 px : libellés « Semaine : », « Jour : », « Heure : » masqués (gardés
+  pour les lecteurs d'écran, classe `ec-libelle-horaire`), semaine et « En cours » / calendrier sur
+  une ligne, jour et heure sur la suivante ;
+- tableau des notes sous 768 px : la liste d'un nom d'élève était rognée par sa cellule (débordement
+  masqué pour tronquer le nom) ; une cellule en cours de modification déborde maintenant, et
+  l'éditeur est placé en haut de l'écran pour que sa liste tienne au-dessus du clavier
+  (`notes.js`). Seul le **petit crayon** (agrandi) d'un nom ou d'un groupe ouvre sa liste : le
+  texte (`.ec-editable-texte`) ne réagit plus, ce qui évite les ouvertures en faisant défiler la
+  page.
+
 Tests : `tests/test_mobile.py` (balisage des fiches, identifiant et `enterkeyhint` des champs, colle
 prévue, agenda, barre d'actions, résultats du colleur et du secrétariat, agenda de l'élève). Le rendu
 se vérifie dans le navigateur (taille téléphone, thèmes clair et sombre).
