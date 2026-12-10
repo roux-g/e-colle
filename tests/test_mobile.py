@@ -31,6 +31,7 @@ class MobileColleurTests(TestAvecDonnees):
         nb_colles = contenu.count(" ec-ligne-colle")
         self.assertGreater(nb_colles, 0)
         self.assertEqual(contenu.count('class="ec-cellule-colle d-md-none"'), nb_colles)
+        self.assertEqual(contenu.count("ec-crayon-colle"), nb_colles)  # bouton bleu, distinct des autres crayons
         self.assertIn("ec-action-modifier", contenu)  # crayon de chaque ligne, masqué sur téléphone
         self.assertIn('class="ec-semaine-libelle d-md-none"', contenu)
         self.assertIn('class="ec-cellule-date ', contenu)
@@ -58,6 +59,7 @@ class MobileColleurTests(TestAvecDonnees):
             + contenu.count('class="ec-debut-colle ec-ligne-colle ec-virtuelle"')
         self.assertGreater(nb_prevues, 0)
         self.assertEqual(contenu.count('class="ec-cellule-colle d-md-none"'), contenu.count(" ec-ligne-colle") - nb_prevues)
+        self.assertEqual(contenu.count("ec-crayon-colle"), contenu.count(" ec-ligne-colle"))  # prévues comprises
 
     # ---------- agenda ----------
 

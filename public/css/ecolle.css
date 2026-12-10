@@ -454,6 +454,11 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 	#notes-tableau .ec-cellule-groupe .ec-editable-texte::before { content: "Groupe "; }
 	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-colle,
 	#notes-tableau .ec-tableau-notes > tbody > tr.ec-ligne-colle.ec-virtuelle > .ec-cellule-actions { margin-left: auto; }
+	/* crayon de la colle entière (ouvre la page de la colle, prévue ou non) : bouton plein, comme
+	   « Nouvelle colle », pour le distinguer des crayons d'un nom ou d'un groupe */
+	#notes-tableau .ec-crayon-colle { color: #fff; background: var(--ec-accent); border-color: var(--ec-accent); }
+	#notes-tableau .ec-crayon-colle:is(:hover, :active, :focus-visible) { background: var(--ec-accent-fort); border-color: var(--ec-accent-fort); }
+	[data-bs-theme="dark"] #notes-tableau .ec-crayon-colle { color: #10131a; }
 	/* lignes des élèves */
 	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-eleve {
 		flex-basis: calc(100% - var(--ec-largeur-note) - var(--ec-largeur-ramassee) - var(--ec-largeur-actions));
@@ -470,14 +475,16 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-note { flex-basis: var(--ec-largeur-note); }
 	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-ramassee { flex-basis: var(--ec-largeur-ramassee); width: auto; }
 	#notes-tableau .ec-tableau-notes > tbody > tr > .ec-cellule-actions { flex-basis: var(--ec-largeur-actions); width: auto; }
-	/* colle prévue : ses boutons (✓, crayon, poubelle) sur la ligne de la colle, resserrée ; la place de
-	   la colonne des boutons reste réservée sur la ligne du premier élève (marge à droite), qui ne
-	   peut donc pas partager sa ligne avec eux s'ils passent à la ligne */
+	/* retour à la ligne forcé entre la ligne de la colle (order 1) et celle du premier élève (order 2) */
+	#notes-tableau tr.ec-ligne-colle::after { content: ""; order: 1; flex: 0 0 100%; height: 0; }
+	/* colle prévue : ses boutons (✓, crayon, poubelle) sur la ligne de la colle, resserrée ; s'ils n'y
+	   tiennent pas (nom de groupe long), ils passent dessous, à droite */
 	#notes-tableau .ec-tableau-notes > tbody > tr.ec-ligne-colle > :is(.ec-cellule-heure, .ec-cellule-groupe) { padding-inline: .35rem; }
 	#notes-tableau .ec-tableau-notes > tbody > tr.ec-ligne-colle.ec-virtuelle > .ec-cellule-actions { flex-basis: auto; padding-inline: .25rem; }
 	#notes-tableau tr.ec-ligne-colle.ec-virtuelle > .ec-cellule-actions .ec-bouton-icone { padding-inline: .45rem; }
-	#notes-tableau tr.ec-ligne-colle.ec-virtuelle:not(:has(> .ec-cellule-ramassee)) > .ec-cellule-note,
-	#notes-tableau tr.ec-ligne-colle.ec-virtuelle > .ec-cellule-ramassee { margin-right: var(--ec-largeur-actions); }
+	#notes-tableau .ec-tableau-notes > tbody > tr.ec-ligne-colle.ec-virtuelle > :is(.ec-cellule-heure, .ec-cellule-groupe) { padding-inline: .15rem; }
+	#notes-tableau tr.ec-ligne-colle.ec-virtuelle .ec-editable { padding-inline: .2rem; }
+	#notes-tableau tr.ec-ligne-colle.ec-virtuelle .ec-editable-icone { padding-inline: .4rem; }
 	#notes-tableau .ec-note-champ { width: 4.2rem; font-size: 1rem; min-height: 2.4rem; }
 	#notes-tableau .ec-cellule-note form { position: relative; }
 	#notes-tableau .ec-cellule-note .ec-coche { position: absolute; left: 100%; }

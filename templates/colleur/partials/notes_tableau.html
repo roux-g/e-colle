@@ -15,7 +15,8 @@ Téléphone (moins de 768 px, ecolle.css 3.j) : le même tableau s'affiche en fi
 .ec-cellule-colle, réservée au téléphone ; puis une ligne par élève : nom, note, poubelle). Les
 commentaires y sont masqués : ils se lisent et se modifient par le crayon (page de la colle). Seul
 le petit crayon d'un nom ou d'un groupe ouvre sa liste (.ec-editable-texte n'est pas cliquable), pour
-éviter les ouvertures involontaires en faisant défiler la page.
+éviter les ouvertures involontaires en faisant défiler la page. Le crayon de la colle entière
+(.ec-crayon-colle, qui ouvre la page de la colle) y est un bouton bleu, pour le distinguer des autres.
 {% endcomment %}<section id="notes-tableau" aria-label="Notes">
 {% if lignes %}
 <div class="ec-notes-cadre ec-cadre-ajuste">
@@ -84,7 +85,7 @@ le petit crayon d'un nom ou d'un groupe ouvre sa liste (.ec-editable-texte n'est
 			{% endif %}
 			{% endif %}
 			{% if ligne.colle and not prevue %}
-			<td class="ec-cellule-colle d-md-none"><a class="btn btn-sm ec-bouton-icone" href="{% url 'collemodifier_colleur' note.pk %}" title="Modifier la colle (horaire, élèves, commentaires)"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Modifier la colle</span></a></td>
+			<td class="ec-cellule-colle d-md-none"><a class="btn btn-sm ec-bouton-icone ec-crayon-colle" href="{% url 'collemodifier_colleur' note.pk %}" title="Modifier la colle (horaire, élèves, commentaires)"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Modifier la colle</span></a></td>
 			{% endif %}
 			{% if prevue %}
 			<td class="ec-cellule-eleve">{% if ligne.eleve %}<span class="ec-nom-prevu">{{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }}</span>{% elif ligne.cle %}<span class="ec-nom-prevu text-body-secondary">Élève fictif</span>{% else %}<span class="text-body-secondary">Aucun élève</span>{% endif %}</td>
@@ -101,7 +102,7 @@ le petit crayon d'un nom ou d'un groupe ouvre sa liste (.ec-editable-texte n'est
 					{% csrf_token %}
 					<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-valider" title="Enregistrer les notes de cette colle (champ vide : non noté)"><i class="bi bi-check-lg me-0"></i><span class="visually-hidden">Enregistrer les notes de la colle prévue</span></button>
 				</form>
-				<a class="btn btn-sm ec-bouton-icone" href="{% url 'colledeclarer_colleur' classe.pk %}?prevue={{ prevue.pk }}" title="Noter sur la page complète (commentaires, horaire…)"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Noter sur la page complète</span></a>
+				<a class="btn btn-sm ec-bouton-icone ec-crayon-colle" href="{% url 'colledeclarer_colleur' classe.pk %}?prevue={{ prevue.pk }}" title="Noter sur la page complète (commentaires, horaire…)"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Noter sur la page complète</span></a>
 				<form method="post" action="{% url 'prevuesuppr_colleur' prevue.pk %}" hx-post="{% url 'prevuesuppr_colleur' prevue.pk %}" hx-target="#notes-tableau" hx-swap="outerHTML"
 					{% if colleur.confirmer_suppression %}data-ec-confirmer="Supprimer cette colle prévue (semaine {{ prevue.semaine.numero }}, {{ prevue.heure|heure }}) ?" data-ec-confirmer-bouton="Supprimer"{% endif %}>
 					{% csrf_token %}

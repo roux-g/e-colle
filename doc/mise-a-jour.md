@@ -352,7 +352,8 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   l'élève et les résultats du secrétariat en profitent aussi. Retouches après essai sur téléphone :
   menus du compte et de la matière de nouveau opaques, menu (☰) du colleur sans « Plus » (ses
   rubriques à la suite des autres), horaire de « Nouvelle colle » plus compact, et seul le crayon
-  d'un nom ou d'un groupe du tableau des notes ouvre sa liste.
+  d'un nom ou d'un groupe du tableau des notes ouvre sa liste (celui de la colle entière est un
+  bouton bleu).
 - Les fichiers `__init.py__` mal nommés deviennent `__init__.py` : rien à faire (avec une
   installation dans un nouveau dossier, comme décrit section 3, les anciens n'existent plus).
   Les commandes `manage.py` fonctionnent maintenant depuis n'importe quel dossier.

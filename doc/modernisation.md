@@ -905,7 +905,11 @@ crayons du tableau des notes ») :
   l'éditeur est placé en haut de l'écran pour que sa liste tienne au-dessus du clavier
   (`notes.js`). Seul le **petit crayon** (agrandi) d'un nom ou d'un groupe ouvre sa liste : le
   texte (`.ec-editable-texte`) ne réagit plus, ce qui évite les ouvertures en faisant défiler la
-  page.
+  page ;
+- le crayon de la **colle entière** (`.ec-crayon-colle`, qui ouvre la page de la colle, prévue ou
+  non) est un bouton bleu plein, comme « Nouvelle colle », pour le distinguer des crayons d'un nom ou
+  d'un groupe. Ligne d'une colle prévue resserrée (elle tient à 360 px de large), et retour à la
+  ligne forcé avant le premier élève (`tr.ec-ligne-colle::after`).
 
 Tests : `tests/test_mobile.py` (balisage des fiches, identifiant et `enterkeyhint` des champs, colle
 prévue, agenda, barre d'actions, résultats du colleur et du secrétariat, agenda de l'élève). Le rendu
