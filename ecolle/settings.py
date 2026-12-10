@@ -14,6 +14,26 @@ try:
 except ImportError:
     pass
 
+import os
+
+# Mode « partage » du lanceur de développement (partager-ecolle.bat → outils/lanceur.py --partage) :
+# le serveur local est joint de l'extérieur par un tunnel Cloudflare (https://….trycloudflare.com).
+# Jamais en production : ces variables d'environnement ne sont posées que par le lanceur.
+PARTAGE = os.environ.get("ECOLLE_PARTAGE") == "1"
+if PARTAGE:
+    DEBUG = False  # pas de page d'erreur détaillée pour les visiteurs (l'erreur s'affiche dans la console)
+    ALLOWED_HOSTS = list(ALLOWED_HOSTS) + ["127.0.0.1", "localhost", ".trycloudflare.com"]
+    CSRF_TRUSTED_ORIGINS = ["https://*.trycloudflare.com"]
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")  # posé par le tunnel
+    if os.environ.get("ECOLLE_PARTAGE_ADMIN") == "1":
+        IP_FILTRE_ADMIN = False  # espace administrateur ouvert aussi aux visiteurs du tunnel
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {"console": {"class": "logging.StreamHandler"}},
+        "loggers": {"django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False}},
+    }
+
 
 # les couples nom/email du (des) administrateur(s) du site
 ADMINS = (
@@ -145,6 +165,7 @@ INSTALLED_APPS = (
 )
 
 MIDDLEWARE = (
+    *(('accueil.securite.AdresseTunnelMiddleware',) if PARTAGE else ()),  # mode partage : vraie adresse du visiteur
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',

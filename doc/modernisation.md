@@ -52,6 +52,18 @@ l'historique git de la branche `modernisation-interface`.
 
 - `lancer-ecolle.bat` + `outils/lanceur.py` : lanceur local (base de démo, comptes de test,
   serveur, navigateur).
+- `partager-ecolle.bat` (lanceur avec `--partage`) : même chose, plus un **tunnel Cloudflare**
+  gratuit (`cloudflared`, proposé à l'installation par winget s'il manque) qui rend le serveur
+  local accessible à une autre personne, à distance, par une adresse `https://….trycloudflare.com`
+  affichée et copiée dans le presse-papiers. Pendant le partage (variable d'environnement
+  `ECOLLE_PARTAGE`, posée par le lanceur seulement ; réglages en tête de `ecolle/settings.py`) :
+  `DEBUG = False` (erreurs affichées dans la console, `runserver --insecure` et `ecolle/urls.py`
+  servent `/static/` et `/media/`), adresses du tunnel autorisées (`ALLOWED_HOSTS`, CSRF, en-tête
+  `X-Forwarded-Proto`), et `accueil.securite.AdresseTunnelMiddleware` remet l'adresse réelle du
+  visiteur (`Cf-Connecting-Ip`) dans `REMOTE_ADDR` : le filtre IP garde l'espace administrateur
+  réservé au poste local, sauf si l'on accepte de l'ouvrir au démarrage (`ECOLLE_PARTAGE_ADMIN`).
+  Le lanceur signale aussi un compte admin / Secrétariat resté au mot de passe publié dans
+  `config_default.py`. Aucun effet en production.
 - Procédure de mise à jour d'un serveur : [mise-a-jour.md](mise-a-jour.md).
 - `manage.py update` désactivée : elle réinstallait la version d'origine par-dessus.
 - Numéro de version `VERSION_ECOLLE` (3.0.0.dev), affiché dans le pied de page.

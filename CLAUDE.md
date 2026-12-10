@@ -31,6 +31,11 @@ garder cette langue.
   navigateur. Le propriétaire s'en sert pour tester seul : le garder fonctionnel (si les comptes de
   démo changent, adapter `afficher_comptes`). Si le port 8000 est déjà pris (par exemple par un
   aperçu de Claude, invisible), il propose d'arrêter ce serveur.
+- **Partage à distance** : `partager-ecolle.bat` (→ `lanceur.py --partage`) ajoute un tunnel
+  Cloudflare (`cloudflared`) et affiche une adresse `https://….trycloudflare.com` pour un testeur
+  extérieur. Réglages propres à ce mode (variable `ECOLLE_PARTAGE` : `DEBUG = False`, hôtes du
+  tunnel, `AdresseTunnelMiddleware` pour que le filtre IP de l'admin voie la vraie adresse) en tête
+  de `ecolle/settings.py` ; détails dans `doc/modernisation.md`, section 4.
 - Serveur seul : configuration « e-colle » dans `.claude/launch.json` (127.0.0.1:8000), ou
   `.venv\python.exe manage.py runserver`.
 - Données de démonstration : `.venv\python.exe manage.py demo` sur une base vide (supprimer
@@ -57,7 +62,8 @@ garder cette langue.
     nouvelle page déclenche une action par simple lien (GET), l'ajouter à `EXCLUSIONS` ;
   - `test_texte_riche`, `test_messagerie`, `test_ects`, `test_migrations` (`makemigrations --check`) ;
   - `test_securite` : contrôles d'accès corrigés par la revue de sécurité, fichiers déposés,
-    durée des sessions (dont « Rester connecté »), en-têtes, contrôles `check --deploy` ;
+    durée des sessions (dont « Rester connecté »), en-têtes, contrôles `check --deploy`, adresse
+    des visiteurs du mode partage ;
   - `test_corrections` : bugs corrigés (planches, date limite des devoirs, API mobile, recherche,
     recalcul du ramassage) ;
   - `test_interface` : fondations de l'interface (rendu des formulaires, `accueil/htmx.py`,

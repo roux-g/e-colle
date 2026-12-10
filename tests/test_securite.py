@@ -4,12 +4,12 @@ from datetime import date, time, timedelta
 
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, override_settings
+from django.test import Client, RequestFactory, SimpleTestCase, override_settings
 from django.urls import reverse
 
 from accueil.models import (Classe, Colleur, Config, Devoir, Eleve, Matiere, Message, Note, Planche,
                             Semaine, User)
-from accueil.securite import verifier_deploiement
+from accueil.securite import AdresseTunnelMiddleware, verifier_deploiement
 from ecolle import config_default
 
 from .outils import COLLEUR, TestAvecDonnees
@@ -207,3 +207,20 @@ class FichiersEtReglagesTests(TestAvecDonnees):
         admin.set_password(config_default.DEFAULT_ADMIN_PASSWD)
         admin.save()
         self.assertIn("ecolle.W003", {erreur.id for erreur in verifier_deploiement(None)})
+
+
+class ModePartageTests(SimpleTestCase):
+    """Mode « partage » du lanceur (outils/lanceur.py --partage) : les visites du tunnel Cloudflare
+    arrivent de 127.0.0.1 ; le middleware leur rend leur vraie adresse pour le filtre IP."""
+
+    def test_adresse_du_visiteur(self):
+        vues = []
+        middleware = AdresseTunnelMiddleware(lambda requete: vues.append(requete.META["REMOTE_ADDR"]))
+        fabrique = RequestFactory()
+        middleware(fabrique.get("/", REMOTE_ADDR="127.0.0.1", HTTP_CF_CONNECTING_IP="203.0.113.7"))
+        middleware(fabrique.get("/", REMOTE_ADDR="127.0.0.1"))  # poste local : inchangé
+        self.assertEqual(vues, ["203.0.113.7", "127.0.0.1"])
+
+    def test_inactif_hors_partage(self):
+        self.assertFalse(settings.PARTAGE)
+        self.assertNotIn("accueil.securite.AdresseTunnelMiddleware", settings.MIDDLEWARE)

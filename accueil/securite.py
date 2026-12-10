@@ -57,6 +57,22 @@ class SessionLongueMiddleware:
         return self.get_response(request)
 
 
+class AdresseTunnelMiddleware:
+    """Mode « partage » du lanceur seulement (`settings.PARTAGE`) : les visites qui passent par le
+    tunnel Cloudflare arrivent de 127.0.0.1, comme celles du poste local. On remet dans REMOTE_ADDR
+    l'adresse réelle du visiteur, transmise par Cloudflare (en-tête Cf-Connecting-Ip, que
+    Cloudflare remplace toujours) : le filtre IP de l'espace administrateur les refuse alors."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        adresse = request.META.get("HTTP_CF_CONNECTING_IP")
+        if adresse:
+            request.META["REMOTE_ADDR"] = adresse
+        return self.get_response(request)
+
+
 @checks.register(checks.Tags.security, deploy=True)
 def verifier_deploiement(app_configs, **kwargs):
     erreurs = []

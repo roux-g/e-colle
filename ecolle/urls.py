@@ -2,6 +2,7 @@ from django.urls import include, re_path
 from django.conf import settings
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.conf.urls.static import static
+from django.views.static import serve
 from accueil import views
 
 urlpatterns = [
@@ -31,4 +32,7 @@ urlpatterns = [
 urlpatterns += staticfiles_urlpatterns()
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+elif settings.PARTAGE:
+    # mode partage du lanceur (DEBUG = False) : runserver --insecure sert /static/, et /media/ ici
+    urlpatterns += [re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT})]
 
