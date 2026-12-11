@@ -5,7 +5,7 @@ Les fonctions `changer_*` lèvent ValidationError avec un message clair si la mo
 refusée ; elles ne vérifient pas les droits (les vues ne leur passent que des notes du colleur,
 dans sa matière courante et ses classes).
 """
-from datetime import timedelta
+from datetime import date, timedelta
 from itertools import groupby
 
 from django.core.exceptions import ValidationError
@@ -69,7 +69,8 @@ def ramassages_des_notes(notes, colleur, classe, matiere):
 def tableau(colleur, classe, matiere, avec_ramassage=False):
     """Lignes du tableau des notes : semaines de la plus récente à la plus ancienne, colles dans
     l'ordre chronologique de la semaine, puis élèves par groupe et par nom. Chaque ligne porte la
-    note (ou, pour une colle prévue du lot 1d, la colle prévue et l'élève) et, sur la première ligne
+    note (ou, pour une colle prévue du lot 1d, la colle prévue, l'élève et `a_venir` : pas de saisie
+rapide avant le jour de la colle) et, sur la première ligne
     d'une semaine, d'une colle ou d'un groupe, la cellule fusionnée correspondante (avec son nombre
     de lignes). Avec avec_ramassage, chaque ligne de note porte aussi le ramassage qui l'a comptée
     (ou None). Renvoie (lignes, avec_groupes, avec_programmes)."""
@@ -116,6 +117,7 @@ def tableau(colleur, classe, matiere, avec_ramassage=False):
                 for i, element in enumerate(elements_groupe):
                     note = element["note"]
                     ligne = {"note": note, "prevue": element["prevue"], "eleve": element["eleve"], "cle": element["cle"],
+                             "a_venir": element["prevue"] is not None and element["date"] > date.today(),
                              "texte": texte_note(note.note) if note else "", "paire": numero % 2 == 1,
                              "ramassage": ramassees.get(note.pk) if note else None}
                     if premiere_semaine:

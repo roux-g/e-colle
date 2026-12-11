@@ -31,6 +31,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | — | Groupes de colle (professeurs et secrétariat, hors lots) | fait | « Groupes de colle : page commune, glisser-déposer et import » ; logique commune `mixte/groupes.py`, glisser-déposer `public/javascript/groupes.js` |
 | — | Affichage sur téléphone (colleur, hors lots) | fait | « Téléphone : notes, agenda et résultats du colleur » ; tableau des notes et agendas en fiches (CSS sur le même HTML), « n.n » / « Abs » au toucher (`ecolle.js` section 12), résultats réduits à Élève / Rang / Moyenne |
 | — | Classes sans groupes de colle (colleur, hors lots) | fait | « Classes sans groupes de colle… » ; élèves d'une colle prévue choisis dans le tableau (`changer_eleve_prevue`), bloc groupe masqué. Colloscope laissé tel quel (décision du propriétaire : il est pensé pour les groupes) |
+| — | Notes enregistrées dès la saisie (colleur, hors lots) | fait | « Colles prévues enregistrées dès la première note… » ; `ecolle.js` section 13 (places des champs, conversion unique), bouton « Annuler » (`saisieAnnuler`), pas de saisie rapide avant le jour de la colle ; correction des touches « a » / « n » |
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
 | 5 | Gestion par l'administrateur | fait (sauf configuration) | 5a « Lot 5a : pages « liste + marge »… » ; 5b « Lot 5b : listes des élèves et des colleurs » ; 5c « Lot 5c : ajout, modification et import… » ; 5d « Lot 5d : professeurs des classes et informations d'accueil ». Restes : voir la section du lot 5 |
@@ -205,6 +206,9 @@ côte ; sur téléphone : blocs empilés, bouton Enregistrer toujours visible en
   tableau des notes avec un **fond de couleur différent** (colle « virtuelle ») tant qu'aucune
   note n'est saisie, et dans l'agenda avec la saisie rapide de 1c. Noter une colle prévue crée les
   notes et supprime la colle prévue.
+- **Fait ensuite** (modernisation.md, section 30) : la première note tapée enregistre la colle
+  prévue (plus de bouton ✓), comme une note ordinaire ; pas de saisie rapide avant le jour de la
+  colle ; bouton « Annuler » dans la notification.
 - Pensé comme complément du colloscope, rarement rempli par les professeurs.
 
 ## Lot 2 — Messagerie

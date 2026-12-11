@@ -252,8 +252,9 @@ formulaires).
   (notes ou colles prévues), mêmes jours et heures, groupe décalé de décalage × écart entre numéros
   de semaine de colle, cycliquement parmi les groupes concernés par la matière ; élèves sans groupe
   recopiés. Menu **Paramètres** pour le décalage (+1 par défaut).
-- Les colles prévues apparaissent sur fond distinct dans le tableau (champs de note + ✓, page
-  complète, changement de groupe, suppression) et dans l'agenda (saisie rapide). Noter une colle
+- Les colles prévues apparaissent sur fond distinct dans le tableau (champs de note, page
+  complète, changement de groupe, suppression) et dans l'agenda (saisie rapide) ; depuis la
+  section 30, la première note tapée les enregistre, sans bouton ✓. Noter une colle
   prévue passe par la déclaration d'une colle, qui supprime les colles prévues du même créneau.
   Changer le numéro de semaine d'un bloc déplace aussi ses colles prévues.
 - La commande `nouvelle_annee` vide aussi les deux tables des colles prévues (sinon PostgreSQL
@@ -965,6 +966,42 @@ deux écrans s'y prêtaient mal :
 
 Données d'essai : `manage.py demo_bio1` (classe BIO1). Tests : `tests/test_sans_groupe.py`. Le
 colloscope, pensé pour les groupes, n'est pas adapté à ces classes (décision du propriétaire).
+
+## 30. Notes enregistrées dès la saisie (colles prévues, agenda)
+
+Une note ordinaire du tableau s'enregistrait à sa modification, mais une colle prévue (lot 1d)
+attendait un clic sur ✓, et une colle pas encore notée de l'agenda un clic sur « Enregistrer » :
+deux comportements pour des champs identiques, et des notes perdues sans avertissement si l'on
+quittait la page (ou si le tableau était rechargé par une autre action) avant de cliquer.
+
+- **Première note = colle enregistrée** : dans le tableau et dans l'agenda, taper une note dans une
+  colle pas encore notée envoie toute la colle (`hx-post` sur chaque champ, `hx-include` des autres) ;
+  les élèves sans note reçoivent « n.n », comme auparavant avec un champ vide. Un champ vidé sans
+  aucune note ne fait rien (réponse 204, `_saisie_vide`). Sans JavaScript, ✓ et « Enregistrer »
+  restent (`data-ec-sans-js`).
+- **Saisie enchaînée** (`ecolle.js` section 13) : le serveur renvoie tout le tableau (ou la cellule de
+  l'agenda) pendant que le colleur tape déjà la note suivante. Chaque champ porte sa place
+  (`data-ec-place` ; `data-ec-ancienne` sur les notes créées, d'après `Declaration.notes_enregistrees`
+  et `prevues.noter` → `anciennes_places`) : les valeurs tapées entre-temps sont remises et envoyées
+  dans les nouveaux champs, et le focus retrouve sa place. Une colle ne se convertit qu'une fois
+  (`data-ec-conversion`, `htmx:confirm`).
+- **Colle à venir** : pas de champ de note dans le tableau avant le jour de la colle (une touche
+  tapée par erreur en ferait une colle réelle, visible des élèves et comptée dans les heures), comme
+  dans l'agenda ; refus aussi côté serveur (`prevues.a_venir`). La page complète (crayon) reste
+  possible pour une colle avancée.
+- **Annuler** : la notification d'une saisie rapide porte un bouton « Annuler » (15 s d'affichage,
+  `partials/bouton_annuler.html`), valable 15 minutes et pour la dernière saisie seulement (session,
+  `prevues.memoriser_annulation` / `annuler_saisie`, vue `saisieAnnuler`) : les notes créées sont
+  supprimées et les colles prévues retirées recréées (`instantane_prevue`) ; la page est rechargée.
+- **Bug corrigé : « Abs » / « n.n » au clavier** (touches `a` et `n`, tableau des notes et agenda) :
+  la valeur, écrite par le script, s'affichait sans être enregistrée (le navigateur ne déclenche pas
+  `change` pour une valeur écrite par programme). `ecolle.noteModifiee(champ)` l'envoie à la sortie
+  du champ. Les boutons « n.n » / « Abs » du téléphone n'étaient pas touchés.
+- Entrée dans un champ de colle prévue passe désormais à la note suivante (comme pour les notes
+  ordinaires) ; dans l'agenda, à la note suivante de la ligne.
+
+Aucune migration. Tests : `tests/test_prevues.py`, `tests/test_agenda.py` (saisie à chaque note,
+annulation), `tests/test_sans_groupe.py`, `tests/test_mobile.py`.
 
 ## Migrations ajoutées
 

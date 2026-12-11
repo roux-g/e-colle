@@ -268,6 +268,14 @@ def formset_eleves(nb_blocs, nb_initiaux):
 
 # ---------- la déclaration complète ----------
 
+def instantane_prevue(prevue):
+    """Description d'une colle prévue (lot 1d), qui permet de la recréer après sa suppression
+    (colleur.prevues.recreer_prevues) ; enregistrable dans la session (JSON)."""
+    return {"classe": prevue.classe_id, "matiere": prevue.matiere_id, "semaine": prevue.semaine_id, "jour": prevue.jour,
+            "heure": prevue.heure, "groupe": prevue.groupe_id, "eleves": [e.pk for e in prevue.eleves.all()],
+            "fictifs": prevue.fictifs}
+
+
 class Declaration:
     """Formulaire d'en-tête + formulaires des élèves d'un créneau, pour une nouvelle colle
     (`notes` vide) ou la modification d'une colle existante (`notes` : ses notes)."""
@@ -431,8 +439,10 @@ class Declaration:
         eleves = {str(e.pk): e for e in self.eleves}
         eleves.update({str(n.eleve_id): n.eleve for n in self.notes if n.eleve_id})
         gardees, creees, modifiees = set(), 0, 0
+        self.notes_enregistrees = []  # note de chaque formulaire d'élève (None s'il est vide)
         for f in self.formset:
             if not f.utilise:
+                self.notes_enregistrees.append(None)
                 continue
             note = existants.get(f.cleaned_data.get("id"))
             if note is None:
@@ -451,6 +461,7 @@ class Declaration:
             note.commentaire = f.cleaned_data["commentaire"]
             note.update()
             note.save()
+            self.notes_enregistrees.append(note)
         supprimees = [n for pk, n in existants.items() if pk not in gardees]
         for note in supprimees:
             note.delete()
@@ -458,10 +469,13 @@ class Declaration:
         # colles prévues du créneau, par exemple ses élèves fictifs, restent à noter) ; une colle
         # déclarée sans colle prévue remplace celles de son créneau
         if self.prevue is not None:
-            CollePrevue.objects.filter(pk=self.prevue.pk, colleur=self.colleur).delete()
+            retirees = CollePrevue.objects.filter(pk=self.prevue.pk, colleur=self.colleur)
         else:
-            CollePrevue.objects.filter(colleur=self.colleur, classe=self.classe, matiere=self.matiere,
-                                       semaine=donnees["semaine"], jour=donnees["jour"], heure=donnees["heure"]).delete()
+            retirees = CollePrevue.objects.filter(colleur=self.colleur, classe=self.classe, matiere=self.matiere,
+                                                  semaine=donnees["semaine"], jour=donnees["jour"], heure=donnees["heure"])
+        # gardées de quoi les recréer (annulation d'une saisie rapide, colleur/prevues.py)
+        self.prevues_retirees = [instantane_prevue(p) for p in retirees.prefetch_related("eleves")]
+        retirees.delete()
         self.resultat = (creees, modifiees, len(supprimees))
         return self.resultat
 

@@ -97,9 +97,9 @@
 	{% if messages %}
 	<div class="ec-alertes">
 		{% for message in messages %}
-		<div class="alert {% if message.tags == 'success' %}alert-success{% elif message.tags == 'info' %}alert-info{% elif message.tags == 'warning' %}alert-warning{% else %}alert-danger{% endif %} alert-dismissible fade show d-flex gap-2" role="alert">
-			<i class="bi {% if message.tags == 'success' %}bi-check-circle{% elif message.tags == 'info' %}bi-info-circle{% else %}bi-exclamation-triangle{% endif %} flex-shrink-0"></i>
-			<div>{{ message|linebreaksbr }}</div>
+		<div class="alert {% if message.level_tag == 'success' %}alert-success{% elif message.level_tag == 'info' %}alert-info{% elif message.level_tag == 'warning' %}alert-warning{% else %}alert-danger{% endif %} alert-dismissible fade show d-flex gap-2" role="alert">
+			<i class="bi {% if message.level_tag == 'success' %}bi-check-circle{% elif message.level_tag == 'info' %}bi-info-circle{% else %}bi-exclamation-triangle{% endif %} flex-shrink-0"></i>
+			<div>{{ message|linebreaksbr }}{% if 'ec-annuler' in message.extra_tags %}{% include 'partials/bouton_annuler.html' %}{% endif %}</div>
 			<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
 		</div>
 		{% endfor %}

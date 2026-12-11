@@ -1,0 +1,9 @@
+{% comment %}
+Bouton « Annuler » d'une notification (message avec extra_tags « ec-annuler ») : annule la dernière
+saisie rapide des notes du colleur (vue colleur.views.saisieAnnuler, qui recharge la page). Inclus
+par partials/notifications.html et base.html.
+{% endcomment %}<form class="d-inline ms-1" method="post" action="{% url 'saisieannuler_colleur' %}"
+	hx-post="{% url 'saisieannuler_colleur' %}" hx-disabled-elt="find button">
+	{% csrf_token %}
+	<button type="submit" class="btn btn-link btn-sm p-0 align-baseline fw-semibold">Annuler</button>
+</form>

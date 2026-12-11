@@ -116,6 +116,26 @@ class AgendaTests(TestAvecDonnees):
         reponse = self.client.post(NOTER, self.donnees())
         self.assertRedirects(reponse, AGENDA, fetch_redirect_response=False)
         self.assertEqual(Note.objects.filter(semaine=self.passee, colleur=self.martin, matiere=self.maths, eleve__in=self.eleves).count(), 3)
+        # la confirmation, en tête de la page suivante, propose aussi « Annuler »
+        self.assertContains(self.client.get(AGENDA), 'action="{}"'.format(reverse("saisieannuler_colleur")))
+
+    def test_saisie_a_chaque_note(self):
+        """Chaque champ envoie la ligne à sa modification ; sans aucune note, rien n'est fait ; les
+        notes créées gardent la place du champ (data-ec-ancienne) ; la saisie peut être annulée."""
+        contenu = self.client.get(AGENDA).content.decode()
+        cle = "c{}".format(self.colle.pk)
+        self.assertIn('data-ec-place="{0}-{1}" data-ec-conversion="{0}"'.format(cle, self.eleves[0].pk), contenu)
+        self.assertEqual(self.post_htmx(NOTER, self.donnees(notes=("", "", ""))).status_code, 204)
+        notes = Note.objects.filter(semaine=self.passee, colleur=self.martin, matiere=self.maths, eleve__in=self.eleves)
+        self.assertFalse(notes.exists())
+        reponse = self.post_htmx(NOTER, self.donnees(notes=("", "13", "")))
+        self.assertEqual(sorted(notes.values_list("note", flat=True)), [13, NN, NN])
+        note = notes.get(eleve=self.eleves[1])
+        self.assertFragment(reponse, 'data-ec-place="n{}" data-ec-ancienne="{}-{}"'.format(note.pk, cle, self.eleves[1].pk))
+        reponse = self.post_htmx(reverse("saisieannuler_colleur"))
+        self.assertEqual(reponse["HX-Refresh"], "true")
+        self.assertFalse(notes.exists())
+        self.assertContains(self.client.get(AGENDA), "Saisie annulée : 3 notes supprimées.")
 
     def test_saisie_refusee(self):
         # note invalide : rien n'est enregistré, les valeurs saisies sont gardées

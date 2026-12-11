@@ -1,7 +1,9 @@
 """Lot 1d : semaines modèles (colleur/prevues.py) — duplication d'une semaine en colles prévues,
 rotation des groupes, réglage du décalage, saisie des notes d'une colle prévue (tableau, agenda,
-page complète) et droits."""
+page complète), enregistrement dès la première note, colles à venir, annulation et droits."""
+import time
 from datetime import date, timedelta
+from unittest import mock
 
 from django.urls import reverse
 
@@ -146,7 +148,8 @@ class PrevuesTests(TestAvecDonnees):
                                             jour=0, heure=600, groupe=self.groupes[0])
         fictif = CollePrevue.objects.create(colleur=self.martin, classe=self.mpsi, matiere=self.maths, semaine=semaine,
                                             jour=0, heure=600, fictifs=1)
-        self.post_htmx(reverse("prevuenoter_colleur", args=(groupe.pk,)))
+        eleve = Eleve.objects.filter(groupe=self.groupes[0]).first()
+        self.post_htmx(reverse("prevuenoter_colleur", args=(groupe.pk,)), {"note-{}".format(eleve.pk): "n"})
         self.assertFalse(CollePrevue.objects.filter(pk=groupe.pk).exists())
         self.assertTrue(CollePrevue.objects.filter(pk=fictif.pk).exists())
         # choisir un groupe pour la colle des élèves fictifs : ils sont remplacés par le groupe
@@ -244,11 +247,113 @@ class PrevuesTests(TestAvecDonnees):
         contenu = self.client.get(reverse("agenda_colleur")).content.decode()
         self.assertIn('value="v{}"'.format(prevue.pk), contenu)
         self.assertIn("1 (prévue)", contenu)
+        # aucune note tapée (champ vidé) : rien n'est fait
         reponse = self.post_htmx(reverse("agendanoter_colleur"), {"creneau": "v{}".format(prevue.pk)})
+        self.assertEqual(reponse.status_code, 204)
+        self.assertTrue(CollePrevue.objects.filter(pk=prevue.pk).exists())
+        eleve = Eleve.objects.filter(groupe=self.groupes[0]).order_by("user__last_name").first()
+        reponse = self.post_htmx(reverse("agendanoter_colleur"), {"creneau": "v{}".format(prevue.pk),
+                                                                   "note-{}".format(eleve.pk): "n"})
         self.assertNotification(reponse, "3 notes enregistrées")
         self.assertFalse(CollePrevue.objects.filter(pk=prevue.pk).exists())
         self.assertEqual(set(Note.objects.filter(semaine=semaine, colleur=self.martin, heure=600)
                              .values_list("note", flat=True)), {NN})
+
+    # ---------- enregistrement dès la première note ----------
+
+    def test_champs_enregistres_a_la_saisie(self):
+        """Chaque champ d'une colle prévue envoie toute la colle à sa modification ; les notes créées
+        gardent la place qu'elles occupaient (focus et saisies remis en place par ecolle.js)."""
+        self.dupliquer(3)
+        prevue = self.prevues().get()
+        eleves = list(Eleve.objects.filter(groupe=prevue.groupe).order_by("user__last_name"))
+        contenu = self.client.get(self.adresse).content.decode()
+        self.assertIn('hx-post="{}"'.format(reverse("prevuenoter_colleur", args=(prevue.pk,))), contenu)
+        self.assertIn('data-ec-place="p{}-{}" data-ec-conversion="p{}"'.format(prevue.pk, eleves[0].pk, prevue.pk), contenu)
+        self.assertIn('''hx-include="[form='prevue-{}']"'''.format(prevue.pk), contenu)
+        self.assertIn("la première note tapée l'enregistre", contenu)
+        reponse = self.post_htmx(reverse("prevuenoter_colleur", args=(prevue.pk,)), {"note-{}".format(eleves[1].pk): "14"})
+        self.assertNotification(reponse, "3 notes enregistrées")
+        for eleve in eleves:
+            note = Note.objects.get(semaine=prevue.semaine, colleur=self.martin, matiere=self.maths, eleve=eleve)
+            self.assertFragment(reponse, 'data-ec-place="n{}" data-ec-ancienne="p{}-{}"'.format(note.pk, prevue.pk, eleve.pk))
+            self.assertEqual(note.note, 14 if eleve == eleves[1] else NN)
+
+    def test_saisie_vide_ignoree(self):
+        self.dupliquer(3)
+        prevue = self.prevues().get()
+        adresse = reverse("prevuenoter_colleur", args=(prevue.pk,))
+        eleve = Eleve.objects.filter(groupe=prevue.groupe).first()
+        reponse = self.post_htmx(adresse, {"note-{}".format(eleve.pk): " "})
+        self.assertEqual(reponse.status_code, 204)
+        self.assertTrue(self.prevues().exists())
+        # sans JavaScript, le bouton ✓ enregistre la colle même sans note (n.n pour tous)
+        self.assertRedirects(self.client.post(adresse), self.adresse, fetch_redirect_response=False)
+        self.assertFalse(self.prevues().exists())
+        self.assertEqual(Note.objects.filter(semaine=prevue.semaine, colleur=self.martin, note=NN).count(), 3)
+
+    def test_colle_a_venir(self):
+        """Pas de saisie rapide avant le jour de la colle (une touche tapée par erreur en ferait une
+        colle réelle) ; la page complète reste possible."""
+        lundi = date.today() - timedelta(days=date.today().weekday()) + timedelta(weeks=2)
+        semaine = Semaine.objects.filter(lundi=lundi).first() or Semaine.objects.create(lundi=lundi, numero=40)
+        Note.objects.filter(semaine=semaine, colleur=self.martin).delete()
+        prevue = CollePrevue.objects.create(colleur=self.martin, classe=self.mpsi, matiere=self.maths, semaine=semaine,
+                                            jour=0, heure=600, groupe=self.groupes[0])
+        contenu = self.client.get(self.adresse).content.decode()
+        self.assertIn("Colle prévue, à venir", contenu)
+        self.assertIn("ec-note-a-venir", contenu)
+        self.assertNotIn('data-ec-conversion="p{}"'.format(prevue.pk), contenu)
+        self.assertNotIn('id="prevue-{}"'.format(prevue.pk), contenu)
+        eleve = Eleve.objects.filter(groupe=self.groupes[0]).first()
+        reponse = self.post_htmx(reverse("prevuenoter_colleur", args=(prevue.pk,)), {"note-{}".format(eleve.pk): "12"})
+        self.assertNotification(reponse, "pas encore eu lieu")
+        self.assertTrue(CollePrevue.objects.filter(pk=prevue.pk).exists())
+        self.assertFalse(Note.objects.filter(semaine=semaine, colleur=self.martin).exists())
+        reponse = self.client.get(reverse("colledeclarer_colleur", args=(self.mpsi.pk,)), {"prevue": prevue.pk})
+        self.assertEqual(reponse.status_code, 200)
+
+    def test_annuler_une_saisie(self):
+        self.dupliquer(3)
+        prevue = self.prevues().get()
+        prevue.fictifs = 1  # gardé tel quel à la recréation (places : 3 élèves du groupe au plus)
+        prevue.save()
+        eleve = Eleve.objects.filter(groupe=prevue.groupe).order_by("user__last_name").first()
+        reponse = self.post_htmx(reverse("prevuenoter_colleur", args=(prevue.pk,)), {"note-{}".format(eleve.pk): "15"})
+        annuler = reverse("saisieannuler_colleur")
+        # notification affichée plus longtemps (15 s), avec le bouton « Annuler »
+        self.assertFragment(reponse, 'hx-post="{}"'.format(annuler), ">Annuler</button>", 'data-ec-delai="15000"')
+        self.assertFalse(self.prevues().exists())
+        notes = Note.objects.filter(semaine=prevue.semaine, colleur=self.martin, classe=self.mpsi, matiere=self.maths)
+        self.assertEqual(notes.count(), 3)
+        # GET sans effet
+        self.assertEqual(self.client.get(annuler).status_code, 405)
+        reponse = self.post_htmx(annuler)
+        self.assertEqual(reponse["HX-Refresh"], "true")
+        self.assertFalse(notes.exists())
+        recreee = self.prevues().get()
+        self.assertEqual((recreee.semaine, recreee.jour, recreee.heure, recreee.groupe, recreee.fictifs),
+                         (prevue.semaine, prevue.jour, prevue.heure, prevue.groupe, 1))
+        self.assertContains(self.client.get(self.adresse), "la colle est redevenue une colle prévue")
+        # une seule annulation
+        self.post_htmx(annuler)
+        self.assertContains(self.client.get(self.adresse), "Plus rien à annuler")
+        self.assertTrue(self.prevues().exists())
+
+    def test_annulation_limitee(self):
+        """L'annulation n'est offerte que quelques minutes, et ne touche qu'aux notes du colleur."""
+        self.dupliquer(3)
+        prevue = self.prevues().get()
+        eleve = Eleve.objects.filter(groupe=prevue.groupe).first()
+        self.post_htmx(reverse("prevuenoter_colleur", args=(prevue.pk,)), {"note-{}".format(eleve.pk): "15"})
+        with mock.patch("colleur.prevues.time.time", return_value=time.time() + 16 * 60):
+            self.post_htmx(reverse("saisieannuler_colleur"))
+        self.assertEqual(Note.objects.filter(semaine=prevue.semaine, colleur=self.martin, classe=self.mpsi,
+                                             matiere=self.maths).count(), 3)
+        self.assertFalse(self.prevues().exists())
+        # sans JavaScript : retour à la page d'où vient la demande
+        reponse = self.client.post(reverse("saisieannuler_colleur"), HTTP_REFERER="http://testserver" + self.adresse)
+        self.assertRedirects(reponse, "http://testserver" + self.adresse, fetch_redirect_response=False)
 
     # ---------- autres actions ----------
 

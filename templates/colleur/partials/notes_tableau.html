@@ -6,10 +6,13 @@ en haut, avec leur premier élément (sauf le champ de la semaine, déjà de la 
 un .ec-premiere-ligne, centré sur la hauteur d'une ligne du tableau comme les champs des autres
 colonnes.
 Colonnes Commentaire et Ramassée, confirmation des suppressions : préférences du colleur (menu
-« Paramètres », PreferencesNotesForm). Colles prévues (lot 1d) : lignes .ec-virtuelle, dont les
-champs de note appartiennent au petit formulaire « prevue-… » de la colonne des actions (attribut
-form) ; sans groupe, leurs élèves se choisissent dans la cellule du nom, comme pour une note. Saisie au clavier :
-public/javascript/notes.js.
+« Paramètres », PreferencesNotesForm). Colles prévues (lot 1d) : lignes .ec-virtuelle ; sans groupe,
+leurs élèves se choisissent dans la cellule du nom, comme pour une note. Leurs champs de note
+envoient toute la colle (hx-include du petit formulaire « prevue-… » de la colonne des actions,
+attribut form) dès qu'une note est tapée : la colle devient réelle (ecolle.js section 13 : places
+data-ec-place / data-ec-ancienne, conversion unique data-ec-conversion). Sans JavaScript, le bouton ✓
+du formulaire l'enregistre. Pas de champ avant le jour de la colle (ligne.a_venir) : page complète.
+Saisie au clavier : public/javascript/notes.js.
 Téléphone (moins de 768 px, ecolle.css 3.j) : le même tableau s'affiche en fiches, une par colle
 (bande de la semaine, ligne de la colle : date, heure, groupe et crayon de la cellule
 .ec-cellule-colle, réservée au téléphone ; puis une ligne par élève : nom, note, poubelle). Les
@@ -91,18 +94,22 @@ le petit crayon d'un nom ou d'un groupe ouvre sa liste (.ec-editable-texte n'est
 			<td class="ec-cellule-eleve">{% if ligne.cle and not prevue.groupe_id %}<button type="button" class="ec-editable" hx-get="{% url 'prevueeleve_colleur' prevue.pk ligne.cle %}" hx-target="closest td" hx-swap="innerHTML"
 					title="Choisir l'élève"><span class="ec-editable-texte">{% if ligne.eleve %}{{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }}{% else %}<span class="text-body-secondary">Élève fictif</span>{% endif %}</span><i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button>{% elif ligne.eleve %}<span class="ec-nom-prevu">{{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }}</span>{% elif ligne.cle %}<span class="ec-nom-prevu text-body-secondary">Élève fictif</span>{% else %}<span class="text-body-secondary">Aucun élève</span>{% endif %}</td>
 			<td class="ec-cellule-note">
-				{% if ligne.cle %}<input type="text" form="prevue-{{ prevue.pk }}" name="note-{{ ligne.cle }}" value="{{ ligne.texte }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5"
-					placeholder="—" aria-label="Note de {% if ligne.eleve %}{{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }}{% else %}l'élève fictif{% endif %} (colle prévue)" data-ec-note data-ec-note-prevue>{% endif %}
+				{% if ligne.a_venir %}<span class="ec-note-a-venir text-body-secondary" title="Colle à venir : notes à saisir à partir du jour de la colle (ou dès maintenant sur la page complète, crayon)">—</span>
+				{% elif ligne.cle %}<input type="text" form="prevue-{{ prevue.pk }}" name="note-{{ ligne.cle }}" value="{{ ligne.texte }}" id="prevue-{{ prevue.pk }}-{{ ligne.cle }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="5"
+					placeholder="—" aria-label="Note de {% if ligne.eleve %}{{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }}{% else %}l'élève fictif{% endif %} (colle prévue)"
+					hx-post="{% url 'prevuenoter_colleur' prevue.pk %}" hx-trigger="change" hx-include="[form='prevue-{{ prevue.pk }}']" hx-target="#notes-tableau" hx-swap="outerHTML"
+					data-ec-note data-ec-place="p{{ prevue.pk }}-{{ ligne.cle }}" data-ec-conversion="p{{ prevue.pk }}">{% endif %}
 			</td>
-			{% if colleur.afficher_commentaires %}<td class="ec-cellule-commentaire">{% if ligne.groupe %}<span class="small fst-italic text-body-secondary"><i class="bi bi-calendar-plus me-1"></i>Colle prévue : {% if prevue.fictifs %}choisir les élèves, {% endif %}saisir les notes puis ✓</span>{% endif %}</td>{% endif %}
+			{% if colleur.afficher_commentaires %}<td class="ec-cellule-commentaire">{% if ligne.groupe %}<span class="small fst-italic text-body-secondary"><i class="bi bi-calendar-plus me-1"></i>{% if ligne.a_venir %}Colle prévue, à venir{% else %}Colle prévue : {% if prevue.fictifs %}choisir les élèves ; {% endif %}la première note tapée l'enregistre{% endif %}</span>{% endif %}</td>{% endif %}
 			{% if colleur.afficher_ramassage %}<td class="ec-cellule-ramassee"></td>{% endif %}
 			<td class="ec-cellule-actions">
 				{% if ligne.groupe %}
-				<form id="prevue-{{ prevue.pk }}" method="post" action="{% url 'prevuenoter_colleur' prevue.pk %}"
-					hx-post="{% url 'prevuenoter_colleur' prevue.pk %}" hx-target="#notes-tableau" hx-swap="outerHTML" hx-disabled-elt="find button">
+				{% if not ligne.a_venir %}
+				<form id="prevue-{{ prevue.pk }}" method="post" action="{% url 'prevuenoter_colleur' prevue.pk %}">
 					{% csrf_token %}
-					<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-valider" title="Enregistrer les notes de cette colle (champ vide : non noté)"><i class="bi bi-check-lg me-0"></i><span class="visually-hidden">Enregistrer les notes de la colle prévue</span></button>
+					<button type="submit" class="btn btn-sm ec-bouton-icone ec-bouton-valider" title="Enregistrer les notes de cette colle (champ vide : non noté)" data-ec-sans-js><i class="bi bi-check-lg me-0"></i><span class="visually-hidden">Enregistrer les notes de la colle prévue</span></button>
 				</form>
+				{% endif %}
 				<a class="btn btn-sm ec-bouton-icone ec-crayon-colle" href="{% url 'colledeclarer_colleur' classe.pk %}?prevue={{ prevue.pk }}" title="Noter sur la page complète (commentaires, horaire…)"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Noter sur la page complète</span></a>
 				<form method="post" action="{% url 'prevuesuppr_colleur' prevue.pk %}" hx-post="{% url 'prevuesuppr_colleur' prevue.pk %}" hx-target="#notes-tableau" hx-swap="outerHTML"
 					{% if colleur.confirmer_suppression %}data-ec-confirmer="Supprimer cette colle prévue (semaine {{ prevue.semaine.numero }}, {{ prevue.heure|heure }}) ?" data-ec-confirmer-bouton="Supprimer"{% endif %}>
@@ -116,7 +123,7 @@ le petit crayon d'un nom ou d'un groupe ouvre sa liste (.ec-editable-texte n'est
 				<button type="button" class="ec-editable" hx-get="{% url 'noteeleve_colleur' note.pk %}" hx-target="closest td" hx-swap="innerHTML"
 					title="Attribuer cette note à un autre élève"><span class="ec-editable-texte">{% if note.eleve %}{{ note.eleve.user.first_name|title }} {{ note.eleve.user.last_name|upper }}{% else %}<span class="text-body-secondary">Élève fictif</span>{% endif %}</span><i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button>
 			</td>
-			{% include 'colleur/partials/notes_cellule_note.html' with texte=ligne.texte %}
+			{% include 'colleur/partials/notes_cellule_note.html' with texte=ligne.texte ancienne=ligne.ancienne %}
 			{% if colleur.afficher_commentaires %}
 			<td class="ec-cellule-commentaire">
 				{% if note.commentaire %}{% if note.commentaire|length > 70 %}

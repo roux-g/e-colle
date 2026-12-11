@@ -1,8 +1,11 @@
 {% load customfilter %}{% comment %}
 Élèves et notes d'une ligne de l'agenda (colleur/agenda.py, classe Creneau) : renvoyé seul par htmx
-après la saisie rapide. Colle passée sans note : un champ par élève et un bouton « Enregistrer »
-(champ vide = n.n ; élèves fictifs d'une colle prévue : champ « note-f1 »…) ; colle notée : chaque note se modifie sur place (agenda_note.html) ; colle à
-venir : les noms seuls. Le bouton ↗ ouvre la page complète (commentaires, horaire…).
+après la saisie rapide. Colle passée sans note : un champ par élève (élèves fictifs d'une colle
+prévue : champ « note-f1 »…) ; la première note tapée enregistre toute la colle (les autres élèves :
+n.n ; ecolle.js section 13, places data-ec-place, conversion unique data-ec-conversion). Sans
+JavaScript, le bouton « Enregistrer » le fait (champ vide = n.n). Colle notée : chaque note se modifie
+sur place (agenda_note.html) ; colle à venir : les noms seuls. Le bouton ↗ ouvre la page complète
+(commentaires, horaire…).
 {% endcomment %}<div class="ec-agenda-notes" id="{{ creneau.ident }}">
 {% if not creneau.places %}
 	<span class="small text-body-secondary">Élèves à choisir sur la page complète</span>
@@ -12,16 +15,17 @@ venir : les noms seuls. Le bouton ↗ ouvre la page complète (commentaires, hor
 	{% else %}<span class="ec-agenda-eleve"><span class="ec-agenda-nom">{{ nom }}</span><span class="text-body-secondary px-2">—</span></span>{% endif %}
 	{% endfor %}
 {% elif creneau.passee %}
-	<form class="ec-agenda-saisie" method="post" action="{% url 'agendanoter_colleur' %}"
-		hx-post="{% url 'agendanoter_colleur' %}" hx-target="closest .ec-agenda-notes" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']">
+	<form class="ec-agenda-saisie" method="post" action="{% url 'agendanoter_colleur' %}">
 		{% csrf_token %}
 		<input type="hidden" name="creneau" value="{{ creneau.cle }}">
 		{% for cle, nom, note, texte in creneau.eleves_notes %}
 		<label class="ec-agenda-eleve"><span class="ec-agenda-nom">{{ nom }}</span>
-			<input type="text" name="note-{{ cle }}" value="{{ valeurs|lookup:cle }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5" placeholder="n.n" data-ec-note>
+			<input type="text" name="note-{{ cle }}" value="{{ valeurs|lookup:cle }}" id="agenda-{{ creneau.cle }}-{{ cle }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="5" placeholder="n.n"
+				hx-post="{% url 'agendanoter_colleur' %}" hx-trigger="change" hx-include="closest form" hx-target="closest .ec-agenda-notes" hx-swap="outerHTML"
+				data-ec-note data-ec-place="{{ creneau.cle }}-{{ cle }}" data-ec-conversion="{{ creneau.cle }}">
 		</label>
 		{% endfor %}
-		<button type="submit" class="btn btn-sm btn-primary" title="Enregistrer les notes (champ vide : non noté)">
+		<button type="submit" class="btn btn-sm btn-primary" title="Enregistrer les notes (champ vide : non noté)" data-ec-sans-js>
 			<span class="spinner-border spinner-border-sm ec-indicateur me-1" aria-hidden="true"></span><i class="bi bi-check-lg me-0"></i><span class="visually-hidden">Enregistrer les notes</span>
 		</button>
 	</form>

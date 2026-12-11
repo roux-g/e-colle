@@ -10,7 +10,9 @@
    9. Choix de la matière courante d'un colleur (partials/choix_matiere.html)
    10. Widgets : palette de couleurs, menu de cases (accueil/widgets.py)
    11. Marges collantes plus hautes que l'écran (.ec-notes-cote, .ec-compte-cote)
-   12. Notes au toucher : boutons « n.n » et « Abs » sous le champ de note (input[data-ec-note]) */
+   12. Notes au toucher : boutons « n.n » et « Abs » sous le champ de note (input[data-ec-note])
+   13. Notes enregistrées à la saisie : valeur écrite par programme (ecolle.noteModifiee), saisies
+       gardées quand htmx remplace la zone, colle convertie une seule fois */
 (function () {
 	'use strict';
 
@@ -87,7 +89,8 @@
 	/* ---------- 4. Notifications flottantes ----------
 	   Les messages Django d'une réponse htmx arrivent déjà mis en forme dans #ec-toasts
 	   (templates/partials/notifications.html) ; ecolle.notifier() crée la même chose en JavaScript.
-	   Les erreurs et alertes restent affichées jusqu'à leur fermeture, les autres disparaissent seules.
+	   Les erreurs et alertes restent affichées jusqu'à leur fermeture, les autres disparaissent seules
+	   (au bout de 6 s, ou de data-ec-delai millisecondes : notification avec un bouton « Annuler »).
 	   Une nouvelle notification remplace celles déjà affichées (elles ne s'empilent pas) ; les messages
 	   d'une même réponse s'affichent ensemble. */
 	var zoneToasts = document.getElementById('ec-toasts');
@@ -111,7 +114,7 @@
 		nouveaux.forEach(function (toast) {
 			toast.classList.add('ec-affiche');
 			toast.addEventListener('hidden.bs.toast', function () { toast.remove(); });
-			bootstrap.Toast.getOrCreateInstance(toast, { delay: 6000 }).show();
+			bootstrap.Toast.getOrCreateInstance(toast, { delay: parseInt(toast.dataset.ecDelai, 10) || 6000 }).show();
 		});
 	}
 
@@ -774,5 +777,130 @@
 		if (champNote) {
 			placerChoixNote();
 		}
+	});
+
+	/* ---------- 13. Notes enregistrées à la saisie ----------
+	   Tableau des notes et agenda du colleur : chaque champ de note s'enregistre à sa modification
+	   (événement change, hx-trigger="change"). Trois difficultés, réglées ici pour les deux pages :
+	   a. Une valeur écrite par programme (touches « a » / « n ») ne déclenche pas change quand on
+	      quitte le champ : ecolle.noteModifiee(champ) l'envoie à la sortie du champ (ou tout de suite
+	      s'il n'a pas le focus), sauf si un vrai change est parti entre-temps.
+	   b. La saisie d'une note dans une colle pas encore notée (colle prévue, colle du colloscope) la
+	      convertit en colle réelle, et le serveur renvoie toute la zone (tableau, cellule de l'agenda) :
+	      les notes tapées entre-temps et le focus seraient perdus. Chaque champ porte sa place
+	      (data-ec-place) ; un champ créé par la conversion porte aussi l'ancienne place
+	      (data-ec-ancienne). Les valeurs tapées et pas encore envoyées sont relevées avant le
+	      remplacement, puis remises (et envoyées) dans les nouveaux champs, et le focus retrouve sa place.
+	   c. Une colle se convertit une seule fois : tant que la requête de conversion d'une colle
+	      (data-ec-conversion, même valeur pour tous ses champs) est en cours, les autres champs de la
+	      colle n'envoient rien ; leurs valeurs sont reprises par b. */
+	function envoyerChange(champ) {
+		champ.dispatchEvent(new Event('change', { bubbles: true }));
+	}
+
+	function noteModifiee(champ) {
+		if (document.activeElement === champ) {
+			champ.ecAEnvoyer = true;
+		} else {
+			envoyerChange(champ);
+		}
+	}
+	window.ecolle.noteModifiee = noteModifiee;
+
+	document.addEventListener('change', function (e) {
+		e.target.ecAEnvoyer = false;  // un vrai change part : rien à renvoyer
+	}, true);
+	document.addEventListener('focusout', function (e) {
+		var champ = e.target;
+		if (champ.ecAEnvoyer) {
+			setTimeout(function () {  // après un éventuel change du navigateur
+				if (champ.ecAEnvoyer && champ.isConnected) {
+					champ.ecAEnvoyer = false;
+					envoyerChange(champ);
+				}
+			}, 0);
+		}
+	});
+
+	function champsDe(elt) {
+		if (!elt || !elt.matches) {
+			return [];
+		}
+		var champs = elt.matches('input[data-ec-note]') ? [elt] : Array.prototype.slice.call(elt.querySelectorAll('input[data-ec-note]'));
+		var colle = elt.getAttribute('data-ec-conversion');
+		if (colle) {
+			champs = champs.concat(Array.prototype.slice.call(
+				document.querySelectorAll('input[data-ec-conversion="' + CSS.escape(colle) + '"]')));
+		}
+		return champs;
+	}
+
+	var conversions = {};  // colles dont la conversion est en cours
+	document.addEventListener('htmx:confirm', function (e) {
+		var colle = e.target.getAttribute && e.target.getAttribute('data-ec-conversion');
+		if (colle && conversions[colle]) {
+			e.preventDefault();  // valeur gardée dans le champ, reprise après la conversion
+		}
+	});
+	document.addEventListener('htmx:beforeRequest', function (e) {
+		var elt = e.detail.elt;
+		champsDe(elt).forEach(function (champ) { champ.ecEnvoye = champ.value; });
+		var colle = elt.getAttribute && elt.getAttribute('data-ec-conversion');
+		if (colle) {
+			conversions[colle] = true;
+		}
+	});
+	document.addEventListener('htmx:afterRequest', function (e) {
+		var colle = e.detail.elt.getAttribute && e.detail.elt.getAttribute('data-ec-conversion');
+		if (colle) {
+			delete conversions[colle];
+		}
+	});
+
+	var aReprendre = null;  // {saisies: {place: valeur}, focus: {place, debut, fin}, zone}
+	document.addEventListener('htmx:beforeSwap', function (e) {
+		var zone = e.detail.target;
+		if (!zone || !zone.querySelector || !zone.querySelector('input[data-ec-place]')) {
+			return;
+		}
+		var saisies = {}, focus = null, actif = document.activeElement;
+		zone.querySelectorAll('input[data-ec-place]').forEach(function (champ) {
+			if (champ.value !== champ.defaultValue && champ.value !== champ.ecEnvoye) {
+				saisies[champ.dataset.ecPlace] = champ.value;
+			}
+		});
+		if (actif && zone.contains(actif) && actif.matches('input[data-ec-place]')) {
+			focus = { place: actif.dataset.ecPlace, debut: actif.selectionStart, fin: actif.selectionEnd };
+		}
+		aReprendre = { saisies: saisies, focus: focus, zone: zone };
+	});
+	document.addEventListener('htmx:afterSettle', function () {
+		var reprise = aReprendre;
+		if (!reprise || (reprise.zone.isConnected && !Object.keys(reprise.saisies).length && !reprise.focus)) {
+			aReprendre = null;
+			return;
+		}
+		aReprendre = null;
+		var places = {};
+		document.querySelectorAll('input[data-ec-place]').forEach(function (champ) {
+			places[champ.dataset.ecPlace] = champ;
+			if (champ.dataset.ecAncienne) {
+				places[champ.dataset.ecAncienne] = champ;
+			}
+		});
+		var focus = reprise.focus && places[reprise.focus.place];
+		if (focus && document.activeElement !== focus) {
+			focus.focus({ preventScroll: true });
+			try {
+				focus.setSelectionRange(reprise.focus.debut, reprise.focus.fin);
+			} catch (erreur) { /* champ sans sélection */ }
+		}
+		Object.keys(reprise.saisies).forEach(function (place) {
+			var champ = places[place];
+			if (champ && champ.value !== reprise.saisies[place]) {
+				champ.value = reprise.saisies[place];
+				noteModifiee(champ);
+			}
+		});
 	});
 })();

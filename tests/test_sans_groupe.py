@@ -96,7 +96,9 @@ class SansGroupeTests(TestAvecDonnees):
 
     # ---------- colles prévues : choix des élèves dans le tableau ----------
 
-    def prevue(self, numero=20, jour=1, fictifs=3, **champs):
+    def prevue(self, numero=2, jour=1, fictifs=3, **champs):
+        """Colle prévue dans une semaine passée (saisie rapide possible), vidée des notes de n.fabre."""
+        Note.objects.filter(colleur=self.fabre, semaine__numero=numero).delete()
         return CollePrevue.objects.create(colleur=self.fabre, classe=self.classe, matiere=self.maths, jour=jour, heure=1020,
                                           semaine=Semaine.objects.get(numero=numero), fictifs=fictifs, **champs)
 
@@ -111,10 +113,15 @@ class SansGroupeTests(TestAvecDonnees):
     def test_dupliquer_choisir_noter(self):
         self.connecter(COLLEUR_BIO1)
         derniere = Note.objects.filter(classe=self.classe).order_by("-semaine__numero").first().semaine.numero
+        # semaine suivante, en général à venir (« Colle prévue, à venir ») : élèves à choisir quand même
         self.assertFragment(self.post_htmx(reverse("notedupliquer_colleur", args=(self.classe.pk, derniere))),
-                            "choisir les élèves, saisir les notes")
+                            "Colle prévue")
         prevue = CollePrevue.objects.filter(colleur=self.fabre).order_by("jour").first()
         self.assertEqual(self.contenu(prevue), (set(), 3))
+        # placée dans une semaine passée (semaine 2) : champs de note dans le tableau
+        Note.objects.filter(colleur=self.fabre, semaine__numero=2).delete()
+        CollePrevue.objects.filter(pk=prevue.pk).update(semaine=Semaine.objects.get(numero=2))
+        prevue.refresh_from_db()
         reponse = self.get_htmx(reverse("prevueeleve_colleur", args=(prevue.pk, "f1")))
         self.assertFragment(reponse, "ec-editeur", "AUBERT Agathe", "hx-include=\"[form=&#x27;prevue-{}&#x27;]\"".format(prevue.pk))
         a, b, c = self.eleves[:3]

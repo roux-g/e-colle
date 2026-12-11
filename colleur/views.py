@@ -20,7 +20,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from customfilter.templatetags.customfilter import nom_matiere
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.views.decorators.http import require_POST
-from accueil.htmx import rendre, rediriger, est_htmx
+from accueil.htmx import rendre, rediriger, est_htmx, rafraichir
 from accueil.securite import rester_connecte
 from accueil.resultats import FiltreResultatsForm, TRI_ALPHABETIQUE, resultats_classe, statistiques_colleurs, exporter
 from accueil.semaines import donnees_semaines, periode_par_defaut
@@ -28,7 +28,8 @@ from colleur.declaration import FICTIF, Declaration, nom_eleve, semestre, texte_
 from colleur.agenda import (creneaux as agenda_creneaux, creneau_par_cle as agenda_creneau, noter as agenda_noter,
                             actualiser as agenda_actualiser)
 from colleur.prevues import (dupliquer as dupliquer_semaine, semaine_cible, decalage as decalage_groupes,
-                              regler_decalage, places_prevue, noter as noter_prevue, changer_groupe_prevue)
+                              regler_decalage, places_prevue, noter as noter_prevue, changer_groupe_prevue,
+                              memoriser_annulation, annuler_saisie)
 from colleur.declaration import groupes_par_semestre
 from accueil.models import CollePrevue
 from colleur.notes import (tableau as tableau_notes, changer_valeur, changer_eleve, changer_eleve_prevue, changer_groupe, changer_semaine,
@@ -173,15 +174,19 @@ def _classe_et_matiere(request, id_classe):
 
 # ---------- tableau des notes (lot 1b : colleur/notes.py) ----------
 
-def _contexte_notes(request, classe, matiere, preferences=None, saisies=None):
+def _contexte_notes(request, classe, matiere, preferences=None, saisies=None, anciennes=None):
     """`saisies` : {(pk d'une colle prévue, clé de la place): note tapée, pas encore enregistrée}, à
-    remettre dans le tableau."""
+    remettre dans le tableau. `anciennes` : {pk d'une note qui vient d'être créée : place qu'elle
+    occupait dans la colle prévue} (data-ec-ancienne, ecolle.js section 13)."""
     colleur = request.user.colleur
     lignes, avec_groupes, avec_programmes = tableau_notes(colleur, classe, matiere,
                                                           avec_ramassage=colleur.afficher_ramassage)
     for ligne in lignes if saisies else []:
         if ligne['prevue'] is not None:
             ligne['texte'] = saisies.get((ligne['prevue'].pk, ligne['cle']), '')
+    for ligne in lignes if anciennes else []:
+        if ligne['note'] is not None:
+            ligne['ancienne'] = anciennes.get(ligne['note'].pk, '')
     return {'classe': classe, 'matiere': matiere, 'lignes': lignes, 'avec_groupes': avec_groupes,
             'avec_programmes': avec_programmes, 'semaine_cible': semaine_cible(colleur, classe, matiere),
             'decalage': decalage_groupes(colleur, classe, matiere), 'colleur': colleur,
@@ -194,9 +199,9 @@ def _matieres_classe(colleur, classe):
     return list(classe.matieres.filter(colleur=colleur).order_by('nom', 'lv', 'temps'))
 
 
-def _tableau(request, classe, matiere, status=None, preferences=None, saisies=None):
+def _tableau(request, classe, matiere, status=None, preferences=None, saisies=None, anciennes=None):
     """Page des notes, ou seulement le tableau pour une requête htmx."""
-    return rendre(request, 'colleur/note.html', _contexte_notes(request, classe, matiere, preferences, saisies),
+    return rendre(request, 'colleur/note.html', _contexte_notes(request, classe, matiere, preferences, saisies, anciennes),
                   fragment='colleur/partials/notes_tableau.html', status=status)
 
 
@@ -378,16 +383,47 @@ def _prevue_du_colleur(request, id_prevue):
 
 
 def _message_saisie_rapide(request, declaration):
-    """Confirmation après une saisie rapide (tableau, agenda) ; avertissement si des notes n'ont pas
-    d'élève (élèves fictifs d'une semaine dupliquée, que le colleur a pu oublier de remplacer)."""
+    """Après une saisie rapide (tableau, agenda) : la retient pour pouvoir l'annuler, et la confirme
+    par une notification avec un bouton « Annuler » (extra_tags « ec-annuler »,
+    partials/notifications.html) ; avertissement si des notes n'ont pas d'élève (élèves fictifs
+    d'une semaine dupliquée, que le colleur a pu oublier de remplacer)."""
+    memoriser_annulation(request.session, declaration)
     nombre = declaration.sans_eleve()
     if not nombre:
-        messages.success(request, declaration.resume())
+        messages.success(request, declaration.resume(), extra_tags='ec-annuler')
         return
     s = "s" * (nombre > 1)
     messages.warning(request, "{} Attention : {} note{} sans élève (« Élève fictif »), absente{} des résultats. Pour "
                      "choisir l'élève, cliquez sur « Élève fictif » dans le tableau des notes.".format(
-                         declaration.resume(), nombre, s, s))
+                         declaration.resume(), nombre, s, s), extra_tags='ec-annuler')
+
+
+def _saisie_vide(request, valeurs):
+    """Saisie rapide sans aucune note (champ vidé avant tout enregistrement) : rien à faire. Seulement
+    pour htmx ; sans JavaScript, le bouton « Enregistrer » note toute la colle « n.n »."""
+    return est_htmx(request) and not any(valeur.strip() for valeur in valeurs.values())
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+@require_POST
+def saisieAnnuler(request):
+    """Annule la dernière saisie rapide (bouton « Annuler » de sa notification) : ses notes sont
+    supprimées, la colle prévue redevient une colle prévue. La page est rechargée (tableau ou agenda)."""
+    try:
+        nb_notes, nb_prevues = annuler_saisie(request.user.colleur, request.session)
+        if nb_prevues:
+            messages.success(request, "Saisie annulée : la colle est redevenue une colle prévue.")
+        else:
+            s = "s" * (nb_notes > 1)
+            messages.success(request, "Saisie annulée : {} note{} supprimée{}.".format(nb_notes, s, s))
+    except ValidationError as erreur:
+        messages.error(request, " ".join(erreur.messages))
+    if est_htmx(request):
+        return rafraichir(request)
+    suite = request.META.get('HTTP_REFERER', '')
+    if url_has_allowed_host_and_scheme(suite, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return redirect(suite)
+    return redirect('agenda_colleur')
 
 
 @user_passes_test(is_colleur, login_url='accueil')
@@ -396,6 +432,8 @@ def prevueNoter(request, id_prevue):
     """Note une colle prévue depuis le tableau des notes : crée les notes, supprime la colle prévue."""
     prevue = _prevue_du_colleur(request, id_prevue)
     valeurs = {cle: request.POST.get('note-{}'.format(cle), '') for cle, _ in places_prevue(prevue)}
+    if _saisie_vide(request, valeurs):
+        return HttpResponse(status=204)
     try:
         declaration = noter_prevue(request.user.colleur, prevue, valeurs)
         _message_saisie_rapide(request, declaration)
@@ -404,7 +442,7 @@ def prevueNoter(request, id_prevue):
             return _refus_htmx(request, erreur)
         messages.error(request, " ".join(erreur.messages))
     if est_htmx(request):
-        return _tableau(request, prevue.classe, prevue.matiere)
+        return _tableau(request, prevue.classe, prevue.matiere, anciennes=declaration.anciennes_places)
     return redirect('note_colleur', prevue.classe.pk)
 
 
@@ -962,6 +1000,8 @@ def agendaNoter(request):
     if creneau is None:
         raise Http404
     valeurs = {cle: request.POST.get('note-{}'.format(cle), '') for cle, _ in creneau.places}
+    if _saisie_vide(request, valeurs):
+        return HttpResponse(status=204)
     try:
         declaration = agenda_noter(colleur, creneau, valeurs)
         _message_saisie_rapide(request, declaration)

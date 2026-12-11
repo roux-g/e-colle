@@ -23,6 +23,7 @@ re_path(r'^action/prevue/noter/(\d+)$', views.prevueNoter,name="prevuenoter_coll
 re_path(r'^action/prevue/groupe/(\d+)$', views.prevueGroupe,name="prevuegroupe_colleur"),
 re_path(r'^action/prevue/eleve/(\d+)/(\d+|f[1-3])$', views.prevueEleve,name="prevueeleve_colleur"),
 re_path(r'^action/prevue/supprimer/(\d+)$', views.prevueSuppr,name="prevuesuppr_colleur"),
+re_path(r'^action/saisie/annuler$', views.saisieAnnuler,name="saisieannuler_colleur"),
 re_path(r'^action/trombinoscope/(\d+)$', views.trombinoscope,name="trombinoscope_colleur"),
 re_path(r'^action/resultat/(\d+)$', views.resultat,name="resultat_colleur"),
 re_path(r'^action/resultat/(\d+)/(\d+)/(\d+)$', views.resultat2,name="resultat2_colleur"),

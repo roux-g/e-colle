@@ -5,7 +5,14 @@ Une colle prévue (`CollePrevue`) n'est pas une note : elle ne compte ni dans le
 les moyennes, et n'est visible ni des élèves ni de l'application mobile. La noter (tableau des
 notes, agenda ou page complète) crée les notes par la déclaration d'une colle
 (colleur/declaration.py), qui supprime alors les colles prévues du même créneau.
+
+Saisie rapide (tableau des notes, agenda) : la première note tapée enregistre toute la colle (les
+autres élèves reçoivent n.n), seulement le jour de la colle ou après. Elle peut être annulée pendant
+quelques minutes (`memoriser_annulation`, `annuler_saisie`) : les notes créées sont supprimées et
+les colles prévues retirées sont recréées.
 """
+import time
+from datetime import date, timedelta
 from itertools import groupby
 
 from django.core.exceptions import ValidationError
@@ -17,6 +24,8 @@ from .declaration import (FICTIF, NB_ELEVES, Declaration, eleve_concerne, groupe
                           semestre)
 
 DECALAGE_MAX = 30
+DELAI_ANNULATION = 15 * 60  # secondes pendant lesquelles une saisie rapide peut être annulée
+CLE_ANNULATION = "annulation_saisie"  # clé de la session
 
 
 # ---------- décalage des groupes ----------
@@ -61,6 +70,16 @@ def places_prevue(prevue):
     places = [(str(e.pk), e) for e in eleves_prevue(prevue)]
     places += [("f{}".format(i), None) for i in range(1, prevue.fictifs + 1)]
     return places[:NB_ELEVES]
+
+
+def date_prevue(prevue):
+    return prevue.semaine.lundi + timedelta(days=prevue.jour)
+
+
+def a_venir(prevue):
+    """La colle prévue n'a pas encore eu lieu : pas de saisie rapide de ses notes (une touche tapée
+    par erreur en ferait une colle réelle). La page complète reste possible (colle avancée)."""
+    return date_prevue(prevue) > date.today()
 
 
 def prevues_du_colleur(colleur, **filtres):
@@ -178,10 +197,15 @@ def dupliquer(colleur, classe, matiere, numero_source):
 def noter(colleur, prevue, valeurs):
     """Crée les notes de la colle prévue (valeur vide = n.n) avec les contrôles de la déclaration ;
     la colle prévue est alors supprimée. `valeurs` : {clé de la place (places_prevue) : texte}.
-    Lève ValidationError."""
+    Renvoie la déclaration, dont `anciennes_places` donne, pour chaque note créée, la place qu'elle
+    occupait dans le tableau (« p<pk de la colle prévue>-<clé> », data-ec-ancienne : le focus et les
+    notes tapées pendant l'enregistrement y sont remis). Lève ValidationError."""
     places = places_prevue(prevue)
     if not places:
         raise ValidationError("Aucun élève pour cette colle : utilisez la page complète.")
+    if a_venir(prevue):
+        raise ValidationError("Cette colle n'a pas encore eu lieu : pour la noter dès maintenant, utilisez la page "
+                              "complète (crayon).")
     donnees = {"semaine": prevue.semaine.numero, "jour": prevue.jour, "heures": prevue.heure // 60,
                "minutes": prevue.heure % 60, "groupe": "", "eleves-TOTAL_FORMS": NB_ELEVES,
                "eleves-INITIAL_FORMS": 0, "eleves-MIN_NUM_FORMS": 0, "eleves-MAX_NUM_FORMS": NB_ELEVES}
@@ -196,7 +220,52 @@ def noter(colleur, prevue, valeurs):
         noms = [nom_eleve(e) if e else "Élève fictif" for _, e in places]
         raise ValidationError(erreurs_declaration(declaration, noms) or ["Saisie refusée."])
     declaration.save()
+    declaration.anciennes_places = {note.pk: "p{}-{}".format(prevue.pk, cle)
+                                    for (cle, _), note in zip(places, declaration.notes_enregistrees) if note}
     return declaration
+
+
+# ---------- annulation d'une saisie rapide ----------
+
+def memoriser_annulation(session, declaration):
+    """Retient de quoi annuler la saisie rapide qui vient d'être enregistrée (une seule à la fois)."""
+    session[CLE_ANNULATION] = {"notes": [n.pk for n in declaration.notes_enregistrees if n],
+                               "prevues": declaration.prevues_retirees, "quand": time.time()}
+
+
+def recreer_prevues(colleur, instantanes):
+    """Recrée des colles prévues décrites par declaration.instantane_prevue, dans les classes et
+    matières du colleur seulement. Renvoie le nombre de colles recréées."""
+    nombre = 0
+    for d in instantanes:
+        classe = colleur.classes.filter(pk=d["classe"]).first()
+        matiere = colleur.matieres.filter(pk=d["matiere"]).first()
+        semaine = Semaine.objects.filter(pk=d["semaine"]).first()
+        if classe is None or matiere is None or semaine is None:
+            continue
+        prevue = CollePrevue.objects.create(
+            colleur=colleur, classe=classe, matiere=matiere, semaine=semaine, jour=d["jour"], heure=d["heure"],
+            groupe=Groupe.objects.filter(pk=d["groupe"], classe=classe).first() if d["groupe"] else None,
+            fictifs=min(d["fictifs"], NB_ELEVES))
+        prevue.eleves.set(Eleve.objects.filter(pk__in=d["eleves"], classe=classe))
+        nombre += 1
+    return nombre
+
+
+def annuler_saisie(colleur, session):
+    """Annule la dernière saisie rapide retenue par memoriser_annulation : supprime ses notes et
+    recrée les colles prévues qu'elle avait retirées. Renvoie (notes supprimées, colles prévues
+    recréées). Lève ValidationError s'il n'y a rien à annuler."""
+    donnees = session.pop(CLE_ANNULATION, None)
+    if not donnees or time.time() - donnees.get("quand", 0) > DELAI_ANNULATION:
+        raise ValidationError("Plus rien à annuler : la saisie a déjà été annulée, ou date de plus de {} minutes. "
+                              "Supprimez les notes dans le tableau.".format(DELAI_ANNULATION // 60))
+    notes = list(Note.objects.filter(pk__in=donnees["notes"], colleur=colleur))
+    with transaction.atomic():
+        for note in notes:
+            note.delete()
+        recreees = recreer_prevues(colleur, donnees["prevues"])
+    return len(notes), recreees
 
 
 def erreurs_declaration(declaration, noms):

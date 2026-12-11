@@ -73,7 +73,8 @@ garder cette langue.
     notifications, jeton CSRF des requêtes htmx) ; `test_feries` : page témoin (jours fériés) ;
   - `test_declaration` : page « Nouvelle colle » du colleur (lot 1a) ; `test_notes_tableau` :
     tableau des notes modifiable sur place (lot 1b) ; `test_agenda` : agenda et saisie rapide
-    (lot 1c) ; `test_prevues` : semaines modèles et colles prévues (lot 1d) ;
+    (lot 1c) ; `test_prevues` : semaines modèles et colles prévues (lot 1d), enregistrement dès
+    la première note, colles à venir, annulation d'une saisie ;
     `test_messagerie_interface` : règles des destinataires, boîte, lecture, réponses (lot 2) ;
     `test_profil` : page « Mon compte » et bascule du thème (lot 3) ; `test_notes_eleve` : page des
     notes de l'élève (bilan + détail, filtres), dates de son agenda et rubriques masquées du menu de l'élève ;
@@ -261,6 +262,16 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   petit formulaire par cellule avec `hx-trigger="change"` ; éditeur chargé dans la cellule par
   `hx-get` sur un bouton `.ec-editable`. Filtre d'événement htmx : l'expression doit valoir
   exactement `true` (`change[target.value.length > 0]`, pas `change[target.value]`).
+  Une valeur écrite **par programme** dans un champ (touches « a » / « n ») ne déclenche pas
+  `change` quand on le quitte : appeler `ecolle.noteModifiee(champ)` (`ecolle.js` section 13).
+- **Notes enregistrées à la saisie** (tableau des notes, agenda ; `ecolle.js` section 13) : une colle
+  pas encore notée (colle prévue, colle du colloscope dans l'agenda) devient réelle dès la première
+  note tapée ; le serveur renvoie toute la zone. Chaque champ de note porte sa place
+  (`data-ec-place`, et `data-ec-ancienne` sur une note qui vient d'être créée) : les notes tapées
+  pendant l'enregistrement et le focus y sont remis. `data-ec-conversion` : une seule conversion à
+  la fois par colle. Une saisie rapide se retient pour être annulée (`memoriser_annulation`, bouton
+  « Annuler » de la notification : message avec `extra_tags="ec-annuler"`, lire le niveau par
+  `message.level_tag`).
 - **Messagerie** (lot 2) : qui peut écrire à qui est calculé par `accueil/messagerie.py`
   (`destinataires_possibles`, sous forme de « choix » : personne `u:<pk>`, `groupe:<pk>`,
   `classe:<pk>`…), jamais dans le gabarit ni le JavaScript. Le sélecteur
@@ -368,6 +379,9 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   fictifs ; les parcourir par `colleur.prevues.places_prevue` (clé de champ `note-<pk>` ou
   `note-f1`…), pas par `eleves_prevue` seul. Une classe peut n'avoir **aucun groupe** : ne rien
   proposer sur les groupes dans ce cas (`avec_groupes`), et tester avec BIO1 (`demo_bio1`).
+  Pas de saisie rapide avant le jour de la colle (`a_venir`) ; les tests qui notent une colle
+  prévue doivent donc la placer dans une semaine passée (les semaines de démonstration commencent
+  le 14 septembre 2026).
 - Dates renvoyées par du SQL brut : texte sous SQLite, `date` ailleurs. Les convertir côté Python
   (`_en_dates` dans `accueil/models/colle.py`, `parse_date`) avant un filtre `|date` ou une
   comparaison.

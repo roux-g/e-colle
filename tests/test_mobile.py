@@ -54,7 +54,8 @@ class MobileColleurTests(TestAvecDonnees):
         reponse = self.post_htmx(reverse("notedupliquer_colleur", args=(self.mpsi.pk, numero)))
         contenu = reponse.content.decode()
         self.assertIn("ec-virtuelle", contenu)
-        self.assertIn('enterkeyhint="done"', contenu)
+        # colle passée : champs de note (touche « suivant » du clavier) ; à venir : pas de champ
+        self.assertTrue('data-ec-conversion="p' in contenu or "ec-note-a-venir" in contenu)
         nb_prevues = contenu.count('class="ec-debut-semaine ec-ligne-colle ec-virtuelle"') \
             + contenu.count('class="ec-debut-colle ec-ligne-colle ec-virtuelle"')
         self.assertGreater(nb_prevues, 0)

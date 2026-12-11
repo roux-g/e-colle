@@ -1,8 +1,8 @@
 /* Tableau des notes (templates/colleur/note.html) : saisie au clavier dans le tableau. Les
    modifications partent par htmx et sont contrôlées par les vues (colleur/notes.py).
    1. Notes : « a » = Abs, « n » = n.n ; Entrée ou flèche bas = note suivante, flèche haut = note
-      précédente (la note quittée est enregistrée) ; Échap = valeur d'origine. Colle prévue (lot 1d) :
-      Entrée enregistre les notes de toute la colle
+      précédente (la note quittée est enregistrée, ecolle.js section 13) ; Échap = valeur d'origine.
+      Colle prévue (lot 1d) : la première note enregistrée en fait une colle réelle
    2. Numéro de semaine : Entrée = envoyer, Échap = annuler
    3. Éditeurs de cellule (élève, groupe) : la liste s'ouvre (sur téléphone, en haut de l'écran),
       Échap ou un clic ailleurs annulent
@@ -26,13 +26,10 @@
 			if (!e.ctrlKey && !e.altKey && !e.metaKey && (touche === 'a' || touche === 'n')) {
 				e.preventDefault();
 				champ.value = touche === 'a' ? 'Abs' : 'n.n';
+				ecolle.noteModifiee(champ);  // envoyée en quittant le champ
 				champ.select();
 			} else if (/^\d$/.test(e.key) && champ.value && !/^\d+$/.test(champ.value) && champ.selectionStart === champ.selectionEnd) {
 				champ.value = '';  // « Abs » ou « n.n » remplacé par un chiffre
-			} else if (e.key === 'Enter' && champ.hasAttribute('data-ec-note-prevue')) {
-				// colle prévue : Entrée enregistre les notes de toute la colle (formulaire de la ligne)
-				e.preventDefault();
-				champ.form.requestSubmit();
 			} else if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 				e.preventDefault();
 				var liste = champsNotes();
@@ -44,6 +41,7 @@
 				}
 			} else if (e.key === 'Escape') {
 				champ.value = champ.defaultValue;
+				champ.ecAEnvoyer = false;
 				champ.blur();
 			}
 		} else if (champ.matches('#notes-tableau input[data-ec-semaine]')) {

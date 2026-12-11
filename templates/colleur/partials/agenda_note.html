@@ -1,11 +1,13 @@
 {% comment %}
 Note déjà saisie d'un élève dans l'agenda : modifiable sur place (vue noteValeur, contexte=agenda),
-renvoyée seule par htmx avec une coche après l'enregistrement.
+renvoyée seule par htmx avec une coche après l'enregistrement. data-ec-ancienne : place du champ de la
+colle pas encore notée (agenda_notes.html), pour y remettre le focus et les notes tapées pendant
+l'enregistrement (ecolle.js section 13).
 {% endcomment %}<form class="ec-agenda-eleve" method="post" action="{% url 'notevaleur_colleur' note.pk %}"
 	hx-post="{% url 'notevaleur_colleur' note.pk %}" hx-target="this" hx-swap="outerHTML" hx-trigger="change">
 	{% csrf_token %}
 	<input type="hidden" name="contexte" value="agenda">
 	<label class="ec-agenda-nom" for="agenda-note-{{ note.pk }}">{{ nom }}</label>
-	<input type="text" id="agenda-note-{{ note.pk }}" name="note" value="{{ texte }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5" placeholder="n.n" data-ec-note data-ec-note-seule>
+	<input type="text" id="agenda-note-{{ note.pk }}" name="note" value="{{ texte }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5" placeholder="n.n" data-ec-note data-ec-note-seule data-ec-place="n{{ note.pk }}"{% if creneau %} data-ec-ancienne="{{ creneau.cle }}-{{ cle }}"{% endif %}>
 	{% if enregistre %}<i class="bi bi-check-lg ec-coche" aria-hidden="true"></i><span class="visually-hidden" role="status">Note enregistrée</span>{% endif %}
 </form>
