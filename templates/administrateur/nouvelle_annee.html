@@ -1,11 +1,142 @@
-{% extends 'administrateur/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
+{% load customfilter %}
+{% comment %}
+Nouvelle année scolaire (administrateur/nouvelle_annee.py, accueil/nouvelle_annee.py).
+À gauche, la remise à zéro : ce qui sera effacé, ce qui est conservé, options et mot à recopier ; à
+droite, les étapes de la rentrée (liens vers les pages existantes). Bouton occupé : sauvegardes.js.
+{% endcomment %}
+{% block title %}Nouvelle année · e-colle{% endblock %}
 {% block body %}
-	<table class="accueil"><tr><td>Nettoyage de la base de données entre 2 années scolaires</td></tr></table>
-	<table class="tableausimple"><tr>t<td>Si vous voulez nettoyer la base de données avant la rentrée scolaire, cliquez sur le lien ci-dessous. Cette opération effacera les données que l'on ne garde pas d'une année sur l'autre (notes, programmes de colle, ramassage, colloscope, créneaux de colle, semaines,  ...) et conserve le reste (colleurs, étudiants, classes, matières, ... ). <br/>
-	Cette opération efface également toutes les sessions utilisateurs, vous allez donc être déconnecté(e) </td></tr></table>
-	<table class="accueil" id="nouvelle_annee"><tr><td><a href="{% url 'gestion_nouvelle_annee_confirm' %}">Réinitialiser</a></td></tr></table>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_admin' %}">Administration</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Nouvelle année</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Nouvelle année</h1>
+		<p class="ec-sous-titre">Entre deux années scolaires : effacer les données de l'année écoulée, puis préparer la rentrée.</p>
+	</div>
+</div>
+
+<div class="row g-4 align-items-start">
+	<div class="col-lg-6">
+		<section class="card ec-carte-formulaire" aria-labelledby="remise-a-zero">
+			<div class="card-header"><h2 class="h6 mb-0" id="remise-a-zero"><i class="bi bi-arrow-repeat me-2"></i>1. Remettre à zéro</h2></div>
+			<div class="card-body">
+				{% if derniere %}
+				<div class="alert alert-info small" role="status">
+					<i class="bi bi-archive me-2"></i>Dernière remise à zéro : sauvegarde {{ derniere.libelle }}{% if derniere.info.resume %} ({{ derniere.info.resume.notes }} notes){% endif %}.
+					Téléchargez-la pour en garder une copie{% if regle.limiter %} : sur le serveur, seules les {{ regle.nombre }} dernières sauvegardes sont gardées{% endif %}.
+					<div class="d-flex flex-wrap gap-2 mt-2">
+						<a class="btn btn-sm btn-outline-secondary" href="{% url 'telecharger_sauvegarde' derniere.ident 'base' %}"><i class="bi bi-database"></i>Base ({{ derniere.taille_base|filesizeformat }})</a>
+						{% if derniere.a_fichiers %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'telecharger_sauvegarde' derniere.ident 'fichiers' %}"><i class="bi bi-folder2"></i>Fichiers ({{ derniere.taille_fichiers|filesizeformat }})</a>{% endif %}
+						<a class="btn btn-sm btn-link" href="{% url 'gestion_sauvebdd' %}">Toutes les sauvegardes</a>
+					</div>
+				</div>
+				{% endif %}
+				{% if rien %}
+				<p class="mb-0"><i class="bi bi-check-circle text-success me-2"></i>Il n'y a plus rien à effacer : vous pouvez préparer la rentrée.</p>
+				{% else %}
+				{% if fin_annee %}
+				<div class="alert alert-danger" role="alert">
+					<i class="bi bi-exclamation-octagon me-2"></i><strong>Le calendrier des colles va jusqu'à la semaine du {{ fin_annee|date:"j F Y" }}.</strong>
+					L'année est en cours, ou la suivante est déjà préparée : la remise à zéro effacerait ces données.
+				</div>
+				{% endif %}
+				<div class="row g-3 mb-3">
+					<div class="col-sm-7">
+						<h3 class="h6 text-danger-emphasis"><i class="bi bi-trash me-2"></i>Sera effacé</h3>
+						<ul class="ec-bilan-annee">
+							{% for r in etat.rubriques %}
+							<li{% if r.vide %} class="text-body-secondary"{% endif %}><i class="bi {{ r.icone }}" aria-hidden="true"></i><span>{{ r.libelle }}<small>{{ r.detail|default:"rien" }}</small></span></li>
+							{% endfor %}
+							<li{% if not etat.fichiers %} class="text-body-secondary"{% endif %}><i class="bi bi-folder2" aria-hidden="true"></i><span>Fichiers déposés<small>{% if etat.fichiers %}{{ etat.fichiers }} fichier{{ etat.fichiers|pluralize }} ({{ etat.taille|filesizeformat }}){% else %}rien{% endif %}</small></span></li>
+						</ul>
+					</div>
+					<div class="col-sm-5">
+						<h3 class="h6 text-success-emphasis"><i class="bi bi-shield-check me-2"></i>Sera conservé</h3>
+						<ul class="ec-bilan-annee">
+							<li><i class="bi bi-mortarboard" aria-hidden="true"></i><span>Élèves et photos<small>{{ reperes.eleves }} élève{{ reperes.eleves|pluralize }}</small></span></li>
+							<li><i class="bi bi-person-workspace" aria-hidden="true"></i><span>Colleurs, professeurs<small>avec leurs classes et droits</small></span></li>
+							<li><i class="bi bi-people" aria-hidden="true"></i><span>Classes, matières<small>et établissements</small></span></li>
+							<li><i class="bi bi-award" aria-hidden="true"></i><span>Crédits ECTS<small>{% if credits %}{{ credits }} élève{{ credits|pluralize }}{% else %}aucune note{% endif %}</small></span></li>
+							<li><i class="bi bi-sliders" aria-hidden="true"></i><span>Configuration<small>et informations d'accueil</small></span></li>
+							<li><i class="bi bi-archive" aria-hidden="true"></i><span>Sauvegardes</span></li>
+						</ul>
+					</div>
+				</div>
+				<p class="small text-body-secondary">Une <strong>sauvegarde</strong> de l'état actuel est faite d'abord : si elle échoue, rien n'est effacé. Les autres utilisateurs (application mobile comprise) seront déconnectés. L'opération peut prendre un moment : ne fermez pas la page.</p>
+				<form method="post" action="{% url 'gestion_nouvelle_annee' %}" data-ec-occupe>
+					{% csrf_token %}
+					{{ form }}
+					<button type="submit" class="btn btn-danger"><span class="spinner-border spinner-border-sm ec-indicateur" aria-hidden="true"></span><i class="bi bi-arrow-repeat"></i>Sauvegarder et remettre à zéro</button>
+				</form>
+				{% endif %}
+			</div>
+		</section>
+	</div>
+
+	<div class="col-lg-6">
+		<section class="card" aria-labelledby="rentree">
+			<div class="card-header"><h2 class="h6 mb-0" id="rentree"><i class="bi bi-list-check me-2"></i>2. Préparer la rentrée</h2></div>
+			<div class="card-body pb-0">
+				<p class="small text-body-secondary mb-0">Dans cet ordre, une fois la remise à zéro faite : tant que ses notes existent, un élève ne peut pas être supprimé.</p>
+			</div>
+			<ol class="ec-etapes">
+				<li>
+					<h3 class="h6">Supprimer les élèves partis</h3>
+					<p>En 2<sup>e</sup> année, cochez ceux qui restent et marquez-les « Redoublant », puis supprimez les autres (leurs crédits ECTS sont supprimés avec eux).</p>
+					{% include 'administrateur/partials/annee_classes.html' with classes=reperes.secondes vide="Aucune classe de 2e année." %}
+				</li>
+				<li>
+					<h3 class="h6">Passer les 1<sup>re</sup> année en 2<sup>e</sup> année</h3>
+					<p>Cochez les élèves d'une classe, puis choisissez leur nouvelle classe dans la barre du bas. Supprimez ceux qui quittent l'établissement.</p>
+					{% include 'administrateur/partials/annee_classes.html' with classes=reperes.premieres vide="Aucune classe de 1re année." %}
+				</li>
+				<li>
+					<h3 class="h6">Ajouter les nouveaux élèves</h3>
+					<p>Un par un, ou depuis un fichier CSV ou Excel.</p>
+					<div class="ec-etape-liens">
+						<a class="btn btn-sm btn-outline-primary" href="{% url 'csv_eleve' %}"><i class="bi bi-upload"></i>Importer des élèves</a>
+						<a class="btn btn-sm btn-outline-secondary" href="{% url 'ajout_eleve' %}"><i class="bi bi-person-plus"></i>Ajouter</a>
+					</div>
+				</li>
+				<li>
+					<h3 class="h6">Créer le calendrier</h3>
+					<p>
+						{% if reperes.semaines.nb %}{{ reperes.semaines.nb }} semaine{{ reperes.semaines.nb|pluralize }} de colle, du {{ reperes.semaines.debut|date:"j F Y" }} au {{ reperes.semaines.fin|date:"j F Y" }}{% else %}Aucune semaine de colle{% endif %} ;
+						{% if reperes.feries %}{{ reperes.feries }} jour{{ reperes.feries|pluralize }} férié{{ reperes.feries|pluralize }}{% else %}aucun jour férié{% endif %}.
+						{% if reperes.semestre2 %}Second semestre réglé à partir de la semaine {{ reperes.semestre2 }} : à vérifier.{% endif %}
+					</p>
+					<div class="ec-etape-liens">
+						<a class="btn btn-sm btn-outline-primary" href="{% url 'genere_semaines' %}"><i class="bi bi-magic"></i>Générer les semaines</a>
+						<a class="btn btn-sm btn-outline-secondary" href="{% url 'gestion_semaine' %}"><i class="bi bi-calendar-range"></i>Semaines et second semestre</a>
+						<a class="btn btn-sm btn-outline-secondary" href="{% url 'gestion_ferie' %}"><i class="bi bi-calendar-x"></i>Jours fériés</a>
+					</div>
+				</li>
+				<li>
+					<h3 class="h6">Mettre à jour les colleurs et les professeurs</h3>
+					<p>{{ reperes.colleurs }} colleur{{ reperes.colleurs|pluralize }} actif{{ reperes.colleurs|pluralize }} : départs, arrivées, classes et matières, puis professeurs de chaque classe.</p>
+					<div class="ec-etape-liens">
+						<a class="btn btn-sm btn-outline-primary" href="{% url 'gestion_colleur' %}"><i class="bi bi-person-workspace"></i>Colleurs</a>
+						<a class="btn btn-sm btn-outline-secondary" href="{% url 'gestion_prof' %}"><i class="bi bi-person-check"></i>Professeurs des classes</a>
+					</div>
+				</li>
+				<li>
+					<h3 class="h6">Relire les informations d'accueil</h3>
+					<p>{% if reperes.informations %}{{ reperes.informations }} information{{ reperes.informations|pluralize }} affichée{{ reperes.informations|pluralize }}, gardée{{ reperes.informations|pluralize }} de l'année précédente si vous n'y touchez pas.{% else %}Aucune information affichée.{% endif %}</p>
+					<div class="ec-etape-liens">
+						<a class="btn btn-sm btn-outline-secondary" href="{% url 'information_admin' %}"><i class="bi bi-megaphone"></i>Informations d'accueil</a>
+					</div>
+				</li>
+			</ol>
+			<div class="card-footer small text-body-secondary">Les professeurs pourront ensuite former les groupes de colle, saisir le colloscope et déposer leurs programmes.</div>
+		</section>
+	</div>
+</div>
 {% endblock %}
 {% block javascript %}
-<script type="text/javascript" src="{% static 'javascript/nouvelle_annee.js' %}"></script>
+<script src="{% static_v 'javascript/sauvegardes.js' %}"></script>
 {% endblock %}

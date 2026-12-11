@@ -1,0 +1,8 @@
+{# Nouvelle année : un bouton par classe (effectif) vers la liste de ses élèves. Variables : classes (annotées `nb`), vide #}
+<div class="ec-etape-liens">
+	{% for classe in classes %}
+	<a class="btn btn-sm btn-outline-{% if classe.nb %}primary{% else %}secondary{% endif %}" href="{% url 'gestion_eleve' %}?classe={{ classe.pk }}">{{ classe.nom }}<span class="badge rounded-pill text-bg-secondary ms-2">{{ classe.nb }}<span class="visually-hidden"> élève{{ classe.nb|pluralize }}</span></span></a>
+	{% empty %}
+	<span class="small text-body-secondary">{{ vide }}</span>
+	{% endfor %}
+</div>

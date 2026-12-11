@@ -84,8 +84,8 @@ la liste (télécharger, restaurer, supprimer). Opérations longues : bouton occ
 						<td>
 							<span class="text-nowrap">{{ s.date|date:"l j F Y" }}</span>
 							{% if s.heure_connue %}<span class="text-nowrap">à {{ s.date|time:"H:i" }}</span>{% endif %}
-							{% if s.origine %}<br><span class="badge {% if s.info.origine == 'securite' %}text-bg-warning{% elif s.info.origine == 'importee' %}text-bg-info{% else %}text-bg-light border{% endif %}"
-								{% if s.info.origine == 'securite' %}title="Faite automatiquement avant une restauration"{% elif s.info.nom_origine %}title="Fichier importé : {{ s.info.nom_origine }}"{% endif %}>{{ s.origine }}</span>{% endif %}
+							{% if s.origine %}<br><span class="badge {% if s.info.origine == 'securite' or s.info.origine == 'nouvelle_annee' %}text-bg-warning{% elif s.info.origine == 'importee' %}text-bg-info{% else %}text-bg-light border{% endif %}"
+								{% if s.info.origine == 'securite' %}title="Faite automatiquement avant une restauration"{% elif s.info.origine == 'nouvelle_annee' %}title="Faite automatiquement avant la remise à zéro de fin d'année"{% elif s.info.nom_origine %}title="Fichier importé : {{ s.info.nom_origine }}"{% endif %}>{{ s.origine }}</span>{% endif %}
 						</td>
 						<td>
 							<span class="text-nowrap"><i class="bi bi-database me-1" aria-hidden="true"></i>Base <span class="text-body-secondary">({{ s.taille_base|filesizeformat }})</span></span>

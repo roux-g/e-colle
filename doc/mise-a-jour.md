@@ -342,6 +342,16 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
     l'import d'une sauvegarde (et des documents de plus d'1 Mo) ; la relever (par exemple
     `client_max_body_size 500m;`), et allonger `proxy_read_timeout` si une sauvegarde ou une
     restauration dépasse une minute.
+- **Nouvelle année** (rien à faire sur le serveur) : la page de l'administrateur fait maintenant une
+  sauvegarde complète avant d'effacer, demande de recopier un mot, s'annule entièrement en cas
+  d'erreur et propose ensuite les étapes de la rentrée. Points d'attention :
+  - les **groupes de colle** sont vidés aussi, sauf si l'on décoche la case (ils étaient toujours
+    gardés) ; en ligne de commande, `manage.py nouvelle_annee` les garde, sauf avec `--groupes` ;
+  - la sauvegarde de l'année écoulée suit le réglage de conservation (10 par défaut) : la
+    **télécharger** pour la garder ;
+  - inclure les fichiers déposés peut être long après une année de devoirs : prévoir la place dans
+    `backup/` et, derrière nginx, un `proxy_read_timeout` suffisant, ou lancer la commande, qui n'a
+    pas cette limite.
 - **Affichage sur téléphone des pages du colleur** (rien à faire sur le serveur, données
   inchangées) : sur un écran de moins de 768 px, le tableau des notes et l'agenda s'affichent en
   fiches (une par colle, notes alignées à droite, commentaires du tableau des notes masqués : ils se

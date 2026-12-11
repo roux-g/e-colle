@@ -53,6 +53,7 @@ ORIGINES = {
     "commande": "Ligne de commande",
     "securite": "Sécurité",
     "importee": "Importée",
+    "nouvelle_annee": "Avant nouvelle année",  # accueil/nouvelle_annee.py
 }
 
 # choix pour les fichiers déposés lors d'une restauration

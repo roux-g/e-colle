@@ -129,9 +129,9 @@ du colloscope passent par des liens, sans jeton CSRF. Risque atténué : le cook
 `SameSite=Lax` (pas envoyé par un autre site sur une image ou un formulaire), et le texte riche
 n'accepte pas d'images. Recommandé : passer ces actions en POST lors de la réécriture des pages.
 Avancement : notes du colleur (lot 1), messagerie (lot 2), administration (lot 5 : classes,
-matières, semaines, établissements, jours fériés, élèves, colleurs, RGPD, informations d'accueil)
-et sauvegardes (lot 5f) sont en POST ; restent notamment la nouvelle année de l'administrateur, les
-programmes, devoirs, planches et le colloscope.
+matières, semaines, établissements, jours fériés, élèves, colleurs, RGPD, informations d'accueil),
+sauvegardes (lot 5f) et nouvelle année (lot 5g) sont en POST ; restent notamment les programmes,
+devoirs, planches et le colloscope.
 
 **M7. Pas de limitation des tentatives de connexion — à faire.**
 Ni la page de connexion, ni `/app_mobile/connect` ne limitent les essais. Recommandé : fail2ban

@@ -742,6 +742,22 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-nombre-court { width: 5rem; }
 /* page Sauvegardes : marge plus large (formulaires de dépôt de fichiers) */
 @media (min-width: 992px) { .ec-gestion-marge.ec-marge-sauvegardes { width: 27.3rem; } }
+/* page Nouvelle année : ce qui est effacé / conservé, étapes numérotées de la rentrée */
+.ec-bilan-annee { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.ec-bilan-annee li { display: flex; gap: .65rem; line-height: 1.3; }
+.ec-bilan-annee .bi { color: var(--ec-texte-doux); }
+.ec-bilan-annee small { display: block; color: var(--ec-texte-doux); }
+.ec-etapes { list-style: none; margin: 0; padding: 0; counter-reset: etape; }
+.ec-etapes > li { position: relative; padding: 1rem 1rem 1rem 3.4rem; counter-increment: etape; }
+.ec-etapes > li + li { border-top: 1px solid var(--ec-bordure); }
+.ec-etapes > li::before {
+	content: counter(etape); position: absolute; left: 1rem; top: .85rem; width: 1.65rem; height: 1.65rem;
+	display: grid; place-items: center; border-radius: 50%; font-size: .85rem; font-weight: 600;
+	background: var(--ec-accent-doux); color: var(--ec-accent);
+}
+.ec-etapes h3 { margin-bottom: .25rem; }
+.ec-etapes p { margin-bottom: .6rem; font-size: .9rem; color: var(--ec-texte-doux); }
+.ec-etape-liens { display: flex; flex-wrap: wrap; gap: .5rem; }
 .ec-gestion-colonne { min-width: 0; }
 .ec-gestion-colonne .ec-notes-cadre { overflow-x: auto; }  /* tableaux sans menu déroulant : défilement sans risque */
 .ec-carte-modification { border-color: var(--ec-accent); }

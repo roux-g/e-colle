@@ -597,8 +597,8 @@ l'agenda), `tests/test_prevues.py` (élèves fictifs).
 
 ## 23. Gestion par l'administrateur (lot 5, commits « Lot 5a » à « Lot 5d »)
 
-Restent hérités, à la demande du propriétaire : configuration et nouvelle année. Les sauvegardes
-ont été reprises au lot 5f (section 26).
+Reste héritée, à la demande du propriétaire : la configuration. Les sauvegardes ont été reprises au
+lot 5f (section 26), la nouvelle année au lot 5g (section 28).
 
 - **Pages « liste + marge »** (5a) : classes, matières, établissements, semaines de colle, jours
   fériés. Tableau ajusté à droite, carte d'ajout dans une marge à gauche ; le crayon d'une ligne
@@ -914,6 +914,38 @@ crayons du tableau des notes ») :
 Tests : `tests/test_mobile.py` (balisage des fiches, identifiant et `enterkeyhint` des champs, colle
 prévue, agenda, barre d'actions, résultats du colleur et du secrétariat, agenda de l'élève). Le rendu
 se vérifie dans le navigateur (taille téléphone, thèmes clair et sombre).
+
+## 28. Nouvelle année (lot 5g, commit « Lot 5g : nouvelle année sûre et étapes de la rentrée »)
+
+L'ancienne commande vidait bien toutes les tables nécessaires, mais : aucune sauvegarde préalable ;
+effacement par simple lien GET ; « la réinitialisation a échoué » affiché alors que tout était effacé
+si le `VACUUM` final échouait (reproduit) ; pas d'annulation en cas d'erreur sous MySQL ; liste des
+tables tenue à la main en trois exemplaires (oublis constatés : planches en 2024, colles prévues
+pendant le lot 1d).
+
+- **Logique commune** `accueil/nouvelle_annee.py` (page et commande `manage.py nouvelle_annee`) :
+  - `RUBRIQUES` (ce qui est effacé, tel qu'affiché sur la page) et `CONSERVES` : deux listes de
+    **modèles**. Un test échoue si un modèle d'`accueil` n'est dans aucune des deux, ou si un modèle
+    conservé dépend d'un modèle effacé ;
+  - étapes : sauvegarde de sécurité (origine « Avant nouvelle année » ; si elle échoue, rien n'est
+    effacé), base vidée par `sql_flush` **dans une seule transaction**, puis fichiers de `media/`
+    (sauf `photos/`), puis compactage sous SQLite (un échec est seulement noté dans le journal) ;
+  - `sql_flush` plutôt que l'ORM : pas d'ordre à respecter entre modèles en `PROTECT`, et pas de
+    signaux `post_delete` qui effaceraient des fichiers avant la validation de la base. Les
+    identifiants ne repartent plus à 1 (sans conséquence) ;
+  - tout le monde est déconnecté, sauf l'administrateur qui lance l'opération.
+- **Groupes de colle** : jusqu'ici toujours conservés ; case « Vider aussi les groupes de colle »,
+  cochée d'avance (option `--groupes` de la commande, qui les garde par défaut).
+- **Page** (`administrateur/nouvelle_annee.py`, `nouvelle_annee.html`) : à gauche, nombres réels de ce
+  qui sera effacé et liste de ce qui est conservé, alerte si le calendrier des colles n'est pas
+  terminé, options, mot `EFFACER` à recopier (POST) ; ensuite, lien de téléchargement de la
+  sauvegarde de l'année écoulée. À droite, les étapes de la rentrée dans l'ordre (élèves partis,
+  passages en 2e année, nouveaux élèves, calendrier, colleurs et professeurs, informations
+  d'accueil) : seulement des liens vers les pages du lot 5, avec des repères tirés de la base.
+- Ancienne adresse `nouvelle_annee_confirm` redirigée sans rien faire ; `nouvelle_annee.js` supprimé.
+
+Tests : `tests/test_nouvelle_annee.py`. Vérifié sous SQLite seulement ; `sql_flush` est le mécanisme
+de Django pour PostgreSQL et MySQL, déjà employé par la restauration des sauvegardes.
 
 ## Migrations ajoutées
 

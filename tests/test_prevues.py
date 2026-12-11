@@ -1,13 +1,10 @@
 """Lot 1d : semaines modèles (colleur/prevues.py) — duplication d'une semaine en colles prévues,
 rotation des groupes, réglage du décalage, saisie des notes d'une colle prévue (tableau, agenda,
-page complète), droits, et prise en compte par la commande « nouvelle année »."""
+page complète) et droits."""
 from datetime import date, timedelta
-from io import StringIO
-from unittest import mock
 
 from django.urls import reverse
 
-from accueil.management.commands.nouvelle_annee import Command as NouvelleAnnee
 from accueil.models import (Classe, CollePrevue, Colleur, DecalageGroupes, Decompte, Eleve, Groupe, Matiere, Note,
                             Ramassage, Semaine,
                             User)
@@ -303,12 +300,3 @@ class PrevuesTests(TestAvecDonnees):
         self.assertEqual(avant, totaux(apres))
         reponse = self.client.get(reverse("decompte_colleur"))
         self.assertEqual(reponse.status_code, 200)
-
-    def test_nouvelle_annee(self):
-        # la commande vide les tables en SQL brut : les colles prévues doivent l'être avant les semaines
-        self.dupliquer(3)
-        with mock.patch("accueil.management.commands.nouvelle_annee.os.listdir", return_value=[]):
-            commande = NouvelleAnnee(stdout=StringIO())
-            commande.reinit()
-        self.assertFalse(CollePrevue.objects.exists())
-        self.assertFalse(Semaine.objects.exists())

@@ -90,7 +90,9 @@ garder cette langue.
     suppression du dernier seulement), notes par colleur ; `test_groupes` : groupes de colle
     (droits des professeurs et du secrétariat, carte, glisser-déposer, semestres, rapprochement des
     noms et import) ; `test_sauvegardes` : sauvegarde, import, conservation et restauration
-    (dossiers temporaires, encodage ASCII simulé, échec sans perte, ancien format).
+    (dossiers temporaires, encodage ASCII simulé, échec sans perte, ancien format) ;
+    `test_nouvelle_annee` : remise à zéro (modèles tous classés, annulation, sauvegarde, groupes,
+    commande).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -336,9 +338,10 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   signaux `post_delete` effaceraient les fichiers de `media/`). Un signal `post_save` qui touche à
   des fichiers doit ignorer `raw` (chargement d'une sauvegarde). Le réglage de conservation est
   dans `backup/reglages.json`, pas dans la base.
-- `accueil/management/commands/nouvelle_annee.py` vide les tables en **SQL brut** : toute nouvelle
-  table liée à `Semaine`, `Note`, `Colle`… doit y être ajoutée (trois variantes : PostgreSQL,
-  MySQL, SQLite), avant les tables qu'elle référence.
+- Nouvelle année (lot 5g) : tout passe par `accueil/nouvelle_annee.py` (page de l'administrateur et
+  commande `nouvelle_annee`). **Tout nouveau modèle d'`accueil` doit être rangé** dans `RUBRIQUES`
+  (effacé chaque année) ou `CONSERVES`, sinon `tests/test_nouvelle_annee.py` échoue ; un modèle
+  conservé ne doit pas avoir de clé étrangère vers un modèle effacé.
 - Formulaire htmx : htmx joint à **toutes** les requêtes suivantes du formulaire la valeur du
   dernier bouton d'envoi cliqué (`name`/`value`). Pour un bouton qui ne doit agir qu'une fois
   (« Toute l'année » de `eleve/notes.html`), utiliser un `type="button"` géré en JavaScript et

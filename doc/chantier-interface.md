@@ -32,8 +32,9 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | — | Affichage sur téléphone (colleur, hors lots) | fait | « Téléphone : notes, agenda et résultats du colleur » ; tableau des notes et agendas en fiches (CSS sur le même HTML), « n.n » / « Abs » au toucher (`ecolle.js` section 12), résultats réduits à Élève / Rang / Moyenne |
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
-| 5 | Gestion par l'administrateur | fait (sauf configuration, nouvelle année) | 5a « Lot 5a : pages « liste + marge »… » ; 5b « Lot 5b : listes des élèves et des colleurs » ; 5c « Lot 5c : ajout, modification et import… » ; 5d « Lot 5d : professeurs des classes et informations d'accueil ». Restes : voir la section du lot 5 |
+| 5 | Gestion par l'administrateur | fait (sauf configuration) | 5a « Lot 5a : pages « liste + marge »… » ; 5b « Lot 5b : listes des élèves et des colleurs » ; 5c « Lot 5c : ajout, modification et import… » ; 5d « Lot 5d : professeurs des classes et informations d'accueil ». Restes : voir la section du lot 5 |
 | 5f | Sauvegardes et restauration (administrateur) | fait | « Lot 5f : sauvegardes et restauration réparées » ; logique commune `accueil/sauvegardes.py` (page et commandes `backup` / `restore`), page `administrateur/sauvegardes.py` |
+| 5g | Nouvelle année (administrateur) | fait | « Lot 5g : nouvelle année sûre et étapes de la rentrée » ; logique commune `accueil/nouvelle_annee.py` (page et commande `nouvelle_annee`), page `administrateur/nouvelle_annee.py` |
 | 6 | Balayage des pages restantes et nettoyage | à faire | |
 
 ## Principes communs à tous les lots
@@ -294,8 +295,8 @@ d'enregistrer des mots de passe générés non téléchargés).
   `form.as_table` dans un tableau hérité.
 - ~~Sauvegardes~~ : fait au lot **5f** (décembre 2026, détail dans
   [modernisation.md](modernisation.md), section 26).
-- **Nouvelle année** (`nouvelle_annee.html`, lien GET de confirmation) : voir la discussion
-  ci-dessous.
+- ~~Nouvelle année~~ : fait au lot **5g** (décembre 2026, détail dans
+  [modernisation.md](modernisation.md), section 28).
 
 Cahier des charges d'origine :
 
@@ -310,20 +311,6 @@ Cahier des charges d'origine :
   (élève qui a des notes…).
 - **Points d'attention** : l'espace est filtré par adresse IP ; les opérations de maintenance
   (sauvegarde, restauration, nouvelle année) sont irréversibles et doivent le rester visiblement.
-- **À discuter avec le propriétaire : « nouvelle année » par Django.** La commande
-  `accueil/management/commands/nouvelle_annee.py` (page « Nouvelle année » de l'administrateur)
-  vide les tables en SQL brut, en trois variantes (PostgreSQL `TRUNCATE … RESTART IDENTITY`,
-  MySQL avec `FOREIGN_KEY_CHECKS = 0`, SQLite `DELETE`), avec une liste de tables à tenir à jour
-  à la main (oubli constaté au lot 1d : `accueil_colleprevue`, sans laquelle PostgreSQL refusait
-  de vider `accueil_semaine`). Piste : passer par l'ORM (`Modele.objects.all().delete()` dans un
-  `transaction.atomic()`), qui connaît les liens entre tables (ordre de suppression, `CASCADE`),
-  ne garde qu'un seul code pour toutes les bases, ne laisse pas de lignes orphelines (MySQL) et
-  annule tout en cas d'erreur. Contreparties : plus lent (sans importance une fois par an), les
-  identifiants ne repartent plus à 1. À vérifier : les modèles en `PROTECT` (une note protège sa
-  semaine, sa classe… : l'ordre de suppression compte), les tables de liaison
-  (`accueil_programme_semaine`, `accueil_planche_classes`), la table `django_session`, le
-  nettoyage des fichiers de `media/` (garder `photos/`), et un test qui lance la commande sur la
-  base de démonstration en vérifiant ce qui est conservé.
 
 ## Lot 6 — Balayage et nettoyage
 

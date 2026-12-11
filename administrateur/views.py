@@ -16,16 +16,16 @@ from datetime import date, timedelta
 from administrateur import gestion
 from administrateur.gestion import page_gestion, suppression
 from administrateur import comptes, importation, sauvegardes
+from administrateur import nouvelle_annee as annee
 from django.urls import reverse
 from reportlab.platypus import Table, TableStyle, Image, SimpleDocTemplate, PageBreak, Paragraph
 from reportlab.lib.styles import ParagraphStyle, TA_CENTER, TA_LEFT
 from reportlab.lib.pagesizes import A4
 from os.path import join
 import os
-from ecolle.settings import IP_FILTRE_ADMIN, IP_FILTRE_ADRESSES, MEDIA_ROOT, GESTION_ADMIN_BDD, PASSWORDMIN, PASSWORDSPEC
+from ecolle.settings import IP_FILTRE_ADMIN, IP_FILTRE_ADRESSES, MEDIA_ROOT, PASSWORDMIN, PASSWORDSPEC
 import re 
 from io import BytesIO
-from accueil.management.commands.nouvelle_annee import Command as NouvelleAnnee
 
 def is_admin(user):
     """Renvoie True si l'utilisateur courant est l'administateur, False sinon"""
@@ -742,21 +742,17 @@ def colleur_force_efface(request, colleur_id):
     messages.success(request, "Le colleur {} a été définitivement effacé.".format(nom))
     return redirect('gestion_colleur')
 
+# ---------- Nouvelle année (administrateur/nouvelle_annee.py) ----------
+
 @ip_filter
 def nouvelle_annee(request):
-    """Renvoie la vue de la page de reinitialisation de la bdd entre 2 années"""
-    if not GESTION_ADMIN_BDD:
-        return HttpResponseForbidden("Vous n'avez pas les droits suffisants pour accéder à cette page")
-    return render(request,"administrateur/nouvelle_annee.html")
+    """Remise à zéro entre deux années scolaires et étapes de préparation de la rentrée"""
+    return annee.page(request)
 
 @ip_filter
 def nouvelle_annee_confirm(request):
-    """nettoie la base de données pour la nouvelle année scolaire et affiche un message de confirmation"""
-    if not GESTION_ADMIN_BDD:
-        return HttpResponseForbidden("Vous n'avez pas les droits suffisants pour accéder à cette page")
-    command = NouvelleAnnee()
-    messages.info(request, "\n".join(command.reinit()))
-    return redirect('action_admin')
+    """Ancienne adresse (effacement par simple lien) : redirige vers la page, sans rien faire"""
+    return redirect('gestion_nouvelle_annee')
 
 # ---------- Sauvegardes et restauration (administrateur/sauvegardes.py, lot 5f) ----------
 
