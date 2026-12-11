@@ -44,6 +44,9 @@ garder cette langue.
   (`p.martin`, professeur principal de MPSI, colleur de maths en MPSI et MP* et d'informatique en
   MPSI, colles individuelles d'1 h ; élèves `prenom.nom`) ; ceux de `admin` et
   `Secrétariat` sont dans `ecolle/config.py`.
+- Classe **sans groupes de colle** : `.venv\python.exe manage.py demo_bio1` complète une base existante
+  (sans rien y modifier) avec 24 élèves sans groupe en BIO1, le colleur de maths `n.fabre` et ses
+  notes. Commande séparée de `demo`, dont dépendent les tests.
 - Contrôles : `manage.py check` et `manage.py makemigrations --check --dry-run`.
 - **Tests automatisés** : `.venv\python.exe manage.py test` (≈ 30 s, base SQLite temporaire en
   mémoire, `db.sqlite3` n'est pas touchée). Un seul fichier : `manage.py test tests.test_messagerie`
@@ -92,7 +95,8 @@ garder cette langue.
     noms et import) ; `test_sauvegardes` : sauvegarde, import, conservation et restauration
     (dossiers temporaires, encodage ASCII simulé, échec sans perte, ancien format) ;
     `test_nouvelle_annee` : remise à zéro (modèles tous classés, annulation, sauvegarde, groupes,
-    commande).
+    commande) ; `test_sans_groupe` : classe sans groupes de colle (commande `demo_bio1`, parcours du
+    colleur et d'un élève, déclaration d'une colle, choix des élèves d'une colle prévue).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
 
@@ -362,7 +366,8 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
 - `CollePrevue` (lot 1d) n'est pas une note : ne jamais la compter dans le ramassage, les
   moyennes ou l'API mobile. Ses élèves : le groupe ou la liste `eleves`, plus `fictifs` élèves
   fictifs ; les parcourir par `colleur.prevues.places_prevue` (clé de champ `note-<pk>` ou
-  `note-f1`…), pas par `eleves_prevue` seul.
+  `note-f1`…), pas par `eleves_prevue` seul. Une classe peut n'avoir **aucun groupe** : ne rien
+  proposer sur les groupes dans ce cas (`avec_groupes`), et tester avec BIO1 (`demo_bio1`).
 - Dates renvoyées par du SQL brut : texte sous SQLite, `date` ailleurs. Les convertir côté Python
   (`_en_dates` dans `accueil/models/colle.py`, `parse_date`) avant un filtre `|date` ou une
   comparaison.

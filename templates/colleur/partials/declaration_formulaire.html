@@ -3,7 +3,8 @@ Formulaire de déclaration d'une colle : inclus dans declaration.html et renvoy�
 il contient des erreurs (après un enregistrement réussi, la vue redirige). Le comportement de saisie
 est dans public/javascript/declaration.js ; les éléments [data-ec-js] ne s'affichent qu'avec
 JavaScript, les éléments [data-ec-sans-js] seulement sans. Colle individuelle (matière d'une autre
-durée que 20 min, declaration.individuelle) : pas de bloc « groupe », un seul élève.
+durée que 20 min, declaration.individuelle) : pas de bloc « groupe », un seul élève. Pas de bloc
+« groupe » non plus dans une classe sans groupes de colle (declaration.avec_groupes).
 {% endcomment %}<form id="declaration" class="ec-declaration" method="post" action="{{ action }}"
 	hx-post="{{ action }}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']"
 	{% if declaration.suggere %}data-suggestion="1"{% endif %} novalidate>
@@ -87,7 +88,7 @@ durée que 20 min, declaration.individuelle) : pas de bloc « groupe », un seul
 
 	{% if declaration.individuelle %}
 	<p class="form-text mb-2" id="colloscope-suggestion"{% if not declaration.suggere %} hidden{% endif %}><i class="bi bi-calendar-check me-1"></i>Élève prévu au colloscope à cet horaire.</p>
-	{% else %}
+	{% elif declaration.avec_groupes %}
 	<section class="card ec-bloc" aria-label="Groupe de colle">
 		<div class="card-body">
 			<div class="ec-groupe">

@@ -947,6 +947,25 @@ pendant le lot 1d).
 Tests : `tests/test_nouvelle_annee.py`. Vérifié sous SQLite seulement ; `sql_flush` est le mécanisme
 de Django pour PostgreSQL et MySQL, déjà employé par la restauration des sauvegardes.
 
+## 29. Classes sans groupes de colle (colleur)
+
+Certaines classes ne répartissent pas leurs élèves en groupes. Rien ne plantait dans ce cas, mais
+deux écrans s'y prêtaient mal :
+
+- **Semaine dupliquée** : toutes les places devenaient des élèves fictifs, et les noter dans le tableau
+  créait sans le dire des notes sans élève (absentes des résultats). L'élève d'une place se choisit
+  maintenant dans le tableau, comme celui d'une note (`prevueEleve`, `changer_eleve_prevue`), pour
+  toute colle prévue sans groupe, y compris dans une classe qui a des groupes ; les notes déjà tapées
+  sont remises en place (`hx-include`). Refus : élève déjà dans la colle, déjà noté ou déjà prévu
+  cette semaine (20 min). Noter un élève fictif reste possible, avec un avertissement (tableau et
+  agenda).
+- **Nouvelle colle** : bloc « groupe de colle » masqué s'il n'y a aucun groupe à proposer
+  (`Declaration.avec_groupes`) ; le curseur se place sur le premier élève.
+- **Paramètres du tableau** : réglage du décalage et infobulle de duplication adaptés.
+
+Données d'essai : `manage.py demo_bio1` (classe BIO1). Tests : `tests/test_sans_groupe.py`. Le
+colloscope, pensé pour les groupes, n'est pas adapté à ces classes (décision du propriétaire).
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

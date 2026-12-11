@@ -21,6 +21,7 @@ re_path(r'^action/note/decalage/(\d+)$', views.noteDecalage,name="notedecalage_c
 re_path(r'^action/note/preferences/(\d+)$', views.notePreferences,name="notepreferences_colleur"),
 re_path(r'^action/prevue/noter/(\d+)$', views.prevueNoter,name="prevuenoter_colleur"),
 re_path(r'^action/prevue/groupe/(\d+)$', views.prevueGroupe,name="prevuegroupe_colleur"),
+re_path(r'^action/prevue/eleve/(\d+)/(\d+|f[1-3])$', views.prevueEleve,name="prevueeleve_colleur"),
 re_path(r'^action/prevue/supprimer/(\d+)$', views.prevueSuppr,name="prevuesuppr_colleur"),
 re_path(r'^action/trombinoscope/(\d+)$', views.trombinoscope,name="trombinoscope_colleur"),
 re_path(r'^action/resultat/(\d+)$', views.resultat,name="resultat_colleur"),

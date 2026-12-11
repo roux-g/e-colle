@@ -1,9 +1,10 @@
 {% comment %}
 Éditeur d'une cellule du tableau des notes (élève ou groupe), chargé par htmx à la place du contenu
 de la cellule : liste filtrable ; choisir une valeur envoie la modification et renvoie le tableau.
-Échap ou un clic ailleurs rendent la cellule d'origine (notes.js).
+Échap ou un clic ailleurs rendent la cellule d'origine (notes.js). `inclure` (facultatif) : autres
+champs à envoyer (notes tapées d'une colle prévue, remises en place dans le nouveau tableau).
 {% endcomment %}<form class="ec-editeur" method="post" action="{{ adresse }}"
-	hx-post="{{ adresse }}" hx-target="#notes-tableau" hx-swap="outerHTML" hx-trigger="change[target.value.length > 0]">
+	hx-post="{{ adresse }}" hx-target="#notes-tableau" hx-swap="outerHTML" hx-trigger="change[target.value.length > 0]"{% if inclure %} hx-include="{{ inclure }}"{% endif %}>
 	{% csrf_token %}
 	<label class="visually-hidden" for="editeur-{{ champ }}-{{ note.pk }}">{{ libelle }}</label>
 	<select name="{{ champ }}" id="editeur-{{ champ }}-{{ note.pk }}" class="form-select form-select-sm" data-ec-liste data-ec-liste-vide="{{ aide }}">

@@ -31,7 +31,7 @@ from colleur.prevues import (dupliquer as dupliquer_semaine, semaine_cible, deca
                               regler_decalage, places_prevue, noter as noter_prevue, changer_groupe_prevue)
 from colleur.declaration import groupes_par_semestre
 from accueil.models import CollePrevue
-from colleur.notes import (tableau as tableau_notes, changer_valeur, changer_eleve, changer_groupe, changer_semaine,
+from colleur.notes import (tableau as tableau_notes, changer_valeur, changer_eleve, changer_eleve_prevue, changer_groupe, changer_semaine,
                            choix_eleves, groupe_de, groupes_de_la_semaine)
 from pdf.pdf import Pdf, creditsects, attestationects, trombinoscopePdf, publipostage
 import json
@@ -173,10 +173,15 @@ def _classe_et_matiere(request, id_classe):
 
 # ---------- tableau des notes (lot 1b : colleur/notes.py) ----------
 
-def _contexte_notes(request, classe, matiere, preferences=None):
+def _contexte_notes(request, classe, matiere, preferences=None, saisies=None):
+    """`saisies` : {(pk d'une colle prévue, clé de la place): note tapée, pas encore enregistrée}, à
+    remettre dans le tableau."""
     colleur = request.user.colleur
     lignes, avec_groupes, avec_programmes = tableau_notes(colleur, classe, matiere,
                                                           avec_ramassage=colleur.afficher_ramassage)
+    for ligne in lignes if saisies else []:
+        if ligne['prevue'] is not None:
+            ligne['texte'] = saisies.get((ligne['prevue'].pk, ligne['cle']), '')
     return {'classe': classe, 'matiere': matiere, 'lignes': lignes, 'avec_groupes': avec_groupes,
             'avec_programmes': avec_programmes, 'semaine_cible': semaine_cible(colleur, classe, matiere),
             'decalage': decalage_groupes(colleur, classe, matiere), 'colleur': colleur,
@@ -189,9 +194,9 @@ def _matieres_classe(colleur, classe):
     return list(classe.matieres.filter(colleur=colleur).order_by('nom', 'lv', 'temps'))
 
 
-def _tableau(request, classe, matiere, status=None, preferences=None):
+def _tableau(request, classe, matiere, status=None, preferences=None, saisies=None):
     """Page des notes, ou seulement le tableau pour une requête htmx."""
-    return rendre(request, 'colleur/note.html', _contexte_notes(request, classe, matiere, preferences),
+    return rendre(request, 'colleur/note.html', _contexte_notes(request, classe, matiere, preferences, saisies),
                   fragment='colleur/partials/notes_tableau.html', status=status)
 
 
@@ -372,6 +377,19 @@ def _prevue_du_colleur(request, id_prevue):
                              classe__in=colleur.classes.all())
 
 
+def _message_saisie_rapide(request, declaration):
+    """Confirmation après une saisie rapide (tableau, agenda) ; avertissement si des notes n'ont pas
+    d'élève (élèves fictifs d'une semaine dupliquée, que le colleur a pu oublier de remplacer)."""
+    nombre = declaration.sans_eleve()
+    if not nombre:
+        messages.success(request, declaration.resume())
+        return
+    s = "s" * (nombre > 1)
+    messages.warning(request, "{} Attention : {} note{} sans élève (« Élève fictif »), absente{} des résultats. Pour "
+                     "choisir l'élève, cliquez sur « Élève fictif » dans le tableau des notes.".format(
+                         declaration.resume(), nombre, s, s))
+
+
 @user_passes_test(is_colleur, login_url='accueil')
 @require_POST
 def prevueNoter(request, id_prevue):
@@ -380,7 +398,7 @@ def prevueNoter(request, id_prevue):
     valeurs = {cle: request.POST.get('note-{}'.format(cle), '') for cle, _ in places_prevue(prevue)}
     try:
         declaration = noter_prevue(request.user.colleur, prevue, valeurs)
-        messages.success(request, declaration.resume())
+        _message_saisie_rapide(request, declaration)
     except ValidationError as erreur:
         if est_htmx(request):
             return _refus_htmx(request, erreur)
@@ -409,6 +427,31 @@ def prevueGroupe(request, id_prevue):
         'note': prevue, 'champ': 'groupe', 'adresse': reverse('prevuegroupe_colleur', args=(prevue.pk,)),
         'choix': [(str(g['id']), g['libelle']) for g in groupes],
         'valeur': str(prevue.groupe_id or ''), 'aide': "Numéro ou nom d'un élève", 'libelle': "Groupe"})
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+def prevueEleve(request, id_prevue, cle):
+    """Choisit l'élève d'une place d'une colle prévue sans groupe. GET (htmx) : éditeur de la
+    cellule ; POST : modification (les notes déjà tapées pour cette colle sont remises en place)."""
+    prevue = _prevue_du_colleur(request, id_prevue)
+    if request.method == 'POST':
+        cles = {c: c for c, _ in places_prevue(prevue)}
+        try:
+            cles = changer_eleve_prevue(prevue, cle, request.POST.get('eleve', ''))
+        except ValidationError as erreur:
+            messages.error(request, " ".join(erreur.messages))
+        if est_htmx(request):
+            saisies = {(prevue.pk, nouvelle): request.POST.get('note-{}'.format(ancienne), '')
+                       for ancienne, nouvelle in cles.items()}
+            return _tableau(request, prevue.classe, prevue.matiere, saisies=saisies)
+        return redirect('note_colleur', prevue.classe.pk)
+    if not est_htmx(request):
+        return redirect('note_colleur', prevue.classe.pk)
+    eleve = dict(places_prevue(prevue)).get(cle)
+    return render(request, 'colleur/partials/notes_editeur.html', {
+        'note': prevue, 'champ': 'eleve', 'adresse': reverse('prevueeleve_colleur', args=(prevue.pk, cle)),
+        'choix': choix_eleves(prevue.classe), 'valeur': str(eleve.pk) if eleve else '', 'aide': "Nom ou prénom",
+        'libelle': "Élève", 'inclure': "[form='prevue-{}']".format(prevue.pk)})
 
 
 @user_passes_test(is_colleur, login_url='accueil')
@@ -921,7 +964,7 @@ def agendaNoter(request):
     valeurs = {cle: request.POST.get('note-{}'.format(cle), '') for cle, _ in creneau.places}
     try:
         declaration = agenda_noter(colleur, creneau, valeurs)
-        messages.success(request, declaration.resume())
+        _message_saisie_rapide(request, declaration)
         creneau = agenda_actualiser(colleur, creneau)
         valeurs = {}
     except ValidationError as erreur:

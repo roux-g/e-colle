@@ -121,7 +121,7 @@
 		// libellés et élèves des groupes du nouveau semestre (classes qui changent de groupes)
 		var select = champ('groupe');
 		if (!select) {
-			return;  // colle individuelle : pas de groupe
+			return;  // colle individuelle ou classe sans groupes de colle
 		}
 		var valeur = select.value;
 		var liste = donnees.groupes[numero] || [];
@@ -200,7 +200,10 @@
 	}
 
 	function afficherSuggestion(visible) {
-		document.getElementById('colloscope-suggestion').hidden = !visible;
+		var aide = document.getElementById('colloscope-suggestion');
+		if (aide) {  // absente si la classe n'a pas de groupes de colle
+			aide.hidden = !visible;
+		}
 	}
 
 	function eleveConnu(id) {
@@ -240,6 +243,9 @@
 		if (donnees.individuelle) {
 			suggererEleve(id);
 			return;
+		}
+		if (!champ('groupe')) {
+			return;  // classe sans groupes de colle
 		}
 		var libre = suggestionAppliquee || (!champ('groupe').value && elevesVides());
 		if (!libre) {

@@ -285,6 +285,8 @@ class Declaration:
                              + [(str(e.pk), nom_eleve(e)) for e in self.eleves + autres])
         self.semestre2 = numero_semestre2(classe)
         self.groupes = groupes_par_semestre(classe, matiere, self.eleves)
+        # choix d'un groupe : seulement s'il y en a un à proposer (certaines classes n'en ont pas)
+        self.avec_groupes = not self.individuelle and any(self.groupes.values())
         if data is None and initial is None:
             initial = self.initial_depuis_notes() if self.notes else horaire_initial(colleur, classe, matiere)
         initial = initial or {}
@@ -477,6 +479,10 @@ class Declaration:
         return "Colle du {} {} à {}h{:02d} (semaine {}) : {}.".format(
             JOURS[donnees["jour"]], donnees["date_colle"].strftime("%d/%m"), donnees["heure"] // 60,
             donnees["heure"] % 60, donnees["semaine"].numero, ", ".join(parties))
+
+    def sans_eleve(self):
+        """Nombre de notes enregistrées sans élève (élèves fictifs)."""
+        return sum(1 for f in self.formset if f.utilise and f.cleaned_data["eleve"] == FICTIF)
 
     # --- données de la page (JavaScript) ---
 

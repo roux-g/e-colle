@@ -36,6 +36,7 @@
 					{% endwith %}
 				</form>
 				<hr class="my-3">
+				{% if avec_groupes %}
 				<form method="post" action="{% url 'notedecalage_colleur' classe.pk %}"
 					hx-post="{% url 'notedecalage_colleur' classe.pk %}" hx-trigger="change, submit" hx-sync="this:replace" hx-target="#notes-tableau" hx-swap="outerHTML">
 					{% csrf_token %}
@@ -46,6 +47,10 @@
 						<input type="number" id="decalage" name="decalage" value="{{ decalage }}" min="-30" max="30" step="1" class="form-control form-control-sm" style="width:5rem">
 					</div>
 				</form>
+				{% else %}{# ni groupes à faire tourner, ni décalage à régler #}
+				<p class="fw-semibold mb-1">Dupliquer une semaine</p>
+				<p class="small text-body-secondary mb-0">Le bouton <i class="bi bi-copy"></i> sous un numéro de semaine prépare la semaine suivant la dernière du tableau : mêmes jours et heures. Cliquez ensuite sur chaque « Élève fictif » pour choisir l'élève.</p>
+				{% endif %}
 			</div>
 		</div>
 		<a class="btn btn-primary" href="{% url 'colledeclarer_colleur' classe.pk %}"><i class="bi bi-plus-lg"></i>Nouvelle colle</a>

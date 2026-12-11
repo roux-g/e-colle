@@ -30,6 +30,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | — | Espace du secrétariat (hors lots) | fait (sauf ECTS, colloscopes) | « Secrétariat : récapitulatif, ramassage et notes » ; calculs `secretariat/heures.py` et `secretariat/ramassages.py`. ECTS (pages `mixte/` partagées avec les professeurs) : session dédiée à prévoir |
 | — | Groupes de colle (professeurs et secrétariat, hors lots) | fait | « Groupes de colle : page commune, glisser-déposer et import » ; logique commune `mixte/groupes.py`, glisser-déposer `public/javascript/groupes.js` |
 | — | Affichage sur téléphone (colleur, hors lots) | fait | « Téléphone : notes, agenda et résultats du colleur » ; tableau des notes et agendas en fiches (CSS sur le même HTML), « n.n » / « Abs » au toucher (`ecolle.js` section 12), résultats réduits à Élève / Rang / Moyenne |
+| — | Classes sans groupes de colle (colleur, hors lots) | fait | « Classes sans groupes de colle… » ; élèves d'une colle prévue choisis dans le tableau (`changer_eleve_prevue`), bloc groupe masqué. Colloscope laissé tel quel (décision du propriétaire : il est pensé pour les groupes) |
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
 | 5 | Gestion par l'administrateur | fait (sauf configuration) | 5a « Lot 5a : pages « liste + marge »… » ; 5b « Lot 5b : listes des élèves et des colleurs » ; 5c « Lot 5c : ajout, modification et import… » ; 5d « Lot 5d : professeurs des classes et informations d'accueil ». Restes : voir la section du lot 5 |
@@ -277,6 +278,8 @@ AJAX en GET).
     (`modifcolloscope`, `Config.modif_secret_col`) ;
   - le cas des semestres (`semestre2`, groupes différents au 2e semestre) ;
   - les élèves notés individuellement (informatique) ;
+  - les classes sans groupes de colle ne sont **pas** à prévoir ici (décision du propriétaire) : le
+    colloscope est pensé pour les groupes ;
   - quand tout fonctionne, supprimer `colloscope.js` et l'exigence `id="body"` de `base.html`.
 
 ## Lot 5 — Gestion par l'administrateur

@@ -8,7 +8,7 @@ colonnes.
 Colonnes Commentaire et Ramassée, confirmation des suppressions : préférences du colleur (menu
 « Paramètres », PreferencesNotesForm). Colles prévues (lot 1d) : lignes .ec-virtuelle, dont les
 champs de note appartiennent au petit formulaire « prevue-… » de la colonne des actions (attribut
-form). Saisie au clavier :
+form) ; sans groupe, leurs élèves se choisissent dans la cellule du nom, comme pour une note. Saisie au clavier :
 public/javascript/notes.js.
 Téléphone (moins de 768 px, ecolle.css 3.j) : le même tableau s'affiche en fiches, une par colle
 (bande de la semaine, ligne de la colle : date, heure, groupe et crayon de la cellule
@@ -52,7 +52,7 @@ le petit crayon d'un nom ou d'un groupe ouvre sa liste (.ec-editable-texte n'est
 					hx-post="{% url 'notedupliquer_colleur' classe.pk s.numero %}" hx-target="#notes-tableau" hx-swap="outerHTML" hx-disabled-elt="find button">
 					{% csrf_token %}
 					{% if semaine_cible %}
-					<button type="submit" class="btn btn-sm ec-bouton-icone mt-1" title="Dupliquer : préparer la semaine {{ semaine_cible.numero }} sur ce modèle (colles prévues, groupes décalés de {{ decalage|stringformat:'+d' }} par semaine)"><i class="bi bi-copy me-0"></i><span class="visually-hidden">Dupliquer la semaine {{ s.numero }} en semaine {{ semaine_cible.numero }}</span></button>
+					<button type="submit" class="btn btn-sm ec-bouton-icone mt-1" title="Dupliquer : préparer la semaine {{ semaine_cible.numero }} sur ce modèle (colles prévues, {% if avec_groupes %}groupes décalés de {{ decalage|stringformat:'+d' }} par semaine{% else %}élèves à choisir{% endif %})"><i class="bi bi-copy me-0"></i><span class="visually-hidden">Dupliquer la semaine {{ s.numero }} en semaine {{ semaine_cible.numero }}</span></button>
 					{% else %}
 					<button type="button" class="btn btn-sm ec-bouton-icone mt-1" disabled title="Aucune semaine de colle après la dernière semaine du tableau"><i class="bi bi-copy me-0"></i><span class="visually-hidden">Dupliquer (impossible : plus de semaine de colle)</span></button>
 					{% endif %}
@@ -88,12 +88,13 @@ le petit crayon d'un nom ou d'un groupe ouvre sa liste (.ec-editable-texte n'est
 			<td class="ec-cellule-colle d-md-none"><a class="btn btn-sm ec-bouton-icone ec-crayon-colle" href="{% url 'collemodifier_colleur' note.pk %}" title="Modifier la colle (horaire, élèves, commentaires)"><i class="bi bi-pencil me-0"></i><span class="visually-hidden">Modifier la colle</span></a></td>
 			{% endif %}
 			{% if prevue %}
-			<td class="ec-cellule-eleve">{% if ligne.eleve %}<span class="ec-nom-prevu">{{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }}</span>{% elif ligne.cle %}<span class="ec-nom-prevu text-body-secondary">Élève fictif</span>{% else %}<span class="text-body-secondary">Aucun élève</span>{% endif %}</td>
+			<td class="ec-cellule-eleve">{% if ligne.cle and not prevue.groupe_id %}<button type="button" class="ec-editable" hx-get="{% url 'prevueeleve_colleur' prevue.pk ligne.cle %}" hx-target="closest td" hx-swap="innerHTML"
+					title="Choisir l'élève"><span class="ec-editable-texte">{% if ligne.eleve %}{{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }}{% else %}<span class="text-body-secondary">Élève fictif</span>{% endif %}</span><i class="bi bi-pencil ec-editable-icone" aria-hidden="true"></i></button>{% elif ligne.eleve %}<span class="ec-nom-prevu">{{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }}</span>{% elif ligne.cle %}<span class="ec-nom-prevu text-body-secondary">Élève fictif</span>{% else %}<span class="text-body-secondary">Aucun élève</span>{% endif %}</td>
 			<td class="ec-cellule-note">
-				{% if ligne.cle %}<input type="text" form="prevue-{{ prevue.pk }}" name="note-{{ ligne.cle }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5"
+				{% if ligne.cle %}<input type="text" form="prevue-{{ prevue.pk }}" name="note-{{ ligne.cle }}" value="{{ ligne.texte }}" class="form-control form-control-sm ec-note-champ" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5"
 					placeholder="—" aria-label="Note de {% if ligne.eleve %}{{ ligne.eleve.user.first_name|title }} {{ ligne.eleve.user.last_name|upper }}{% else %}l'élève fictif{% endif %} (colle prévue)" data-ec-note data-ec-note-prevue>{% endif %}
 			</td>
-			{% if colleur.afficher_commentaires %}<td class="ec-cellule-commentaire">{% if ligne.groupe %}<span class="small fst-italic text-body-secondary"><i class="bi bi-calendar-plus me-1"></i>Colle prévue : saisir les notes puis ✓</span>{% endif %}</td>{% endif %}
+			{% if colleur.afficher_commentaires %}<td class="ec-cellule-commentaire">{% if ligne.groupe %}<span class="small fst-italic text-body-secondary"><i class="bi bi-calendar-plus me-1"></i>Colle prévue : {% if prevue.fictifs %}choisir les élèves, {% endif %}saisir les notes puis ✓</span>{% endif %}</td>{% endif %}
 			{% if colleur.afficher_ramassage %}<td class="ec-cellule-ramassee"></td>{% endif %}
 			<td class="ec-cellule-actions">
 				{% if ligne.groupe %}

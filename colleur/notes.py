@@ -13,7 +13,7 @@ from django.db import transaction
 
 from accueil.models import CollePrevue, Decompte, Eleve, Groupe, Note, Programme, Ramassage, Semaine
 
-from .prevues import places_prevue
+from .prevues import eleves_prevue, places_prevue
 from .declaration import (FICTIF, NB_ELEVES, NN, individuelle, eleves_classe, groupes_par_semestre, lire_note, nom_eleve,
                           numero_semestre2, semestre, texte_note)
 
@@ -173,6 +173,44 @@ def changer_eleve(note, valeur):
         verifier_semaine_eleves(note, [eleve], [note.pk])
     note.eleve = eleve
     note.save(update_fields=["eleve"])
+
+
+def changer_eleve_prevue(prevue, cle, valeur):
+    """Choisit l'élève d'une place (clé de places_prevue) d'une colle prévue sans groupe : un élève de
+    la classe, ou un élève fictif. Renvoie {ancienne clé: nouvelle clé} des places, pour garder les
+    notes tapées mais pas encore enregistrées."""
+    if prevue.groupe_id:
+        raise ValidationError("Cette colle prévue est celle d'un groupe : choisissez un autre groupe.")
+    places = places_prevue(prevue)
+    if cle not in dict(places):
+        raise ValidationError("Cette colle prévue a changé : rechargez la page.")
+    ancien, nouveau = dict(places)[cle], None
+    if valeur != FICTIF:
+        nouveau = Eleve.objects.filter(pk=valeur if str(valeur).isdigit() else None, classe=prevue.classe).first()
+        if nouveau is None:
+            raise ValidationError("Élève inconnu dans cette classe.")
+        if any(eleve == nouveau for autre, eleve in places if autre != cle):
+            raise ValidationError("{} fait déjà partie de cette colle.".format(nom_eleve(nouveau)))
+        verifier_semaine_eleves(prevue, [nouveau], [])
+        if not individuelle(prevue.matiere):
+            for autre in CollePrevue.objects.filter(colleur=prevue.colleur, classe=prevue.classe, matiere=prevue.matiere,
+                                                    semaine=prevue.semaine).exclude(pk=prevue.pk):
+                if nouveau in eleves_prevue(autre):
+                    raise ValidationError("{} est déjà dans une autre colle prévue cette semaine.".format(nom_eleve(nouveau)))
+    if nouveau != ancien:
+        with transaction.atomic():
+            if ancien is not None:
+                prevue.eleves.remove(ancien)
+            if nouveau is not None:
+                prevue.eleves.add(nouveau)
+            prevue.fictifs += (nouveau is None) - (ancien is None)
+            prevue.save(update_fields=["fictifs"])
+    cles, fictifs = {}, 0
+    for autre, eleve in places:
+        eleve = nouveau if autre == cle else eleve
+        fictifs += eleve is None
+        cles[autre] = "f{}".format(fictifs) if eleve is None else str(eleve.pk)
+    return cles
 
 
 def groupes_de_la_semaine(note):
