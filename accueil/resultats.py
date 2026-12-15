@@ -222,9 +222,9 @@ def exporter(format_, classe, matiere, semin, semax, tri=TRI_ALPHABETIQUE):
     entetes, lignes = _tableau_export(resultats)
     nom = _nom_export(classe, matiere, semin, semax, format_)
     if format_ == "xlsx":
-        titre = "Résultats de {} en {}".format(classe.nom, matiere.nom.title())
+        titre = "Résultats de {} en {}".format(classe.nom, matiere.nom_affiche)
         if semin and semax:
             titre += ", semaines {} à {}".format(semin.numero, semax.numero)
-        return reponse_xlsx(nom, entetes, lignes, feuille="{} {}".format(classe.nom, matiere.nom.title()),
+        return reponse_xlsx(nom, entetes, lignes, feuille="{} {}".format(classe.nom, matiere.nom_affiche),
                             titre=titre, colonnes_fixes=4, formats={3: "0.00"})
     return reponse_csv(nom, entetes, lignes)

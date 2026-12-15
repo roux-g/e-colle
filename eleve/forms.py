@@ -57,4 +57,4 @@ class FiltreNotesForm(FormulairePeriode):
 
 def nom_matiere(matiere):
 	"""« Anglais (LV1) » : nom d'une matière pour l'élève (sans la durée des colles)."""
-	return matiere.nom.title() + (" (LV{})".format(matiere.lv) if matiere.lv else "")
+	return matiere.nom_affiche + (" (LV{})".format(matiere.lv) if matiere.lv else "")

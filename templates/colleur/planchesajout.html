@@ -2,7 +2,7 @@
 {% load static %}
 {% load customfilter %}
 {% block body %}
-<table class="accueil"><tr><td>Ajout de créneaux consécutifs en {{matiere}}</a></td>
+<table class="accueil"><tr><td>Ajout de créneaux consécutifs en {{ matiere|nom_matiere }}</a></td>
 <form method="POST">
 {% csrf_token %}
 <table class="tableausimple">

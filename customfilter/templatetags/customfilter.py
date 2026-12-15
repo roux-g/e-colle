@@ -2,6 +2,7 @@
 from django import template
 from datetime import timedelta, date
 from accueil.models import Classe, Config, Matiere, Information
+from accueil.models.matiere import afficher_nom
 from django.utils.safestring import mark_safe
 from accueil.texte_riche import nettoyer_html
 from accueil.statique import url_statique_versionnee
@@ -68,11 +69,16 @@ def get_matiere(matiere_id):
 
 @register.filter
 def nom_matiere(matiere):
-    """Nom affiché d'une matière : nom complet (sinon nom court), avec sa langue vivante
-    (« Mathématiques », « Anglais LV1 »)."""
-    from django.template.defaultfilters import title
-    nom = title(matiere.nom_affiche)
+    """Nom affiché d'une matière (`Matiere.nom_affiche`), avec sa langue vivante
+    (« Mathématiques », « SII », « Anglais LV1 »)."""
+    nom = matiere.nom_affiche
     return "{} LV{}".format(nom, matiere.lv) if matiere.lv else nom
+
+@register.filter
+def nom_affiche(nom):
+    """Nom de matière venu d'une requête (texte, pas un objet `Matiere`), mis en forme pour
+    l'affichage (`accueil.models.matiere.afficher_nom`) : « physique » → « Physique », « SII » → « SII »."""
+    return afficher_nom(nom)
 
 @register.filter
 def matiere_duree(matiere):
@@ -173,8 +179,8 @@ def taille_fichier(octets):
 @register.filter
 def option(matiere,classe):
     if matiere.lv == 0 and (classe.option1 == matiere or classe.option2 == matiere):
-        return "{} ({}min/opt))".format(matiere.nom.title(), matiere.temps)
-    return str(matiere)
+        return "{} ({}min/opt))".format(matiere.nom_affiche, matiere.temps)
+    return "{}({})".format(matiere.nom_affiche, "/".join((["LV{}".format(matiere.lv)] if matiere.lv else []) + ["{}min".format(matiere.temps)]))
 
 # ---------- Rendu Bootstrap des formulaires (accueil/formulaires.py, templates/partials/formulaire/) ----------
 

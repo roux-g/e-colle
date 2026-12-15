@@ -271,10 +271,10 @@ def actions_eleves(request):
             concernes, texte, raison = eleves, "aucune", ""
         elif action == 'option':
             concernes = eleves.filter(Q(classe__option1=cible) | Q(classe__option2=cible))
-            texte, raison = cible.nom.title(), "option absente de leur classe"
+            texte, raison = cible.nom_affiche, "option absente de leur classe"
         else:
             concernes = eleves.filter(classe__matieres=cible)
-            texte, raison = cible.nom.title(), "langue absente de leur classe"
+            texte, raison = cible.nom_affiche, "langue absente de leur classe"
         pks = list(concernes.values_list('pk', flat=True).distinct())
         Eleve.objects.filter(pk__in=pks).update(**{champ: cible})
         intitule = {'lv1': "LV1", 'lv2': "LV2", 'option': "Option", 'redoublant': "Redoublant"}[action]

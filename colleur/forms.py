@@ -95,7 +95,7 @@ class ProgrammeForm(forms.ModelForm):
 
 class MatiereChoiceField(forms.ModelChoiceField):
     def label_from_instance(self,matiere):
-        return matiere.nom.title()
+        return matiere.nom_affiche
 
 class CreneauForm(forms.ModelForm):
     class Meta:

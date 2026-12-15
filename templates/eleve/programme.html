@@ -24,7 +24,7 @@
 {% for programme in programmes %}
 	<tr>
 		{% if not matiere %}
-		<td style="background-color:{{programme.matiere.couleur}}">{{programme.matiere.nom|title}}</td>
+		<td style="background-color:{{programme.matiere.couleur}}">{{programme.matiere.nom_affiche}}</td>
 		{% endif %}
 		<td>n°{% for sem in programme.semaine.all %}{{sem.numero}}{% if not forloop.last %}-{% endif %}{% endfor %}</td>
 		<td>{{programme.titre|title}}</td>

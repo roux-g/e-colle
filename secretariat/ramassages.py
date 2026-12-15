@@ -16,6 +16,7 @@ from reportlab.platypus import Table, TableStyle
 
 from accueil.exports import nom_de_fichier, reponse_csv, reponse_xlsx
 from accueil.models import Ramassage, Semaine
+from accueil.models.matiere import afficheur_noms
 from mixte.mixte import mixteRamassagePdfParClasse, mixteRamassagePdfParColleur
 from pdf.pdf import easyPdf
 
@@ -58,13 +59,13 @@ def tableau_effectif(ramassage, par_mois, depuis_debut):
                                                                parMois=par_mois, full=depuis_debut)
     entetes = (["Matière", "Établissement", "Grade", "Nom", "Prénom"] + (["Mois"] if par_mois else [])
                + ["{}è. ann. {}".format(annee, effectif) for annee, effectif in effectifs])
-    lignes = []
+    lignes, nom_matiere = [], afficheur_noms()  # le décompte regroupe sur le nom en minuscules
     for ligne in decomptes:
         if par_mois:
             matiere, etablissement, grade, nom, prenom, _, mois, minutes = ligne
         else:
             matiere, etablissement, grade, nom, prenom, _, minutes = ligne
-        lignes.append([matiere.title(), etablissement.title(), LISTE_GRADES[grade], nom.upper(), prenom.title()]
+        lignes.append([nom_matiere(matiere), etablissement.title(), LISTE_GRADES[grade], nom.upper(), prenom.title()]
                       + ([LISTE_MOIS[mois % 12 + 1]] if par_mois else [])
                       + [heures(minutes[i]) for i in range(len(effectifs))])
     return entetes, lignes, set()
@@ -79,6 +80,7 @@ def tableau_classe(ramassage, totaux, par_mois, depuis_debut):
     entetes = ["Classe", "Matière", "Établissement", "Grade", "Nom", "Prénom"] + (["Mois"] if par_mois else []) + ["Heures"]
     vide = [None] * len(entetes)
     lignes, gras = [], set()
+    nom_matiere = afficheur_noms()  # le décompte regroupe sur le nom en minuscules
 
     def ligne_total(texte, colonne, minutes):
         gras.add(len(lignes) + (1 if colonne else 0))
@@ -93,18 +95,18 @@ def tableau_classe(ramassage, totaux, par_mois, depuis_debut):
     for decompte in decomptes:
         classe_id, nom_classe, matiere = decompte[0], decompte[1], decompte[3]
         if totaux and precedente and precedente != (classe_id, matiere):
-            ligne_total("total {}".format(matiere_nom.title()), 1, total_matiere)
+            ligne_total("total {}".format(nom_matiere(matiere_nom)), 1, total_matiere)
             total_classe, total_matiere = total_classe + total_matiere, 0
             if precedente[0] != classe_id:
                 ligne_total("total {}".format(classe_nom), 0, total_classe)
                 total_classe = 0
         minutes = int(decompte[-1])
-        lignes.append([nom_classe, matiere.title(), decompte[4].title(), LISTE_GRADES[decompte[5]], decompte[6].upper(),
+        lignes.append([nom_classe, nom_matiere(matiere), decompte[4].title(), LISTE_GRADES[decompte[5]], decompte[6].upper(),
                        decompte[7].title()] + ([LISTE_MOIS[decompte[9] % 12 + 1]] if par_mois else []) + [heures(minutes)])
         total_matiere += minutes
         precedente, classe_nom, matiere_nom = (classe_id, matiere), nom_classe, matiere
     if totaux and precedente:
-        ligne_total("total {}".format(matiere_nom.title()), 1, total_matiere)
+        ligne_total("total {}".format(nom_matiere(matiere_nom)), 1, total_matiere)
         ligne_total("total {}".format(classe_nom), 0, total_classe + total_matiere)
     return entetes, lignes, gras
 
@@ -114,11 +116,11 @@ def tableau_colleur(ramassage, par_mois, depuis_debut):
     decomptes = Ramassage.objects.decompteRamassage(ramassage, csv=True, parClasse=True, parMois=par_mois,
                                                     full=depuis_debut, parColleur=True)
     entetes = ["Nom", "Prénom", "Établissement", "Grade", "Matière", "Classe"] + (["Mois"] if par_mois else []) + ["Heures"]
-    lignes = []
+    lignes, nom_matiere = [], afficheur_noms()  # le décompte regroupe sur le nom en minuscules
     # nom, prénom, id du colleur, établissement, grade, matière, id et nom de la classe, année, (mois), minutes
     for decompte in decomptes:
         lignes.append([decompte[0].upper(), decompte[1].title(), decompte[3].title(), LISTE_GRADES[decompte[4]],
-                       decompte[5].title(), decompte[7]] + ([LISTE_MOIS[decompte[9] % 12 + 1]] if par_mois else [])
+                       nom_matiere(decompte[5]), decompte[7]] + ([LISTE_MOIS[decompte[9] % 12 + 1]] if par_mois else [])
                       + [heures(decompte[-1])])
     return entetes, lignes, set()
 
@@ -185,8 +187,9 @@ def pdf_effectif(ramassage, parMois=0, full=0):
                                         ,('SIZE',(0,0),(-1,-1),8)])
     data = [["Matière","Établissement","Grade","Colleur"] + (["Mois"] if parMois else []) + ["{}è. ann.\n{}".format(annee,effectif) for annee,effectif in effectifs]]+[[""]*(4+parMois+len(effectifs)) for i in range(min(23,nbKolleurs))] # on créé un tableau de la bonne taille, rempli de chaînes vides
     ligneMat=ligneEtab=ligneGrade=ligneColleur=ligneMois=1
+    nom_matiere = afficheur_noms()  # le décompte regroupe sur le nom en minuscules
     for matiere, listeEtabs, nbEtabs in listeDecompte:
-        data[ligneMat][0]=matiere.title()
+        data[ligneMat][0]=nom_matiere(matiere)
         if nbEtabs>1:
             LIST_STYLE.add('SPAN',(0,ligneMat),(0,min(ligneMat+nbEtabs-1,23)))
         ligneMat+=nbEtabs
@@ -235,7 +238,7 @@ def pdf_effectif(ramassage, parMois=0, full=0):
                                 ligneColleur-=23
                                 ligneMois=1
                                 if ligneMat>1:
-                                    data[1][0]=matiere.title()
+                                    data[1][0]=nom_matiere(matiere)
                                     if ligneMat>2:
                                         LIST_STYLE.add('SPAN',(0,1),(0,min(ligneMat-1,23)))
                                     if ligneEtab>1:
@@ -277,7 +280,7 @@ def pdf_effectif(ramassage, parMois=0, full=0):
                             ligneMat-=23
                             ligneColleur=1
                             if ligneMat>1:
-                                data[1][0]=matiere.title()
+                                data[1][0]=nom_matiere(matiere)
                                 if ligneMat>2:
                                     LIST_STYLE.add('SPAN',(0,1),(0,min(ligneMat-1,23)))
                                 if ligneEtab>1:

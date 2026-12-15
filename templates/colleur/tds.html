@@ -4,7 +4,7 @@
 {% block body %}
 {% include "colleur/navdocuments.html" %}
 {% get_mathjax as latex %}
-<table class="accueil"><tr><td>Ajouter un TD en {{matiere.nom|title}}</td></tr></table>
+<table class="accueil"><tr><td>Ajouter un TD en {{matiere.nom_affiche}}</td></tr></table>
 <form method="POST" enctype="multipart/form-data">
 {% csrf_token %}
 <table class="tableausimple">
@@ -12,7 +12,7 @@
 <tr><td colspan="2"><input type = "submit", name ="td" value = "Valider"/></td></tr>
 </table>
 </form>
-<table class="accueil"><tr><td>TDs de la classe {{classe}} en {{matiere.nom|title}}</td></tr></table>
+<table class="accueil"><tr><td>TDs de la classe {{classe}} en {{matiere.nom_affiche}}</td></tr></table>
 <table class="tableausimple" id="suppr">
 	<tr class="entete">
 		<td>Numéro</td>

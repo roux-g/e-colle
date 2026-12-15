@@ -2,7 +2,7 @@
 {% load static %}
 {% block body %}
 {% include "colleur/navdocuments.html" %}
-<table class="accueil"><tr><td>Modifier un devoir de {{devoir.classe}} en {{devoir.matiere.nom|title}}</td></tr></table>
+<table class="accueil"><tr><td>Modifier un devoir de {{devoir.classe}} en {{devoir.matiere.nom_affiche}}</td></tr></table>
 <form method="POST" enctype="multipart/form-data">
 {% csrf_token %}
 <table class="tableausimple">

@@ -71,7 +71,7 @@ notes affichées) ; l'écart-type n'est plus affiché.
 				{% for note in notes %}
 				<tr>
 					<td class="text-nowrap">{{ note.date_colle|date:"l j F" }}{% if note.rattrapee %} <span class="badge text-bg-secondary">rattrapée</span>{% endif %}</td>
-					{% if not matiere %}<td class="text-nowrap"><span class="ec-puce me-2" style="background:{{ note.couleur }}"></span>{{ note.nom_matiere|title }}</td>{% endif %}
+					{% if not matiere %}<td class="text-nowrap"><span class="ec-puce me-2" style="background:{{ note.couleur }}"></span>{{ note.nom_matiere|nom_affiche }}</td>{% endif %}
 					<td class="text-nowrap">{% if note.nom %}{{ note.prenom|title }} {{ note.nom|upper }}{% endif %}</td>
 					{% if avec_programmes %}
 					<td class="ec-cellule-programme">

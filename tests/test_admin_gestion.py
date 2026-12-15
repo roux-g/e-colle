@@ -52,11 +52,19 @@ class GestionTests(TestAvecDonnees):
         self.assertFragment(reponse, 'id="matiere-formulaire"', "Ajouter une matière", 'hx-swap-oob="true"', "Chimie")
         self.assertNotification(reponse, "Matière ajoutée : Chimie (30 min).")
         chimie = Matiere.objects.get(nom="chimie")
-        # nom complet : le nom, sans la durée (la version d'origine écrivait « Chimie(30min) »)
-        self.assertEqual((chimie.temps, chimie.couleur, chimie.planche, chimie.nomcomplet), (30, "#FF6347", True, "Chimie"))
+        # nomcomplet : libellé technique de la version d'origine, plus affiché ni modifiable
+        self.assertEqual((chimie.temps, chimie.couleur, chimie.planche, chimie.nomcomplet), (30, "#FF6347", True, "Chimie(30min)"))
         self.post_htmx(reverse("gestion_matiere"), {"nom": "physique", "nomcomplet": "Physique-Chimie", "lv": 0, "temps": 30,
                                                     "couleur": "#FF6347"})
-        self.assertEqual(Matiere.objects.get(nom="physique", temps=30).nomcomplet, "Physique-Chimie")
+        self.assertEqual(Matiere.objects.get(nom="physique", temps=30).nomcomplet, "Physique(30min)")
+        # nom de 30 caractères (migration 0041) ; libellé technique tronqué à sa longueur
+        long = "Enseignement de spécialité SII"
+        self.assertEqual(len(long), 30)
+        reponse = self.post_htmx(reverse("gestion_matiere"), {"nom": long, "lv": 0, "temps": 30, "couleur": "#FF6347"})
+        self.assertNotification(reponse, "Matière ajoutée : {} (30 min).".format(long))
+        self.assertEqual(Matiere.objects.get(nom=long).nomcomplet, (long.title() + "(30min)")[:30])  # `__str__` inchangé
+        reponse = self.post_htmx(reverse("gestion_matiere"), {"nom": long + "x", "lv": 0, "temps": 30, "couleur": "#FF6347"})
+        self.assertFalse(Matiere.objects.filter(nom=long + "x").exists())
         # doublon : refusé, avec un message clair
         reponse = self.post_htmx(reverse("gestion_matiere"), {"nom": "chimie", "lv": 0, "temps": 30, "couleur": "#FF6347"})
         self.assertFragment(reponse, "Cette matière existe déjà")
@@ -65,32 +73,54 @@ class GestionTests(TestAvecDonnees):
     def test_matiere_modification(self):
         physique = Matiere.objects.get(nom="physique")
         url = reverse("modif_matiere", args=(physique.pk,))
-        self.assertFragment(self.get_htmx(url), "Modifier la matière « Physique-Chimie (20 min) »", 'value="physique"',
-                            'value="Physique-Chimie"', "Annuler")
-        reponse = self.post_htmx(url, {"nom": "physique-chimie", "lv": 0, "temps": 20, "couleur": "#4169E1"})
+        contenu = self.get_htmx(url).content.decode()
+        for texte in ("Modifier la matière « Physique (20 min) »", 'value="physique"', "Annuler", ">Nom<"):
+            self.assertIn(texte, contenu)
+        self.assertNotIn('name="nomcomplet"', contenu)
+        reponse = self.post_htmx(url, {"nom": "Physique-Chimie", "lv": 0, "temps": 20, "couleur": "#4169E1"})
         self.assertNotification(reponse, "Matière modifiée : Physique-Chimie (20 min).")
         physique.refresh_from_db()
-        self.assertEqual((physique.nom, physique.nomcomplet), ("physique-chimie", "Physique-Chimie"))
+        self.assertEqual((physique.nom, physique.nomcomplet), ("Physique-Chimie", "Physique-Chimie(20min)"))
 
-    def test_nom_complet_de_la_version_d_origine(self):
-        """Nom complet « Mathématiques(20min) » écrit par la version d'origine : affiché sans la
-        durée (plus de « Mathématiques(20min) (20 min) » dans la barre du colleur), et proposé vide
-        à la modification."""
+    def test_nom_affiche(self):
+        """Tapé tout en minuscules, le nom prend une majuscule à chaque mot ; sinon il s'affiche tel
+        quel. `nomcomplet` (« Physique-Chimie » d'une version de test, « Physique(20min) » de la
+        version d'origine) n'est plus lu."""
+        from accueil.models.matiere import afficher_nom, afficheur_noms
+        from customfilter.templatetags.customfilter import matiere_duree, nom_affiche, nom_matiere
+        for saisi, affiche in (("physique", "Physique"), ("sciences de l'ingénieur", "Sciences De L'Ingénieur"),
+                               ("SII", "SII"), ("Histoire des Arts", "Histoire des Arts"), ("S.V.T.", "S.V.T."), ("", "")):
+            self.assertEqual(afficher_nom(saisi), affiche)
+            self.assertEqual(nom_affiche(saisi), affiche)
+        self.assertEqual(nom_matiere(Matiere(nom="Allemand", lv=2)), "Allemand LV2")
+        self.assertEqual(matiere_duree(Matiere(nom="SII", temps=30)), "SII – 30 min")
+        physique = Matiere.objects.get(nom="physique")
+        physique.nomcomplet = "Physique-Chimie"
+        self.assertEqual(physique.nom_affiche, "Physique")
+        # nom servant d'identifiant, mis en minuscules par une requête : retrouvé tel que saisi
+        Matiere.objects.create(nom="SII", temps=30)
+        Matiere.objects.create(nom="sii", temps=20)
+        nom = afficheur_noms()
+        self.assertEqual((nom("sii"), nom("SII"), nom("mathématiques"), nom("inconnue")),
+                         ("SII", "SII", "Mathématiques", "Inconnue"))
+
+    def test_nom_affiche_dans_les_pages(self):
+        """Un nom avec majuscules s'affiche tel quel au colleur (barre, décompte) et au secrétariat
+        (récapitulatif), qui regroupent toujours sur le nom en minuscules."""
+        from secretariat import heures
         maths = Matiere.objects.get(nom="mathématiques")
-        maths.nomcomplet = str(maths)
+        maths.nom = "Maths MP"
         maths.save()
-        self.assertEqual(maths.nom_affiche, "Mathématiques")
-        anglais = Matiere.objects.get(nom="anglais")
-        anglais.nomcomplet = str(anglais)  # « Anglais(LV1/20min) »
-        self.assertEqual(anglais.nom_affiche, "Anglais")
-        contenu = self.get_htmx(reverse("modif_matiere", args=(maths.pk,))).content.decode()
-        self.assertIn('name="nomcomplet"', contenu)
-        self.assertNotIn('value="Mathématiques(20min)"', contenu)
         self.client.logout()
         self.connecter(COLLEUR)
         contenu = self.client.get(reverse("action_colleur")).content.decode()
-        self.assertNotIn("(20min)", contenu)
-        self.assertIn("Mathématiques (20 min)", contenu)
+        self.assertIn("Maths MP", contenu)
+        self.assertNotIn("Maths Mp", contenu)
+        contenu = self.client.get(reverse("decompte_colleur")).content.decode()
+        self.assertIn("Maths MP (heures", contenu)
+        premiere, derniere = Semaine.objects.order_by('lundi').first(), Semaine.objects.order_by('lundi').last()
+        recap = heures.recapitulatif(premiere.lundi, derniere.lundi + timedelta(days=6))
+        self.assertIn("Maths MP", [g.libelle for g in recap.groupes])
 
     def test_matieres_homonymes(self):
         """Deux matières de (presque) même nom et de durées différentes : durée précisée dans les
@@ -100,10 +130,10 @@ class GestionTests(TestAvecDonnees):
         self.assertTrue(noms_proches("Mathématiques", "Mathématique"))
         self.assertFalse(noms_proches("Physique", "Chimie"))
         maths = Matiere.objects.get(nom="mathématiques")
-        maths30 = Matiere.objects.create(nom="mathematiques", temps=30, nomcomplet="Mathematiques")
+        maths30 = Matiere.objects.create(nom="mathematiques", temps=30)
         physique = Matiere.objects.get(nom="physique")
         self.assertEqual([e for _, e in etiquettes_matieres([maths, maths30, physique])],
-                         ["Mathématiques (20 min)", "Mathematiques (30 min)", "Physique-Chimie"])
+                         ["Mathématiques (20 min)", "Mathematiques (30 min)", "Physique"])
         mpsi = Classe.objects.get(nom="MPSI")
         mpsi.matieres.add(maths30)
         martin = Colleur.objects.get(user__username=COLLEUR)

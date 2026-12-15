@@ -146,31 +146,21 @@ class ClasseForm(forms.ModelForm):
 class MatiereForm(forms.ModelForm):
     class Meta:
         model = Matiere
-        fields = ['nom', 'nomcomplet', 'lv', 'temps', 'couleur', 'planche']
-        labels = {'nom': "Nom", 'nomcomplet': "Nom complet", 'lv': "Langue vivante", 'temps': "Durée de colle par élève",
+        fields = ['nom', 'lv', 'temps', 'couleur', 'planche']
+        labels = {'nom': "Nom", 'lv': "Langue vivante", 'temps': "Durée de colle par élève",
                   'couleur': "Couleur", 'planche': "Planches"}
         help_texts = {
-            'nomcomplet': "Facultatif : nom affiché aux colleurs et aux élèves (par exemple « Physique-Chimie »). Vide : le nom.",
             'temps': "20 min : colles par groupes de trois élèves ; autre durée : colles élève par élève.",
             'planche': "Les colleurs peuvent proposer des planches (créneaux auxquels les élèves s'inscrivent).",
         }
-        widgets = {'couleur': ChoixCouleur, 'nom': forms.TextInput(attrs={'autocomplete': 'off'}),
-                   'nomcomplet': forms.TextInput(attrs={'autocomplete': 'off'})}
+        widgets = {'couleur': ChoixCouleur, 'nom': forms.TextInput(attrs={'autocomplete': 'off'})}
         error_messages = {NON_FIELD_ERRORS: {
             'unique_together': "Cette matière existe déjà (même nom, même langue et même durée)."}}
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['nomcomplet'].required = False
-        # nom complet de la version d'origine (« Mathématiques(20min) ») : montré sans la durée,
-        # et vide s'il ne dit rien de plus que le nom
-        if self.instance.pk and not self.is_bound:
-            affiche = self.instance.nom_affiche
-            self.initial['nomcomplet'] = "" if affiche.lower() == self.instance.nom.lower() else affiche
-
     def save(self, commit=True):
         matiere = super().save(commit=False)
-        matiere.nomcomplet = (self.cleaned_data.get('nomcomplet') or "").strip() or matiere.nom.title()
+        # libellé technique de la version d'origine (« Physique(20min) »), plus affiché
+        matiere.nomcomplet = str(matiere)[:Matiere._meta.get_field('nomcomplet').max_length]
         if commit:
             matiere.save()
         return matiere

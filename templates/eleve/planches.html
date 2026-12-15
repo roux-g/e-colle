@@ -9,7 +9,7 @@
 		<tr><td colspan="2"><input type="submit"/></td></tr>
 	</table>
 </form>
-<table class="accueil"><tr><td>Vos créneaux de planche{% if matiere %} en {{matiere}}{% endif %}</td></tr></table>
+<table class="accueil"><tr><td>Vos créneaux de planche{% if matiere %} en {{ matiere|nom_matiere }}{% endif %}</td></tr></table>
 <table class="tableausimple" id="suppr">
 <tr class="entete">
 	{% if not matiere %}
@@ -30,7 +30,7 @@
 {% for planche in planchesEleve %}
 	<tr>
 		{% if not matiere %}
-		<td style="background-color:{{planche.matiere.couleur}}">{{planche.matiere.nom|title}}</td>
+		<td style="background-color:{{planche.matiere.couleur}}">{{planche.matiere.nom_affiche}}</td>
 		{% endif %}
 		<td>{{planche.get_date}}</td>
 		<td>S{{planche.semaine.numero}}</td>
@@ -45,7 +45,7 @@
 		<td><a href="{% url 'eleve_planche_modif' planche.pk %}">Modifier</a></td>
 {% endfor %}
 </table>
-<table class="accueil"><tr><td>Créneaux de planche de la classe {% if matiere %} en {{matiere}}{% endif %}</td></tr></table>
+<table class="accueil"><tr><td>Créneaux de planche de la classe {% if matiere %} en {{ matiere|nom_matiere }}{% endif %}</td></tr></table>
 <table class="tableausimple">
 <tr class="entete">
 	{% if not matiere %}
@@ -65,7 +65,7 @@
 {% for planche in planches %}
 	<tr>
 		{% if not matiere %}
-		<td style="background-color:{{planche.matiere.couleur}}">{{planche.matiere.nom|title}}</td>
+		<td style="background-color:{{planche.matiere.couleur}}">{{planche.matiere.nom_affiche}}</td>
 		{% endif %}
 		<td>{{planche.get_date}}</td>
 		<td>S{{planche.semaine.numero}}</td>

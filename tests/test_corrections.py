@@ -1,6 +1,7 @@
 """Corrections de bugs relevés lors de la revue de sécurité (sans lien avec la sécurité) :
-planches des autres colleurs, date limite de rendu des devoirs, copies corrigées de l'API mobile,
-recherche de colleurs."""
+planches des autres colleurs, date limite de rendu des devoirs, copies corrigées de l'API mobile.
+(La recherche de colleurs corrigée alors, `Colleur.objects.listeColleurs`, a été supprimée : les
+listes de l'administrateur ont leurs propres tests, test_admin_comptes.)"""
 import json
 from datetime import date, datetime, time, timedelta
 
@@ -98,21 +99,6 @@ class CorrectionsTests(TestAvecDonnees):
         self.assertEqual([d["id"] for d in donnees[1]], [rendu.pk])
         self.assertEqual([d["id"] for d in donnees[2]], [corrige.pk])
         self.assertEqual(donnees[2][0]["commentaire"], "Bien")
-
-    def test_recherche_colleurs(self):
-        """Avec un filtre de matière ou de classe, la recherche par nom de famille ignorait ce
-        filtre ; un nom tapé avec des majuscules ne trouvait rien."""
-        physique = Matiere.objects.get(nom="physique")
-        noms = lambda colleurs: sorted(c["identifiant"] for c in colleurs)
-        self.assertEqual(noms(Colleur.objects.listeColleurs(self.maths, None, "Martin")), ["p.martin"])
-        self.assertEqual(noms(Colleur.objects.listeColleurs(self.maths, None, "petit")), [])  # physique
-        self.assertEqual(noms(Colleur.objects.listeColleurs(physique, None, "petit")), ["l.petit"])
-        self.assertEqual(noms(Colleur.objects.listeColleurs(physique, None, "louis")), ["l.petit"])
-
-
-class RamassageTests(TestAvecDonnees):
-    """Ramassage (paiement des heures) : le recalcul d'un ramassage effaçait la ligne de décompte
-    dont l'identifiant valait celui du ramassage (filtre pk= au lieu de ramassage=)."""
 
     def decomptes(self, ramassage):
         from accueil.models import Decompte

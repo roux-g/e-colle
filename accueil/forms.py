@@ -101,7 +101,7 @@ class RangsForm(forms.Form):
                           .order_by('classe__nom', 'matiere__nom', 'matiere__pk'))
         for prof in self.profs:
             self.fields['rang_{}'.format(prof.pk)] = forms.ChoiceField(
-                label="{} · {}{}".format(prof.classe.nom, prof.matiere.nom.title(),
+                label="{} · {}{}".format(prof.classe.nom, prof.matiere.nom_affiche,
                                          " (LV{})".format(prof.matiere.lv) if prof.matiere.lv else ""),
                 choices=self.CHOIX,
                 widget=forms.RadioSelect, initial='masquer' if prof.cacherang else 'afficher')

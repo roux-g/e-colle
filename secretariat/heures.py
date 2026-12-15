@@ -21,6 +21,7 @@ from django.db.models.functions import Lower
 
 from accueil.exports import nom_de_fichier, reponse_csv, reponse_xlsx
 from accueil.models import Classe, Colleur, Note, Semaine
+from accueil.models.matiere import afficheur_noms
 
 NOMS_MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
              "octobre", "novembre", "décembre"]
@@ -227,6 +228,7 @@ def recapitulatif(debut, fin, regroupement=PAR_MATIERE, detail=True):
     etablissements = {n['colleur__etablissement__nom'] for n in notes if n['colleur__etablissement__nom']}
     avec_etablissement = len(etablissements) > 1
     effectifs = dict(Classe.objects.annotate(effectif=Count('classeeleve')).values_list('pk', 'effectif'))
+    nom_matiere = afficheur_noms()  # regroupement sur le nom en minuscules, affiché tel que saisi
 
     def colleur(n):
         return "{} {}".format((n['colleur__user__last_name'] or "").upper(), (n['colleur__user__first_name'] or "").title())
@@ -244,20 +246,20 @@ def recapitulatif(debut, fin, regroupement=PAR_MATIERE, detail=True):
         cle_groupe = lambda n: n['classe_id']
         cellules_groupe = lambda n: [n['classe__nom']]
         ordre_groupe = lambda n: (n['classe__annee'], _ordre_nom(n['classe__nom']))
-        cellules_ligne = lambda n: [n['nom_matiere'].title(), etablissement(n), grade(n), colleur(n)]
+        cellules_ligne = lambda n: [nom_matiere(n['nom_matiere']), etablissement(n), grade(n), colleur(n)]
     elif regroupement == PAR_COLLEUR:
         colonnes_groupe = ["Colleur", ETABLISSEMENT, "Grade"]
         colonnes_ligne = ["Matière"]
         cle_groupe = lambda n: n['colleur_id']
         cellules_groupe = lambda n: [colleur(n), etablissement(n), grade(n)]
         ordre_groupe = lambda n: (_ordre_nom(n['colleur__user__last_name']), _ordre_nom(n['colleur__user__first_name']), n['colleur_id'])
-        cellules_ligne = lambda n: [n['nom_matiere'].title()]
+        cellules_ligne = lambda n: [nom_matiere(n['nom_matiere'])]
     else:
         regroupement = PAR_MATIERE
         colonnes_groupe = ["Matière"]
         colonnes_ligne = [ETABLISSEMENT, "Grade", "Colleur"]
         cle_groupe = lambda n: n['nom_matiere']
-        cellules_groupe = lambda n: [n['nom_matiere'].title()]
+        cellules_groupe = lambda n: [nom_matiere(n['nom_matiere'])]
         ordre_groupe = lambda n: (n['nom_matiere'],)
         cellules_ligne = lambda n: [etablissement(n), grade(n), colleur(n)]
     # ordre des lignes : celui des cellules (établissement inconnu en dernier), puis le colleur

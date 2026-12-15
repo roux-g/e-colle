@@ -24,7 +24,7 @@ dans le menu du compte (base.html).
 			<ul class="list-group list-group-flush small">
 				<li class="list-group-item d-flex justify-content-between gap-2"><span class="text-body-secondary">Identifiant</span><span class="text-break text-end">{{ user.username }}</span></li>
 				{% if user.colleur %}{% with user.colleur.matieres.all as matieres %}{% if matieres %}
-				<li class="list-group-item d-flex justify-content-between gap-2"><span class="text-body-secondary">{{ matieres|length|pluralize:"Matière,Matières" }}</span><span class="text-end">{% for matiere in matieres %}<span class="d-block"><span class="ec-puce me-1" style="background:{{ matiere.couleur }}"></span>{{ matiere.nom|title }}</span>{% endfor %}</span></li>
+				<li class="list-group-item d-flex justify-content-between gap-2"><span class="text-body-secondary">{{ matieres|length|pluralize:"Matière,Matières" }}</span><span class="text-end">{% for matiere in matieres %}<span class="d-block"><span class="ec-puce me-1" style="background:{{ matiere.couleur }}"></span>{{ matiere.nom_affiche }}</span>{% endfor %}</span></li>
 				{% endif %}{% endwith %}{% endif %}
 				{% if user.last_login %}<li class="list-group-item d-flex justify-content-between gap-2"><span class="text-body-secondary">Connexion</span><span class="text-end">{{ user.last_login|date:"j F Y, H:i" }}</span></li>{% endif %}
 			</ul>

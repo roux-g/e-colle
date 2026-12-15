@@ -37,7 +37,7 @@
 	</tr>
 {% for matiere, moyenne, rang, notes in matierenote %}
 	<tr {% cycle '' 'class="plusclair"'%}>
-		<td>{{matiere.nom|title}}</td>
+		<td>{{matiere.nom_affiche}}</td>
 		<td>{{moyenne.moy|floatformat:1}}</td>
 		<td>{{rang}}</td>
 		{% for note in notes %}

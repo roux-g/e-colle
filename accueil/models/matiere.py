@@ -1,6 +1,26 @@
-import re
-
 from django.db import models
+
+
+def afficher_nom(nom):
+    """Nom d'une matière tel qu'on l'affiche : tapé tout en minuscules (« physique »), une majuscule
+    à chaque mot (« Physique ») ; avec au moins une majuscule (« SII », « Histoire des Arts »), tel
+    quel. Pour l'affichage seulement : comparer, regrouper ou rechercher se fait sur le nom lui-même
+    (souvent mis en minuscules)."""
+    nom = nom or ""
+    return nom.title() if nom == nom.lower() else nom
+
+
+def afficheur_noms():
+    """Fonction qui affiche un nom de matière servant d'identifiant, souvent mis en minuscules par
+    une requête (`Lower('matiere__nom')` : décompte, récapitulatif, ramassages) : elle retrouve le
+    nom tel qu'il a été saisi, puis applique `afficher_nom`. Une seule requête pour toute la page."""
+    noms = {}
+    for nom in Matiere.objects.values_list('nom', flat=True):
+        cle = nom.lower()
+        if cle not in noms or noms[cle] == cle:  # deux matières de même nom : celle qui a des majuscules
+            noms[cle] = nom
+    return lambda texte: afficher_nom(noms.get((texte or "").lower(), texte))
+
 
 class Matiere(models.Model):
     LISTE_COULEURS=(
@@ -40,7 +60,7 @@ class Matiere(models.Model):
         ('#0000FF',"Bleu"),('#0000CD',"Bleu moyen"),('#00008B',"Bleu foncé"),
         ('#000080',"Bleu marin"),('#191970',"Bleu de minuit"),
     )
-    nom = models.CharField(max_length=20)
+    nom = models.CharField(max_length=30)
     nomcomplet = models.CharField(max_length=30, default="")
     couleur = models.CharField(max_length=7, choices=LISTE_COULEURS, default='#696969')
     planche = models.BooleanField(default=False,blank=True)
@@ -67,10 +87,6 @@ class Matiere(models.Model):
 
     @property
     def nom_affiche(self):
-        """Nom à afficher, sans durée ni langue : le nom complet (« Physique-Chimie »), sinon le nom.
-        La version d'origine remplissait le nom complet avec le libellé automatique
-        « Mathématiques(20min) » ou « Anglais(LV1/20min) » (`__str__`) : ce suffixe est retiré."""
-        complet = re.sub(r"\s*\((LV\d/)?\d+min\)\s*$", "", self.nomcomplet or "").strip()
-        return complet or self.nom.title()
-
-
+        """Nom à afficher, sans durée ni langue (`afficher_nom`). `nomcomplet` n'est plus lu : il
+        garde le libellé technique de la version d'origine (« Physique(20min) », `__str__`)."""
+        return afficher_nom(self.nom)

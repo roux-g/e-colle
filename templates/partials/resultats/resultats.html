@@ -19,7 +19,7 @@ les options de la marge étant repliées.
 {% else %}
 {% if form.classe %}{# secrétariat : rappel du choix (pour le colleur, la matière est dans le titre de la page) #}
 <p class="ec-resultats-resume">
-	<span class="ec-puce" style="background:{{ matiere.couleur }}"></span><strong>{{ classe.nom }} · {{ matiere.nom_affiche|title }}</strong>
+	<span class="ec-puce" style="background:{{ matiere.couleur }}"></span><strong>{{ classe.nom }} · {{ matiere.nom_affiche }}</strong>
 	<span class="text-body-secondary">· {% if semin and semax %}semaines {{ semin.numero }} à {{ semax.numero }}{% else %}toute l'année{% endif %} · {{ resultats.lignes|length }} élève{{ resultats.lignes|length|pluralize }} · {{ resultats.nb_notes }} note{{ resultats.nb_notes|pluralize }}</span>
 </p>
 {% else %}{# colleur, sur téléphone seulement (options repliées) #}

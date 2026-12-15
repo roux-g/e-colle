@@ -1,5 +1,6 @@
 #-*- coding: utf-8 -*-
 from accueil.models import Groupe, JourFerie, Colle, Semaine, Eleve, Colleur, Creneau, Ramassage, Matiere, Classe, Config
+from accueil.models.matiere import afficher_nom, afficheur_noms
 from datetime import timedelta
 from django.db.models import Count, F, Min, Max
 from django.http import Http404, HttpResponse
@@ -118,7 +119,7 @@ def mixteajaxcompat(classe):
     elevesolo = Colle.objects.compatEleve(classe.pk)
     elevesolo = "\n".join(["l'élève {} {} a {} colles en semaine {} le {} à {}h{:02d}".format(valeur['prenom'].title(),valeur['nom'].upper(),valeur['nbcolles'],valeur['numero'],LISTE_JOURS[valeur['jour']],valeur['heure']//60,valeur['heure']%60) for valeur in elevesolo])
     groupes=Colle.objects.filter(groupe__classe=classe).values('groupe__nom','matiere__nom','semaine__numero').annotate(nbcolles = Count('pk',distinct=True)).filter(nbcolles__gt=1).order_by('semaine__numero','matiere__nom','groupe__nom')
-    groupes = "\n".join(["le groupe {} a {} colles de {} en semaine {}".format(valeur['groupe__nom'],valeur['nbcolles'],valeur['matiere__nom'].title(),valeur['semaine__numero']) for valeur in groupes])
+    groupes = "\n".join(["le groupe {} a {} colles de {} en semaine {}".format(valeur['groupe__nom'],valeur['nbcolles'],afficher_nom(valeur['matiere__nom']),valeur['semaine__numero']) for valeur in groupes])
     reponse=colleurs+"\n\n"*int(bool(colleurs))+eleves+"\n\n"*int(bool(eleves))+elevesolo+"\n\n"*int(bool(elevesolo))+groupes
     if not reponse:
         reponse="aucune incompatibilité dans le colloscope"
@@ -335,6 +336,7 @@ def mixteRamassagePdfParClasse(ramassage,total,parmois,full,colleur=False):
 	fin = ramassage.moisFin
 	moisdebut = 12*debut.year+debut.month-1
 	decomptes = Ramassage.objects.decompteRamassage(ramassage, csv = False, parClasse = True, parMois=bool(parmois), full = full, colleur = colleur, parColleur = 0)
+	nom_matiere = afficheur_noms()  # le décompte regroupe sur le nom en minuscules
 	nomfichier="ramassagePdfParClasse{}-{}-{}_{}-{}-{}.pdf".format(debut.year,debut.month,debut.day,fin.year,fin.month,fin.day)
 	response['Content-Disposition'] = "attachment; filename={}".format(nomfichier)
 	pdf = easyPdf(titre="Ramassage des colles du {} au {}".format(debut.strftime("%d/%m/%Y"),fin.strftime("%d/%m/%Y")),marge_x=30,marge_y=30)
@@ -357,7 +359,7 @@ def mixteRamassagePdfParClasse(ramassage,total,parmois,full,colleur=False):
 		ligneMat=ligneEtab=ligneGrade=ligneColleur=ligneMois=1
 		for matiere, listeEtabs, nbEtabs in listeClasse:
 			totalmatiere = 0
-			data[ligneMat][0]=matiere
+			data[ligneMat][0]=nom_matiere(matiere)
 			if nbEtabs>1:
 				LIST_STYLE.add('SPAN',(0,ligneMat),(0,min(ligneMat+nbEtabs-1,22)))
 			ligneMat+=nbEtabs
@@ -406,7 +408,7 @@ def mixteRamassagePdfParClasse(ramassage,total,parmois,full,colleur=False):
 									ligneColleur-=22
 									ligneMois = 1
 									if ligneMat>1:
-										data[1][0]=matiere
+										data[1][0]=nom_matiere(matiere)
 										if ligneMat>2:
 											LIST_STYLE.add('SPAN',(0,1),(0,min(ligneMat-1,22)))
 										if ligneEtab>1:
@@ -449,7 +451,7 @@ def mixteRamassagePdfParClasse(ramassage,total,parmois,full,colleur=False):
 								ligneMat-=22
 								ligneColleur=1
 								if ligneMat>1:
-									data[1][0]=matiere.title()
+									data[1][0]=nom_matiere(matiere)
 									if ligneMat>2:
 										LIST_STYLE.add('SPAN',(0,1),(0,min(ligneMat-1,22)))
 									if ligneEtab>1:
@@ -465,7 +467,7 @@ def mixteRamassagePdfParClasse(ramassage,total,parmois,full,colleur=False):
 			if total:
 				LIST_STYLE.add('SPAN',(0,ligneColleur),(3+parmois,ligneColleur))
 				LIST_STYLE.add('BACKGROUND',(0,ligneColleur),(-1,ligneColleur),(.8,.8,.8))
-				data[ligneColleur] = ["total {}".format(matiere.title())]+[""]*(3+parmois)+["{:.2f}h".format(totalmatiere/60).replace('.',',')]
+				data[ligneColleur] = ["total {}".format(nom_matiere(matiere))]+[""]*(3+parmois)+["{:.2f}h".format(totalmatiere/60).replace('.',',')]
 				ligneEtab+=1
 				ligneGrade+=1
 				ligneMat+=1
@@ -526,6 +528,7 @@ def mixteRamassagePdfParColleur(ramassage,parmois,full,colleur = False):
 	fin = ramassage.moisFin
 	moisdebut = 12*debut.year+debut.month-1
 	decomptes = Ramassage.objects.decompteRamassage(ramassage, csv = False, parClasse = True, parMois=bool(parmois), full = full, colleur = colleur, parColleur = 1)
+	nom_matiere = afficheur_noms()  # le décompte regroupe sur le nom en minuscules
 	nomfichier="ramassagePdfParColleur{}-{}-{}_{}-{}-{}.pdf".format(debut.year,debut.month,debut.day,fin.year,fin.month,fin.day)
 	response['Content-Disposition'] = "attachment; filename={}".format(nomfichier)
 	pdf = easyPdf(titre="Ramassage des colles du {} au {}".format(debut.strftime("%d/%m/%Y"),fin.strftime("%d/%m/%Y")),marge_x=30,marge_y=30)
@@ -553,7 +556,7 @@ def mixteRamassagePdfParColleur(ramassage,parmois,full,colleur = False):
 		ligneMat=ligneClasse=ligneMois=1
 		for matiere, listeClasse, nbClasses in listeMatieres:
 			totalmatiere = 0
-			data[ligneMat][0] = matiere
+			data[ligneMat][0] = nom_matiere(matiere)
 			if nbClasses > 1:
 				LIST_STYLE.add('SPAN',(0,ligneMat),(0,min(ligneMat+nbClasses-1,22)))
 			ligneMat += nbClasses
@@ -590,7 +593,7 @@ def mixteRamassagePdfParColleur(ramassage,parmois,full,colleur = False):
 							ligneClasse-=22
 							ligneMois = 1
 							if ligneMat>1:
-								data[1][0]=matiere
+								data[1][0]=nom_matiere(matiere)
 								if ligneMat>2:
 									LIST_STYLE.add('SPAN',(0,1),(0,min(ligneMat-1,22)))
 								if ligneClasse>1:
@@ -622,7 +625,7 @@ def mixteRamassagePdfParColleur(ramassage,parmois,full,colleur = False):
 						ligneMat-=22
 						ligneClasse=1
 						if ligneMat>1:
-							data[1][0]=matiere.title()
+							data[1][0]=nom_matiere(matiere)
 							if ligneMat>2:
 								LIST_STYLE.add('SPAN',(0,1),(0,min(ligneMat-1,22)))
 			# fin matière

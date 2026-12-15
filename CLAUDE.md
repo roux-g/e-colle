@@ -67,8 +67,8 @@ garder cette langue.
   - `test_securite` : contrôles d'accès corrigés par la revue de sécurité, fichiers déposés,
     durée des sessions (dont « Rester connecté »), en-têtes, contrôles `check --deploy`, adresse
     des visiteurs du mode partage ;
-  - `test_corrections` : bugs corrigés (planches, date limite des devoirs, API mobile, recherche,
-    recalcul du ramassage) ;
+  - `test_corrections` : bugs corrigés (planches, date limite des devoirs, API mobile, recalcul du
+    ramassage) ;
   - `test_interface` : fondations de l'interface (rendu des formulaires, `accueil/htmx.py`,
     notifications, jeton CSRF des requêtes htmx) ; `test_feries` : page témoin (jours fériés) ;
   - `test_declaration` : page « Nouvelle colle » du colleur (lot 1a) ; `test_notes_tableau` :
@@ -348,7 +348,7 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   `models.TextField`, même schéma en base) pour pouvoir désinstaller django-ckeditor.
 - Les migrations ajoutées ici (`0034_user_theme`, `0035_message_corps_20000`,
   `0036_colleprevue_decalagegroupes`, `0037_colleur_preferences`, `0038_colleur_derniere_matiere`,
-  `0039_colleprevue_fictifs`, `0040_user_palette`) n'existent pas dans le dépôt d'origine. Si celui-ci ajoute
+  `0039_colleprevue_fictifs`, `0040_user_palette`, `0041_matiere_nom_30`) n'existent pas dans le dépôt d'origine. Si celui-ci ajoute
   un jour ses propres `0034_…`, il faudra une migration de fusion.
 - Sauvegardes (lot 5f) : tout passe par `accueil/sauvegardes.py` (page de l'administrateur et
   commandes `backup` / `restore`). La base est sauvegardée par `dumpdata` (toutes les applications
@@ -394,10 +394,16 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   (`rester_connecte`, `SessionLongueMiddleware`), un an pour l'application mobile.
 - Les fichiers sont en LF (`.gitattributes`), sauf les configurations Apache Windows
   (`e-collewin*.conf`) et les bibliothèques de `public/vendor/` et `public/katex/`.
-- `Matiere.nomcomplet` contient souvent le libellé automatique de la version d'origine
-  (« Mathématiques(20min) ») : pour afficher une matière, utiliser `matiere.nom_affiche` (ou les
-  filtres `nom_matiere`, `matiere_duree`), jamais `nomcomplet` directement. Dans une liste de
-  matières, `etiquettes_matieres` (`administrateur/forms.py`) ajoute la durée aux homonymes.
+- Nom d'une matière : un seul champ, `Matiere.nom`, qui sert aussi d'**identifiant** (regroupement
+  des heures sur le nom en minuscules, toutes durées et langues confondues : décompte,
+  récapitulatif, ramassages). Pour l'**afficher**, jamais `|title` ni `.title()` : `matiere.nom_affiche`,
+  les filtres `nom_matiere` / `matiere_duree` (objet) ou `nom_affiche` (texte du SQL brut), qui
+  appliquent `afficher_nom` (majuscule à chaque mot seulement si le nom est tout en minuscules) ;
+  pour un nom mis en minuscules par une requête, `afficheur_noms()` (`accueil/models/matiere.py`).
+  Ne pas appliquer cette règle aux comparaisons, tris, recherches, imports, à l'export CSV du
+  colloscope ni à `app_mobile/`. `Matiere.nomcomplet` ne garde que le libellé technique d'origine
+  (« Physique(20min) », écrit par le formulaire) : ne pas l'afficher. Dans une liste de matières,
+  `etiquettes_matieres` (`administrateur/forms.py`) ajoute la durée aux homonymes.
 - Les classes d'affichage de Bootstrap (`d-flex`, `d-block`…, en `!important`) l'emportent sur
   l'attribut `hidden` : pour masquer un tel élément en JavaScript, basculer `d-none`.
 - L'indentation varie selon les fichiers (tabulations dans certaines vues, espaces ailleurs) :

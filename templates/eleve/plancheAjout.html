@@ -2,7 +2,7 @@
 {% load static %}
 {% load customfilter %}
 {% block body %}
-<table class="accueil"><tr><td>{% if modif %}Modification d'une {% else %}Nouvelle {% endif %}planches en {{planche.matiere.nom|title}}</td></tr></table>
+<table class="accueil"><tr><td>{% if modif %}Modification d'une {% else %}Nouvelle {% endif %}planches en {{planche.matiere.nom_affiche}}</td></tr></table>
 <table class="tableausimple">
 	<tr>
 		<th>Semaine</th>

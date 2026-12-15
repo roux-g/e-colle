@@ -43,7 +43,7 @@
 			{% elif colle.id_eleve != None %}{% with colle.id_eleve as key %}{{classe.dictEleves|lookup:key}}{% endwith %}{% else %}{{classe}}{% endif %}
 		<div class="colle"><p>Date: {{colle.jourbis|date:"j/n"}} à {{colle.heure|heure}}<br/>
 		Colleur: {{colle.prenom|title}} {{colle.nom|upper}}<br/>
-		Matière: {{colle.nom_matiere}}<br/>
+		Matière: {{colle.nom_matiere|nom_affiche}}<br/>
 		{% if colle.groupe != 0 %}
 		Groupe {{colle.groupe}}: {% if semestre2 <= semaine.numero %}
 		{% for id in colle.id_groupe %}

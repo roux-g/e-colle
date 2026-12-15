@@ -656,7 +656,8 @@ lot 5f (section 26), la nouvelle année au lot 5g (section 28).
     affichait « Mathématiques(20min) (20 min) ». Propriété `Matiere.nom_affiche` (sans effet sur la
     base) qui retire ce suffixe, utilisée par les filtres `nom_matiere` / `matiere_duree` ; le
     formulaire des matières n'écrit plus ce libellé et propose un champ « Nom complet » facultatif.
-    Les données existantes ne sont pas modifiées.
+    Les données existantes ne sont pas modifiées. **Abandonné ensuite** : voir la section 32 (un
+    seul nom, affiché selon sa casse).
   - Classes : la case « Mêmes matières qu'une autre classe » reprend les matières et les options
     d'une classe existante (les modèles de `resources/classes.xml` ne servent plus à la création
     d'une classe ; le fichier reste utilisé par les ECTS).
@@ -1045,10 +1046,49 @@ grise). Chacune existe en clair et en sombre.
 Migration `0040_user_palette` : liste des choix de `User.css` seulement (aucun SQL). Tests :
 `tests/test_profil.py` (`ThemeTests`).
 
+## 32. Nom des matières : un seul nom, affiché selon sa casse
+
+Le champ « Nom complet » ajouté au lot 5 (section 23, retouches) est retiré : il n'était lu que
+par une partie des pages (les autres, le SQL brut, les PDF lisaient `nom`), et le nom de la
+matière sert aussi d'identifiant (regroupement des heures du décompte, du récapitulatif et des
+ramassages sur le nom en minuscules, toutes durées et langues confondues), ce qu'un second nom
+propre à chaque matière ne pouvait pas suivre.
+
+- **Formulaire des matières** (`MatiereForm`) : un seul champ « Nom », 30 caractères au lieu de 20
+  (migration `0041_matiere_nom_30`). Comme dans la version d'origine, l'enregistrement écrit dans
+  `nomcomplet` le libellé technique `str(matiere)` (« Physique(20min) », tronqué à 30
+  caractères) : la colonne n'est plus affichée, mais reste cohérente pour l'import des comptes
+  (qui la compare au texte du fichier) et la commande `resetmatiere`. `Matiere.__str__` est
+  inchangé (application mobile).
+- **Règle d'affichage** (`accueil.models.matiere.afficher_nom`) : un nom tapé tout en minuscules
+  prend une majuscule à chaque mot (« physique » → « Physique », comme le `|title` d'origine) ; un
+  nom qui contient une majuscule s'affiche tel quel (« SII », « Histoire des Arts », que `|title`
+  changeait en « Sii », « Histoire Des Arts »). Accès : `Matiere.nom_affiche` (objet), filtres
+  `nom_matiere` / `matiere_duree` (objet), `nom_affiche` (texte venu du SQL brut). Tous les
+  `matiere.nom|title`, `.title()` et `{{ matiere }}` d'affichage des gabarits et du Python
+  (pages héritées, agenda, colloscope, notes de l'élève, résultats, profil, menus déroulants,
+  PDF) passent par cette règle.
+- **Identifiants inchangés** : les regroupements (`Lower('matiere__nom')`, `nom__iexact`), tris,
+  recherches et imports gardent le nom lui-même. Là où une requête a mis le nom en minuscules
+  (décompte du colleur, récapitulatif des heures, ramassages et leurs PDF / CSV / Excel),
+  `afficheur_noms()` retrouve le nom tel qu'il a été saisi (une requête par page) avant de lui
+  appliquer la règle. Restent hors règle : l'application mobile (`app_mobile/`,
+  `Note.objects.bilanEleve`) et l'export CSV du colloscope (relu par son import), qui gardent leur
+  texte d'origine.
+- **Données** : aucune modification. Les noms complets déjà saisis (seulement sur des bases de
+  test) sont ignorés ; les matières de démonstration n'en ont plus.
+- **Code supprimé** : `Colleur.objects.listeColleurs` (ancienne recherche de colleurs, plus
+  appelée depuis le lot 5b, dernier lecteur de `nomcomplet` en SQL) et `group_concat` de
+  `accueil/models/classe.py`.
+
+Tests : `tests/test_admin_gestion.py` (`test_nom_affiche`, `test_nom_affiche_dans_les_pages`,
+ajout et modification d'une matière).
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |
 |---|---|---|
+| `0041_matiere_nom_30` | `Matiere.nom` : 30 caractères au lieu de 20 | aucune (colonne élargie ; SQLite recopie la table) |
 | `0040_user_palette` | `User.css` : choix palette + mode (`auto`, `clair`, `sombre` = Ardoise ; `classique-…`) | aucune (liste des choix seulement, pas de SQL) |
 | `0039_colleprevue_fictifs` | `CollePrevue.fictifs` (nombre d'élèves fictifs d'une colle prévue) | aucune (ajout d'une colonne à 0) |
 | `0038_colleur_derniere_matiere` | `Colleur.derniere_matiere` (dernière matière choisie, reprise à la connexion) | aucune (ajout d'une colonne vide) |

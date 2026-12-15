@@ -219,7 +219,7 @@ ENTETES_NOTES = ["Nom", "prénom", "Matière", "classe", "étudiant", "semaine",
 
 def _lignes_notes(notes):
     """Lignes des fichiers de notes (colonnes ENTETES_NOTES, celles du fichier « compta » d'origine)."""
-    return ([note.colleur.user.last_name.upper(), note.colleur.user.first_name.title(), note.matiere.nom.title(), note.classe.nom,
+    return ([note.colleur.user.last_name.upper(), note.colleur.user.first_name.title(), note.matiere.nom_affiche, note.classe.nom,
              "élève fictif" if note.eleve is None else "{} {}".format(note.eleve.user.last_name.upper(), note.eleve.user.first_name.title()),
              note.semaine.numero, note.date_colle.strftime("%d/%m/%Y"), "{}h{:02d}".format(note.heure // 60, note.heure % 60),
              LISTE_NOTES[note.note], note.matiere.temps]

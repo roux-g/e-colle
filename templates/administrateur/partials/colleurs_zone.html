@@ -7,7 +7,7 @@ partials/eleves_zone.html.
 	{% for cle, valeur in filtres.items %}<input type="hidden" name="{{ cle }}" value="{{ valeur }}">{% endfor %}
 	<input type="hidden" name="page" value="{{ page.number }}">
 	<p class="ec-liste-resume">
-		<strong>{{ page.paginator.count }} colleur{{ page.paginator.count|pluralize }}</strong>{% if matiere %} en {{ matiere.nom|title }}{% endif %}{% if classe %} en {{ classe.nom }}{% endif %}{% if page.paginator.num_pages > 1 %} · page {{ page.number }} sur {{ page.paginator.num_pages }}{% endif %}
+		<strong>{{ page.paginator.count }} colleur{{ page.paginator.count|pluralize }}</strong>{% if matiere %} en {{ matiere.nom_affiche }}{% endif %}{% if classe %} en {{ classe.nom }}{% endif %}{% if page.paginator.num_pages > 1 %} · page {{ page.number }} sur {{ page.paginator.num_pages }}{% endif %}
 	</p>
 	{% if colleurs %}
 	<div class="ec-notes-cadre ec-cadre-ajuste">

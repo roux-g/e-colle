@@ -3,7 +3,7 @@
 {% load customfilter %}
 {% block body %}
 {% include "eleve/navdocuments.html" %}
-<table class="accueil"><tr><td>Documents de la classe {{classe}}{% if matiere %} en {{matiere}}{% endif %}</td></tr></table>
+<table class="accueil"><tr><td>Documents de la classe {{classe}}{% if matiere %} en {{ matiere|nom_matiere }}{% endif %}</td></tr></table>
 <form method="POST">
 	{% csrf_token %}
 	<table class="tableausimple">
@@ -23,7 +23,7 @@
 	{% for doc in docs %}
 	<tr>
 		{% if not matiere %}
-		<td style="background-color:{{cour.matiere.couleur}}">{{doc.matiere.nom|title}}</td>
+		<td style="background-color:{{cour.matiere.couleur}}">{{doc.matiere.nom_affiche}}</td>
 		{% endif %}
 		<td>{{doc.titre}}</td>
 		<td>{{doc.detail|linebreaksbr}}</td>

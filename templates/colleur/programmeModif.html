@@ -1,6 +1,6 @@
 {% extends 'colleur/action.html' %}
 {% load static %}
 {% block body %}
-<table class="accueil"><tr><td>Modifier un programme de colle de {{programme.classe}} en {{programme.matiere.nom|title}}</td></tr></table>
+<table class="accueil"><tr><td>Modifier un programme de colle de {{programme.classe}} en {{programme.matiere.nom_affiche}}</td></tr></table>
 {% include "colleur/programmeform.html" %}
 {% endblock %}

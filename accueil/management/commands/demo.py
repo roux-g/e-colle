@@ -25,13 +25,13 @@ MOT_DE_PASSE_DEMO = "demo-ecolle-2026"  # comptes fictifs, base locale uniquemen
 PREMIERE_SEMAINE = date(2026, 9, 14)  # un lundi
 NB_SEMAINES = 30
 
-MATIERES = [  # nom, nom complet, couleur, minutes/élève, lv
-    ("mathématiques", "Mathématiques", "#6A5ACD", 20, 0),
-    ("physique", "Physique-Chimie", "#FF7F50", 20, 0),
-    ("anglais", "Anglais", "#DAA520", 20, 1),
-    ("français", "Français-Philosophie", "#CD5C5C", 20, 0),
+MATIERES = [  # nom, couleur, minutes/élève, lv
+    ("mathématiques", "#6A5ACD", 20, 0),
+    ("physique", "#FF7F50", 20, 0),
+    ("anglais", "#DAA520", 20, 1),
+    ("français", "#CD5C5C", 20, 0),
     # colles individuelles d'une heure : au colloscope, un élève par créneau au lieu d'un groupe
-    ("informatique", "Informatique", "#20B2AA", 60, 0),
+    ("informatique", "#20B2AA", 60, 0),
 ]
 SEULEMENT_EN_MPSI = {"informatique"}
 
@@ -88,8 +88,12 @@ class Command(BaseCommand):
         semaines = [Semaine.objects.create(numero=i + 1, lundi=PREMIERE_SEMAINE + timedelta(weeks=i))
                     for i in range(NB_SEMAINES)]
 
-        matieres = {nom: Matiere.objects.create(nom=nom, nomcomplet=complet, couleur=couleur, temps=temps, lv=lv)
-                    for nom, complet, couleur, temps, lv in MATIERES}
+        matieres = {}
+        for nom, couleur, temps, lv in MATIERES:
+            matiere = Matiere(nom=nom, couleur=couleur, temps=temps, lv=lv)
+            matiere.nomcomplet = str(matiere)  # comme le formulaire de l'administrateur
+            matiere.save()
+            matieres[nom] = matiere
 
         classes = []
         for nom, annee, _ in CLASSES:

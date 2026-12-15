@@ -30,7 +30,7 @@ ignorée sauf la notification) ; sans JavaScript, bouton Enregistrer. Variable :
 					<tr>
 						<th scope="row" class="fw-normal">
 							<span class="fw-semibold">{{ ligne.colleur }}</span>
-							<span class="d-block small text-body-secondary">{% for matiere in ligne.matieres %}{{ matiere.nom|title }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+							<span class="d-block small text-body-secondary">{% for matiere in ligne.matieres %}{{ matiere.nom_affiche }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
 						</th>
 						{% for nom, coche in ligne.coches %}
 						<td class="text-center">

@@ -551,9 +551,9 @@ def rgpd_eleve_pdf(request, eleve_id):
     if eleve.groupe:
         data.append(('Groupe:', eleve.groupe.nom))
     if eleve.lv1:
-        data.append(('LV1:', eleve.lv1.nom.title()))
+        data.append(('LV1:', eleve.lv1.nom_affiche))
     if eleve.lv2:
-        data.append(('LV2', eleve.lv2.nom.title()))
+        data.append(('LV2', eleve.lv2.nom_affiche))
     if eleve.photo:
         image = Image(join(MEDIA_ROOT, str(eleve.photo)))
         image.drawHeight = 80

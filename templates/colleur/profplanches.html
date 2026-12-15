@@ -9,7 +9,7 @@
 <tr><td colspan="2"><input type = "submit", name ="td" value = "Valider"/></td></tr>
 </table>
 </form>
-<table class="accueil"><tr><td>Créneaux de planches en {{matiere}}</td></tr></table>
+<table class="accueil"><tr><td>Créneaux de planches en {{ matiere|nom_matiere }}</td></tr></table>
 {% for classe, planches in classesplanches %}
 <table class="accueil"><tr><td>{{classe}}</td></tr></table>
 <table class="tableausimple">

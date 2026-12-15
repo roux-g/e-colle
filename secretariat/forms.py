@@ -82,7 +82,7 @@ class FiltreResultatsSecretariatForm(FiltreResultatsForm):
 
 def nom_matiere_duree(matiere):
     """« Anglais (LV1, 20 min) » : deux matières de même nom diffèrent par la langue ou la durée."""
-    return "{} ({})".format(matiere.nom.title(), ", ".join((["LV{}".format(matiere.lv)] if matiere.lv else []) + ["{} min".format(matiere.temps)]))
+    return "{} ({})".format(matiere.nom_affiche, ", ".join((["LV{}".format(matiere.lv)] if matiere.lv else []) + ["{} min".format(matiere.temps)]))
 
 class SelectClasseSemaineForm(forms.Form):
     classes = forms.ModelMultipleChoiceField(queryset=Classe.objects.all(),label="classes",widget=forms.CheckboxSelectMultiple,required=True)

@@ -32,6 +32,7 @@ from colleur.prevues import (dupliquer as dupliquer_semaine, semaine_cible, deca
                               memoriser_annulation, annuler_saisie)
 from colleur.declaration import groupes_par_semestre
 from accueil.models import CollePrevue
+from accueil.models.matiere import afficheur_noms
 from colleur.notes import (tableau as tableau_notes, changer_valeur, changer_eleve, changer_eleve_prevue, changer_groupe, changer_semaine,
                            choix_eleves, groupe_de, groupes_de_la_semaine)
 from pdf.pdf import Pdf, creditsects, attestationects, trombinoscopePdf, publipostage
@@ -1063,6 +1064,7 @@ def decompte(request):
     matieres=colleur.matieres.annotate(inom = Lower('nom')).order_by('inom').values_list('inom',flat=True).distinct()
     classes=colleur.classes.all()
     listematieres=[]
+    nom_decompte = afficheur_noms()  # regroupement sur le nom en minuscules, affiché tel que saisi
     lastpkramassage = Ramassage.objects.aggregate(pkmax = Max('pk'))['pkmax']
     if lastpkramassage is None:
         lastpkramassage = 0
@@ -1082,8 +1084,8 @@ def decompte(request):
             if enseignee or total['temps'] or totalramassage['temps']:
                 listeclasses.append((classe,nbcolles,total,totalramassage))
         if listeclasses:
-            listematieres.append((matiere,listeclasses,listemois))
-        listematieres.sort(key=lambda x:x[0])
+            listematieres.append((nom_decompte(matiere),listeclasses,listemois))
+        listematieres.sort(key=lambda x:x[0].lower())
     ramassages = Ramassage.objects.values('pk','moisFin')
     return render(request,"colleur/decompte.html",{'listematieres':listematieres, 'ramassages':ramassages})
 

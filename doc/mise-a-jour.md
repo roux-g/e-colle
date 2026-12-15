@@ -200,8 +200,12 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   colonnes avec valeur par défaut), `0038_colleur_derniere_matiere` (dernière matière choisie par
   un colleur : ajout d'une colonne vide), `0039_colleprevue_fictifs` (nombre d'élèves fictifs d'une
   colle prévue : ajout d'une colonne à 0), `0040_user_palette` (choix de la palette : liste des
-  valeurs permises seulement, aucun changement en base) : aucune perte de données, appliquées par
+  valeurs permises seulement, aucun changement en base), `0041_matiere_nom_30` (nom des matières
+  porté à 30 caractères : colonne élargie) : aucune perte de données, appliquées par
   `python3 manage.py migrate`.
+- Nom des matières (rien à faire sur le serveur) : un nom saisi avec des majuscules s'affiche
+  désormais tel quel (« Histoire des Arts », « SII ») au lieu d'une majuscule à chaque mot
+  (« Histoire Des Arts », « Sii ») ; un nom tout en minuscules s'affiche comme avant.
 - Fichiers statiques : tout est dans `public/` (servi directement par Apache), pas de
   `collectstatic`. Le dossier `public/ckeditor/` a disparu.
 - **Sécurité** (rapport complet : [securite.md](securite.md)) :
@@ -228,8 +232,7 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
 - Correction : page des notes ECTS en erreur ou fausse pour une classe sans matière ECTS.
 - Corrections (rien à faire sur le serveur) : page « planches » du professeur en erreur dès qu'un
   colleur est choisi ; dépôt de copie en erreur pour un devoir sans date limite ; copies corrigées
-  absentes de l'application mobile côté colleur ; recherche de colleurs par nom qui ignorait le
-  filtre de matière ou de classe et les majuscules.
+  absentes de l'application mobile côté colleur.
 - Tests automatisés (`python manage.py test`, dossier `tests/`) : rien à faire sur le serveur.
 - Fondations de la nouvelle interface (rien à faire sur le serveur) : bibliothèque **htmx 2.0.11**
   copiée dans `public/vendor/htmx/` (servie par Apache avec les autres fichiers statiques, pas de
