@@ -1,1 +1,11 @@
-{% comment %}Libellé de la case « détail » : il suit le regroupement (revient « hors bande »).{% endcomment %}<label class="form-check-label" for="recap-detail" id="recap-detail-libelle"{% if oob %} hx-swap-oob="true"{% endif %}>{% if form.cleaned_data.regroupement == 'colleur' %}Détail par matière{% else %}Détail par colleur{% endif %}</label>
+{% comment %}Choix « Détailler par » du récapitulatif (secretariat/heures.py, DETAILS) : le détail par le
+regroupement lui-même (matière par matière, colleur par colleur) est grisé ; le bloc revient « hors
+bande » avec le tableau, puisqu'il dépend du regroupement.{% endcomment %}<fieldset class="ec-bande-champ" id="recap-detail"{% if oob %} hx-swap-oob="true"{% endif %}>
+	<legend>Détailler par</legend>
+	<div class="btn-group btn-group-sm ec-tri" role="group">
+		{% for choix in form.detail %}{% with valeur=choix.data.value %}
+		<input type="radio" class="btn-check" name="detail" id="recap-detail-{{ valeur }}" value="{{ valeur }}" autocomplete="off"{% if valeur == form.cleaned_data.detail %} checked{% endif %}{% if valeur == form.cleaned_data.regroupement %} disabled{% endif %}>
+		<label class="btn btn-outline-secondary" for="recap-detail-{{ valeur }}">{{ choix.choice_label }}</label>
+		{% endwith %}{% endfor %}
+	</div>
+</fieldset>

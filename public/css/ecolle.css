@@ -303,6 +303,8 @@ a { text-underline-offset: .15em; }
 	padding-block: .45rem;
 }
 .ec-brand { display: flex; align-items: center; gap: .6rem; margin-right: 1.25rem; }
+/* texte à côté du logo : remonté d'un cheveu (les minuscules le font paraître plus bas que le logo) */
+.ec-brand-texte { transform: translateY(-.15rem); }
 .ec-brand-nom { font-weight: 700; letter-spacing: -.01em; font-size: 1.1rem; }
 .ec-brand-etab { font-size: .72rem; color: var(--ec-texte-doux); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: .15rem; }
 .ec-logo {
@@ -349,6 +351,10 @@ a { text-underline-offset: .15em; }
 	display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
 	background: var(--ec-accent-doux); color: var(--ec-accent); font-weight: 600; font-size: .8rem;
 }
+/* icône de l'administrateur et du secrétariat : sans la marge des icônes de bouton (.btn .bi) ni le
+   décalage vertical de la police d'icônes, pour être au centre du rond */
+.ec-avatar i.bi { margin-right: 0; line-height: 1; font-size: 1.2em; }
+.ec-avatar i.bi::before { display: block; }
 .ec-matiere {
 	display: inline-flex; align-items: center; gap: .4rem;
 	background: var(--ec-surface-2); color: var(--bs-body-color);

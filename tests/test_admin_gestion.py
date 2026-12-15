@@ -46,6 +46,18 @@ class GestionTests(TestAvecDonnees):
         maths = Matiere.objects.get(nom="mathématiques")
         self.assertNotIn('href="{}"'.format(reverse("suppr_matiere", args=(maths.pk,))), contenu)
 
+    def test_matieres_ordre_alphabetique(self):
+        """Ordre alphabétique sans tenir compte des majuscules ni des accents (en SQL, les noms en
+        majuscules passaient d'abord et « Économie » en dernier), puis langue et durée."""
+        for nom, lv, temps in (("Zoologie", 0, 30), ("Économie", 0, 30), ("SVT", 0, 20), ("Allemand", 2, 20),
+                               ("allemand", 1, 20)):
+            Matiere.objects.create(nom=nom, lv=lv, temps=temps, couleur="#FF6347")
+        lignes = self.client.get(reverse("gestion_matiere")).context["objets"]
+        noms = [(m.nom.lower(), m.lv) for m in lignes]
+        self.assertEqual(noms, sorted(noms, key=lambda n: (n[0].replace("é", "e"), n[1])))
+        self.assertLess(noms.index(("économie", 0)), noms.index(("svt", 0)))
+        self.assertEqual(noms.index(("allemand", 2)), noms.index(("allemand", 1)) + 1)
+
     def test_matiere_ajout_htmx(self):
         reponse = self.post_htmx(reverse("gestion_matiere"), {"nom": "chimie", "lv": 0, "temps": 30,
                                                                "couleur": "#FF6347", "planche": "on"})

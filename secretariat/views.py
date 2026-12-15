@@ -414,7 +414,7 @@ def ajaxcolloscopemulticonfirm(request, id_matiere, id_colleur, id_groupe, id_el
 
 def _options_recapitulatif(request):
     """Options du récapitulatif (période, regroupement, détail) lues dans l'adresse ; à défaut, les
-    derniers choix (gardés en session), sinon toute l'année, par matière, avec le détail. Une
+    derniers choix (gardés en session), sinon toute l'année, par matière, détaillé par colleur. Une
     option invalide (adresse modifiée à la main) est remplacée par sa valeur par défaut.
     Renvoie (formulaire, récapitulatif, début, fin, paramètres pour les liens d'export)."""
     donnees = request.GET
@@ -432,7 +432,7 @@ def _options_recapitulatif(request):
         form.is_valid()
     donnees = form.cleaned_data
     options = {'du': donnees['du'], 'au': donnees['au'], 'regroupement': donnees['regroupement'],
-               'detail': 'true' if donnees['detail'] else 'false'}
+               'detail': donnees['detail']}
     request.session['recapitulatif'] = options
     recap = calcul_heures.recapitulatif(donnees['debut'], donnees['fin'], donnees['regroupement'], donnees['detail'])
     return form, recap, donnees['debut'], donnees['fin'], urlencode(options)
@@ -442,7 +442,8 @@ def _options_recapitulatif(request):
 def recapitulatif(request):
     """Récapitulatif des heures de colle (secretariat/heures.py) : bandeau des options (période,
     regroupement, détail, exports) et tableau. Formulaire en GET ; htmx : seul le tableau est
-    rechargé, avec les liens d'export et le libellé de la case « détail » « hors bande »."""
+    rechargé, avec les liens d'export et le choix « Détailler par » (qui dépend du regroupement)
+    « hors bande »."""
     form, recap, debut, fin, parametres = _options_recapitulatif(request)
     premier, dernier = form.mois[0][0], form.mois[-1][0]
     contexte = {
@@ -450,8 +451,11 @@ def recapitulatif(request):
         'toute_annee': form.cleaned_data['du'] == premier and form.cleaned_data['au'] == dernier,
         'partiel': est_htmx(request) and not request.headers.get('HX-History-Restore-Request'),
     }
-    return rendre(request, 'secretariat/recapitulatif.html', contexte,
-                  fragment='secretariat/partials/recapitulatif_tableau.html')
+    reponse = rendre(request, 'secretariat/recapitulatif.html', contexte,
+                     fragment='secretariat/partials/recapitulatif_tableau.html')
+    if contexte['partiel']:  # adresse de l'historique : les options appliquées (détail corrigé…)
+        reponse['HX-Push-Url'] = "{}?{}".format(reverse('recapitulatif'), parametres)
+    return reponse
 
 
 @user_passes_test(is_secret, login_url='login_secret')

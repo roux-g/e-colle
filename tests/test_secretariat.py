@@ -60,12 +60,15 @@ class RecapitulatifTests(TestAvecDonnees):
         attendu = minutes_par_categorie(date_colle__range=(debut, fin))
         self.assertTrue(attendu)
         for regroupement in (heures.PAR_MATIERE, heures.PAR_CLASSE, heures.PAR_COLLEUR):
-            for detail in (True, False):
+            for detail, _ in heures.DETAILS:
+                if detail == regroupement:
+                    continue
                 recap = heures.recapitulatif(debut, fin, regroupement, detail)
+                self.assertEqual(recap.detail, detail)
                 obtenu = {(c.annee, c.tranche): m for c, m in zip(recap.categories, recap.total) if m}
                 self.assertEqual(obtenu, dict(attendu), (regroupement, detail))
                 for groupe in recap.groupes:
-                    if detail:  # le total d'un groupe est la somme de ses lignes
+                    if recap.detaille:  # le total d'un groupe est la somme de ses lignes
                         self.assertEqual(groupe.total, [sum(l.minutes[i] for l in groupe.lignes) for i in range(len(recap.categories))])
                     else:
                         self.assertEqual(groupe.lignes, [])
@@ -73,36 +76,76 @@ class RecapitulatifTests(TestAvecDonnees):
 
     def test_total_d_une_matiere(self):
         debut, fin = self.mois[0][2], self.mois[-1][3]
-        recap = heures.recapitulatif(debut, fin, heures.PAR_MATIERE, True)
+        recap = heures.recapitulatif(debut, fin, heures.PAR_MATIERE, heures.PAR_COLLEUR)
         maths = next(g for g in recap.groupes if g.libelle == "Mathématiques")
         attendu = minutes_par_categorie(date_colle__range=(debut, fin), matiere__nom__iexact="mathématiques")
         self.assertEqual({(c.annee, c.tranche): m for c, m in zip(recap.categories, maths.total) if m}, dict(attendu))
 
     def test_page_par_defaut(self):
-        """Toute l'année, par matière, avec le détail : lignes « Total … » et « Total général »."""
+        """Toute l'année, par matière, détaillé par colleur : lignes « Total … » et « Total général ».
+        Le détail par matière, qui n'aurait pas de sens, est grisé."""
         reponse = self.client.get(self.url)
         self.assertPageEntiere(reponse, "Récapitulatif des heures", "Total Mathématiques", "Total général",
-                               "Détail par colleur", "1re année")
+                               "Détailler par", 'id="recap-detail-colleur" value="colleur" autocomplete="off" checked',
+                               'id="recap-detail-matiere" value="matiere" autocomplete="off" disabled', "1re année")
         self.assertTrue(reponse.context["toute_annee"])
         self.assertNotIn("Établissement", reponse.content.decode())  # aucun établissement renseigné
 
     def test_sans_detail(self):
-        reponse = self.client.get(self.url, {"regroupement": "matiere", "detail": ["false"]})
+        reponse = self.client.get(self.url, {"regroupement": "matiere", "detail": "rien"})
         contenu = reponse.content.decode()
         self.assertNotIn("Total Mathématiques", contenu)
         self.assertIn("Mathématiques", contenu)
         self.assertIn("Total général", contenu)
-        self.assertNotIn('name="detail" value="true" id="recap-detail" checked', contenu)
+        self.assertIn('id="recap-detail-rien" value="rien" autocomplete="off" checked', contenu)
 
-    def test_case_detail_cochee(self):
-        """La case est précédée d'un champ caché « false » : cochée, c'est sa valeur qui compte."""
+    def test_anciennes_adresses(self):
+        """Ancienne case « Détail » (champ caché « false » suivi de la case) : cochée, détail par
+        défaut du regroupement ; décochée, aucun détail."""
         reponse = self.client.get(self.url, {"regroupement": "classe", "detail": ["false", "true"]})
-        self.assertTrue(reponse.context["recap"].detail)
+        self.assertEqual(reponse.context["recap"].detail, heures.PAR_COLLEUR)
         self.assertContains(reponse, "Total MPSI")
+        reponse = self.client.get(self.url, {"regroupement": "colleur", "detail": "true"})
+        self.assertEqual(reponse.context["recap"].detail, heures.PAR_MATIERE)
+        reponse = self.client.get(self.url, {"regroupement": "classe", "detail": "false"})
+        self.assertEqual(reponse.context["recap"].detail, heures.SANS_DETAIL)
 
     def test_regroupement_par_colleur(self):
-        reponse = self.get_htmx(self.url, {"regroupement": "colleur", "detail": "true"})
-        self.assertFragment(reponse, "Total MARTIN Pierre", "Détail par matière", 'id="recap-exports"', "hx-swap-oob")
+        """Détail par colleur demandé avec le regroupement par colleur (on vient de changer de
+        regroupement) : il passe au détail par matière, et le choix revient hors bande."""
+        reponse = self.get_htmx(self.url, {"regroupement": "colleur", "detail": "colleur"})
+        self.assertEqual(reponse.context["recap"].detail, heures.PAR_MATIERE)
+        self.assertFragment(reponse, "Total MARTIN Pierre", 'id="recap-exports"', "hx-swap-oob",
+                            'id="recap-detail-matiere" value="matiere" autocomplete="off" checked',
+                            'id="recap-detail-colleur" value="colleur" autocomplete="off" disabled')
+        # et inversement, en revenant au regroupement par matière
+        reponse = self.get_htmx(self.url, {"regroupement": "matiere", "detail": "matiere"})
+        self.assertEqual(reponse.context["recap"].detail, heures.PAR_COLLEUR)
+        self.assertIn("regroupement=matiere&detail=colleur", reponse["HX-Push-Url"])  # historique corrigé
+
+    def test_classe_detaillee_par_matiere(self):
+        """Regroupement par classe, détail par matière : une ligne par matière (tous colleurs
+        confondus), sans colonnes sur le colleur."""
+        debut, fin = self.mois[0][2], self.mois[-1][3]
+        recap = heures.recapitulatif(debut, fin, heures.PAR_CLASSE, heures.PAR_MATIERE)
+        self.assertEqual(recap.colonnes_ligne, ["Matière"])
+        mpsi = Classe.objects.get(nom="MPSI")
+        groupe = next(g for g in recap.groupes if g.libelle == "MPSI")
+        matieres = [ligne.cellules[0].texte for ligne in groupe.lignes]
+        self.assertEqual(len(matieres), len(set(matieres)))  # une seule ligne par matière
+        noms = {n.lower() for n in Note.objects.filter(classe=mpsi).values_list("matiere__nom", flat=True)}
+        self.assertEqual(len(matieres), len(noms))
+        for ligne in groupe.lignes:
+            attendu = minutes_par_categorie(date_colle__range=(debut, fin), classe=mpsi,
+                                            matiere__nom__iexact=ligne.cellules[0].texte)
+            self.assertEqual({(c.annee, c.tranche): m for c, m in zip(recap.categories, ligne.minutes) if m}, dict(attendu))
+        reponse = self.client.get(self.url, {"regroupement": "classe", "detail": "matiere"})
+        self.assertContains(reponse, "Total MPSI")
+        self.assertNotContains(reponse, '<th scope="col">Colleur</th>')
+        lignes = lignes_csv(self.client.get(reverse("recapitulatif_export", args=["csv"]),
+                                            {"regroupement": "classe", "detail": "matiere"}))
+        self.assertEqual(lignes[0][:2], ["Classe", "Matière"])
+        self.assertFalse(lignes[0][2].startswith("Grade"))
 
     def test_colonne_etablissement(self):
         """Montrée seulement si les colleurs comptés ont au moins deux établissements différents."""
@@ -127,10 +170,17 @@ class RecapitulatifTests(TestAvecDonnees):
         self.assertEqual(sum(recap.total), sum(minutes_par_categorie(date_colle__range=(debut, fin)).values()))
 
     def test_options_memorisees_et_invalides(self):
-        self.client.get(self.url, {"regroupement": "classe", "detail": "false"})
+        self.client.get(self.url, {"regroupement": "classe", "detail": "matiere"})
         reponse = self.client.get(self.url)
         self.assertEqual(reponse.context["recap"].regroupement, "classe")
-        self.assertFalse(reponse.context["recap"].detail)
+        self.assertEqual(reponse.context["recap"].detail, "matiere")
+        # options gardées en session par l'ancienne version (case « Détail »)
+        session = self.client.session
+        session["recapitulatif"] = {"regroupement": "classe", "detail": "false"}
+        session.save()
+        self.assertFalse(self.client.get(self.url).context["recap"].detaille)
+        reponse = self.client.get(self.url, {"regroupement": "colleur", "detail": "nimporte"})
+        self.assertEqual(reponse.context["recap"].detail, "matiere")
         reponse = self.client.get(self.url, {"du": "2099-01", "regroupement": "nimporte"})
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(reponse.context["recap"].regroupement, "matiere")
@@ -138,8 +188,8 @@ class RecapitulatifTests(TestAvecDonnees):
     def test_export_csv_avec_detail(self):
         """Colonnes « Total <catégorie> » : sur la première ligne du groupe seulement ; heures en
         nombres décimaux ; dernière ligne « Total général »."""
-        reponse = self.client.get(reverse("recapitulatif_export", args=["csv"]), {"regroupement": "matiere", "detail": "true"})
-        self.assertIn("recapitulatif_matiere", reponse["Content-Disposition"])
+        reponse = self.client.get(reverse("recapitulatif_export", args=["csv"]), {"regroupement": "matiere", "detail": "colleur"})
+        self.assertIn("recapitulatif_matiere_par_colleur_", reponse["Content-Disposition"])
         contenu = lignes_csv(reponse)
         entetes = contenu[0]
         self.assertEqual(entetes[:3], ["Matière", "Grade", "Colleur"])
@@ -156,7 +206,7 @@ class RecapitulatifTests(TestAvecDonnees):
                     self.assertRegex(valeur, r"^\d+,\d\d$")
 
     def test_export_excel(self):
-        page = classeur(self.client.get(reverse("recapitulatif_export", args=["xlsx"]), {"regroupement": "matiere", "detail": "true"}))
+        page = classeur(self.client.get(reverse("recapitulatif_export", args=["xlsx"]), {"regroupement": "matiere", "detail": "colleur"}))
         fusions = [str(f) for f in page.merged_cells.ranges]
         self.assertTrue(any(f.startswith("A") for f in fusions))  # matière fusionnée sur ses lignes
         self.assertTrue(any(not f.startswith("A") for f in fusions))  # colonnes « Total … » aussi
@@ -165,7 +215,7 @@ class RecapitulatifTests(TestAvecDonnees):
         self.assertTrue(page.cell(derniere, 1).font.bold)
         self.assertIsInstance(page.cell(derniere, 4).value, (int, float))  # nombre, pas texte
         # sans le détail : une ligne par matière, pas de colonnes « Total … » ni de fusion
-        page = classeur(self.client.get(reverse("recapitulatif_export", args=["xlsx"]), {"regroupement": "matiere", "detail": "false"}))
+        page = classeur(self.client.get(reverse("recapitulatif_export", args=["xlsx"]), {"regroupement": "matiere", "detail": "rien"}))
         self.assertFalse(page.merged_cells.ranges)
         self.assertFalse(any(str(c.value).startswith("Total") for c in page[1]))
         nb_matieres = len({n.lower() for n in Note.objects.values_list("matiere__nom", flat=True)})

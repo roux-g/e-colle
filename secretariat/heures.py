@@ -8,9 +8,17 @@ effectif : 1re année de moins de 20 élèves, de 20 à 35, de plus de 35, idem 
 ces heures sont payées différemment : on ne les additionne jamais d'une catégorie à l'autre.
 
 Trois regroupements : par matière (matières de même nom confondues, comme dans la version
-d'origine), par classe ou par colleur. Avec le détail, chaque groupe montre une ligne par colleur
-(par matière pour le regroupement par colleur), suivie d'une ligne de total ; sans le détail, il
-ne reste que les totaux, une ligne par groupe. Une ligne « Total général » termine le tableau.
+d'origine), par classe ou par colleur ; chacun peut être détaillé par colleur ou par matière (sauf
+par lui-même) ou pas du tout. Avec un détail, chaque groupe montre ses lignes de détail, suivies
+d'une ligne de total ; sans détail, il ne reste que les totaux, une ligne par groupe. Une ligne
+« Total général » termine le tableau.
+
+Lignes de détail selon le regroupement :
+- matière, détail par colleur : établissement, grade, colleur ;
+- classe, détail par colleur : matière, établissement, grade, colleur (une ligne par colleur et
+  par matière : un colleur de deux matières dans la classe a deux lignes) ;
+- classe, détail par matière : matière (heures de tous les colleurs de la matière) ;
+- colleur, détail par matière : matière.
 """
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -28,6 +36,8 @@ NOMS_MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "
 
 PAR_MATIERE, PAR_CLASSE, PAR_COLLEUR = "matiere", "classe", "colleur"
 REGROUPEMENTS = [(PAR_MATIERE, "Matière"), (PAR_CLASSE, "Classe"), (PAR_COLLEUR, "Colleur")]
+SANS_DETAIL = "rien"
+DETAILS = [(SANS_DETAIL, "Rien"), (PAR_COLLEUR, "Colleur"), (PAR_MATIERE, "Matière")]
 ETABLISSEMENT = "Établissement"
 GRADES = dict(Colleur.LISTE_GRADES)
 INCONNU = "Inconnu"
@@ -99,14 +109,30 @@ def mois_disponibles():
     return liste
 
 
+def detail_par_defaut(regroupement):
+    """Détail proposé d'office : par colleur, sauf pour le regroupement par colleur (par matière)."""
+    return PAR_MATIERE if regroupement == PAR_COLLEUR else PAR_COLLEUR
+
+
+def detail_valable(regroupement, detail):
+    """Détail à appliquer au regroupement. Absent, ou « true » / True (case « Détail » cochée des
+    anciennes adresses et des options gardées en session) : le détail par défaut ; « false » /
+    False : aucun détail. Un détail par le regroupement lui-même (matière par matière) n'a pas de
+    sens : on passe à l'autre, comme le faisait l'ancienne case en changeant de libellé."""
+    if detail in (None, "", True, "true") or detail == regroupement:
+        return detail_par_defaut(regroupement)
+    if detail in (False, "false"):
+        return SANS_DETAIL
+    return detail
+
+
 class FormulaireRecapitulatif(forms.Form):
     """Options du récapitulatif (en GET) : période (mois de début et de fin), regroupement et
-    détail. La case « détail » est précédée dans la page d'un champ caché « false » : décochée,
-    elle envoie donc « false » (et non rien, ce qui ne se distinguerait pas d'un premier affichage)."""
+    détail (« Détailler par » : rien, colleur ou matière ; voir `detail_valable`)."""
     du = forms.ChoiceField(label="Du")
     au = forms.ChoiceField(label="Au")
     regroupement = forms.ChoiceField(label="Regrouper par", choices=REGROUPEMENTS, widget=forms.RadioSelect)
-    detail = forms.BooleanField(label="Détail", required=False)
+    detail = forms.ChoiceField(label="Détailler par", choices=DETAILS, widget=forms.RadioSelect)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -122,12 +148,15 @@ class FormulaireRecapitulatif(forms.Form):
             du, au = sorted([donnees['du'], donnees['au']])  # période saisie à l'envers
             donnees['du'], donnees['au'] = du, au
             donnees['debut'], donnees['fin'] = bornes[du][0], bornes[au][1]
+        if donnees.get('regroupement') and donnees.get('detail'):
+            donnees['detail'] = detail_valable(donnees['regroupement'], donnees['detail'])
         return donnees
 
 
 def options_par_defaut(donnees):
-    """Paramètres complétés : toute l'année, par matière, avec le détail. annee=1 (bouton « Toute
-    l'année » sans JavaScript) remplace la période choisie."""
+    """Paramètres complétés : toute l'année, par matière, détaillé par colleur (détail : voir
+    `detail_valable`). annee=1 (bouton « Toute l'année » sans JavaScript) remplace la période
+    choisie."""
     filtres = donnees.copy()
     mois = mois_disponibles()
     if filtres.pop('annee', None):
@@ -139,8 +168,7 @@ def options_par_defaut(donnees):
         filtres['au'] = mois[-1][0]
     if not filtres.get('regroupement'):
         filtres['regroupement'] = PAR_MATIERE
-    if 'detail' not in filtres:
-        filtres['detail'] = 'true'
+    filtres['detail'] = detail_valable(filtres['regroupement'], filtres.get('detail'))
     return filtres, mois
 
 
@@ -175,12 +203,16 @@ class Groupe:
 @dataclass
 class Recapitulatif:
     regroupement: str
-    detail: bool
+    detail: str             # SANS_DETAIL, PAR_COLLEUR ou PAR_MATIERE
     categories: list
     colonnes_groupe: list   # en-têtes des colonnes du groupe
     colonnes_ligne: list    # en-têtes des colonnes de détail (vides sans le détail)
     groupes: list
     total: list
+
+    @property
+    def detaille(self):
+        return self.detail != SANS_DETAIL
 
     @property
     def nb_colonnes_texte(self):
@@ -212,10 +244,11 @@ def _fusionner(lignes, nb):
             i = k
 
 
-def recapitulatif(debut, fin, regroupement=PAR_MATIERE, detail=True):
+def recapitulatif(debut, fin, regroupement=PAR_MATIERE, detail=None):
     """Heures de colle des notes datées du `debut` au `fin` (inclus), en minutes, regroupées selon
-    `regroupement` (PAR_MATIERE, PAR_CLASSE, PAR_COLLEUR). La colonne Établissement n'est
-    montrée que si les colleurs comptés en ont au moins deux différents."""
+    `regroupement` (PAR_MATIERE, PAR_CLASSE, PAR_COLLEUR) et détaillées selon `detail`
+    (SANS_DETAIL, PAR_COLLEUR, PAR_MATIERE ; voir `detail_valable`). La colonne Établissement
+    n'est montrée que si les colleurs comptés en ont au moins deux différents."""
     categories_classe, categories = categories_des_classes()
     rang = {categorie: i for i, categorie in enumerate(categories)}
     vide = lambda: [0] * len(categories)
@@ -242,11 +275,15 @@ def recapitulatif(debut, fin, regroupement=PAR_MATIERE, detail=True):
     # clé de groupe, cellules du groupe, ordre ; clé de ligne, cellules de ligne, ordre
     if regroupement == PAR_CLASSE:
         colonnes_groupe = ["Classe"]
-        colonnes_ligne = ["Matière", ETABLISSEMENT, "Grade", "Colleur"]
         cle_groupe = lambda n: n['classe_id']
         cellules_groupe = lambda n: [n['classe__nom']]
         ordre_groupe = lambda n: (n['classe__annee'], _ordre_nom(n['classe__nom']))
-        cellules_ligne = lambda n: [nom_matiere(n['nom_matiere']), etablissement(n), grade(n), colleur(n)]
+        if detail_valable(regroupement, detail) == PAR_MATIERE:
+            colonnes_ligne = ["Matière"]
+            cellules_ligne = lambda n: [nom_matiere(n['nom_matiere'])]
+        else:
+            colonnes_ligne = ["Matière", ETABLISSEMENT, "Grade", "Colleur"]
+            cellules_ligne = lambda n: [nom_matiere(n['nom_matiere']), etablissement(n), grade(n), colleur(n)]
     elif regroupement == PAR_COLLEUR:
         colonnes_groupe = ["Colleur", ETABLISSEMENT, "Grade"]
         colonnes_ligne = ["Matière"]
@@ -262,8 +299,12 @@ def recapitulatif(debut, fin, regroupement=PAR_MATIERE, detail=True):
         cellules_groupe = lambda n: [nom_matiere(n['nom_matiere'])]
         ordre_groupe = lambda n: (n['nom_matiere'],)
         cellules_ligne = lambda n: [etablissement(n), grade(n), colleur(n)]
+    detail = detail_valable(regroupement, detail)
     # ordre des lignes : celui des cellules (établissement inconnu en dernier), puis le colleur
-    ordre_ligne = lambda n: tuple((texte == INCONNU, texte.lower()) for texte in cellules_ligne(n)) + (n['colleur_id'],)
+    # pour un détail par colleur (deux homonymes restent sur deux lignes)
+    par_colleur = detail == PAR_COLLEUR
+    ordre_ligne = lambda n: (tuple((texte == INCONNU, texte.lower()) for texte in cellules_ligne(n))
+                             + ((n['colleur_id'],) if par_colleur else ()))
 
     groupes, ordres, lignes_par_groupe = {}, {}, {}
     for n in notes:
@@ -301,12 +342,13 @@ def recapitulatif(debut, fin, regroupement=PAR_MATIERE, detail=True):
     liste = []
     for cle in sorted(groupes, key=lambda c: ordres[c]):
         groupe = groupes[cle]
-        if detail:
+        if detail != SANS_DETAIL:
             groupe.lignes = [lignes_par_groupe[cle][c] for c in sorted(lignes_par_groupe[cle])]
             _fusionner(groupe.lignes, len(colonnes_ligne) - 1)
         liste.append(groupe)
     total = [sum(g.total[i] for g in liste) for i in range(len(categories))]
-    return Recapitulatif(regroupement, detail, categories, colonnes_groupe, colonnes_ligne if detail else [],
+    return Recapitulatif(regroupement, detail, categories, colonnes_groupe,
+                         colonnes_ligne if detail != SANS_DETAIL else [],
                          liste, total)
 
 
@@ -328,12 +370,12 @@ def lignes_export(recap):
     Sans le détail : une ligne par groupe. Dans les deux cas, une ligne « Total général »."""
     categories = [c.libelle for c in recap.categories]
     entetes = list(recap.colonnes_groupe) + list(recap.colonnes_ligne) + categories
-    if recap.detail:
+    if recap.detaille:
         entetes += ["Total {}".format(c) for c in categories]
     lignes, fusions = [], []
     nb_groupe, nb_texte = len(recap.colonnes_groupe), recap.nb_colonnes_texte
     for groupe in recap.groupes:
-        if not recap.detail:
+        if not recap.detaille:
             lignes.append(list(groupe.cellules) + [heures(m) for m in groupe.total])
             continue
         premiere = len(lignes)
@@ -345,7 +387,7 @@ def lignes_export(recap):
             fusions += [(premiere, j, len(groupe.lignes)) for j in range(nb_groupe)]
             fusions += [(premiere, nb_texte + len(categories) + j, len(groupe.lignes)) for j in range(len(categories))]
     total = ["Total général"] + [None] * (nb_texte - 1) + [heures(m) for m in recap.total]
-    if recap.detail:
+    if recap.detaille:
         total += [None] * len(categories)
     lignes.append(total)
     return entetes, lignes, fusions, {len(lignes) - 1}
@@ -354,7 +396,8 @@ def lignes_export(recap):
 def exporter(format_, recap, debut, fin):
     """Fichier CSV ou Excel du récapitulatif affiché (accueil/exports.py)."""
     entetes, lignes, fusions, gras = lignes_export(recap)
-    nom = nom_de_fichier("recapitulatif", recap.regroupement, debut.strftime("%Y-%m"), fin.strftime("%Y-%m"),
+    morceaux = [recap.regroupement] + (["par", recap.detail] if recap.detaille else [])
+    nom = nom_de_fichier("recapitulatif", *morceaux, debut.strftime("%Y-%m"), fin.strftime("%Y-%m"),
                          extension=format_)
     if format_ == "xlsx":
         premiere_heure = recap.nb_colonnes_texte

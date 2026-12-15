@@ -683,7 +683,8 @@ les professeurs) ; colloscopes (lots 4a et 4b). Aucune donnée ni migration modi
 - **Récapitulatif des heures** (`secretariat/heures.py`, `secretariat/recapitulatif.html`) : bandeau
   d'options en GET avec htmx (période en mois avec « Toute l'année », regroupement par matière,
   classe ou colleur, case « Détail par colleur » — « par matière » dans le regroupement par
-  colleur —, exports Excel et CSV), options retenues en session. Les heures restent réparties par
+  colleur —, exports Excel et CSV), options retenues en session. La case est devenue ensuite un
+  choix « Détailler par » (section 33). Les heures restent réparties par
   catégorie de classe (année et effectif), payées différemment : jamais additionnées d'une
   catégorie à l'autre. Avec le détail, chaque groupe se termine par une ligne « Total … » (en
   gras) ; sans le détail, il ne reste qu'une ligne par groupe ; ligne « Total général » à la fin.
@@ -1103,6 +1104,34 @@ de même nom (casse ignorée) sont regroupées dans les heures :
   `data-ec-infobulle` des résultats déplacé de `resultats.js` vers `ecolle.js` (section 14), pour
   toutes les pages.
   Tests : `test_noms_proches_signales`, `test_suggestions_du_nom`.
+
+## 33. Retouches : barre du haut, ordre des matières, détail du récapitulatif
+
+Aucune donnée ni migration modifiée.
+
+- **Barre du haut** : l'icône de l'administrateur (roue) et du secrétariat (immeuble) est centrée
+  dans son rond (la règle `.btn .bi` lui ajoutait une marge droite et la police d'icônes la
+  décalait vers le bas : `.ec-avatar i.bi`, `ecolle.css` section 2) ; le texte « e-colle /
+  établissement » à côté du logo est remonté de 0,15 rem (`.ec-brand-texte`).
+- **Page « Matières » de l'administrateur** : ordre alphabétique sans tenir compte des majuscules
+  ni des accents (`unidecode(nom).casefold()`), puis langue et durée (`GestionMatieres.objets`).
+  L'ordre SQL d'origine plaçait les noms à majuscule (« S.V.T. ») avant ceux en minuscules
+  (« anglais », affiché « Anglais ») et « Économie » après « zoologie ».
+- **Récapitulatif du secrétariat** : la case « Détail par colleur / par matière » devient un choix
+  « Détailler par » [Rien / Colleur / Matière], présenté comme « Regrouper par ». Le détail par le
+  regroupement lui-même (matière par matière, colleur par colleur) est grisé ; en changeant de
+  regroupement, un détail devenu impossible passe à l'autre (`heures.detail_valable`), et le bloc
+  revient « hors bande » avec le tableau ; l'adresse mise dans l'historique est celle des options
+  appliquées (`HX-Push-Url`). Nouvelle vue : **classe détaillée par matière** (une ligne par
+  matière, tous colleurs confondus, matières de même nom réunies comme ailleurs). Les autres
+  combinaisons sont celles d'avant (classe par colleur : une ligne par colleur et par matière).
+  Paramètre `detail` : `rien`, `colleur` ou `matiere` ; les anciennes valeurs `true` / `false`
+  (favoris, options gardées en session) restent comprises. Nom des fichiers exportés :
+  `recapitulatif_<regroupement>_par_<détail>_…`.
+
+Tests : `tests/test_admin_gestion.py` (`test_matieres_ordre_alphabetique`),
+`tests/test_secretariat.py` (`test_anciennes_adresses`, `test_classe_detaillee_par_matiere`,
+regroupement par colleur, options mémorisées).
 
 ## Migrations ajoutées
 

@@ -21,6 +21,7 @@ from django.db.models import Count, Prefetch, ProtectedError
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.formats import date_format
+from unidecode import unidecode
 
 from accueil.htmx import est_htmx, rendre
 from accueil.models import Classe, Config, Eleve, Etablissement, Groupe, JourFerie, Matiere, Semaine
@@ -197,8 +198,11 @@ class GestionMatieres(Gestion):
     liste = 'administrateur/partials/matiere_liste.html'
 
     def objets(self):
-        return Matiere.objects.annotate(nb_classes=Count('matieresclasse', distinct=True),
-                                        nb_colleurs=Count('colleur', distinct=True)).order_by('nom', 'lv', 'temps')
+        """Ordre alphabétique sans tenir compte des majuscules ni des accents (en SQL, « S.V.T. »
+        passerait avant « anglais » et « Économie » après « zoologie »), puis langue et durée."""
+        matieres = Matiere.objects.annotate(nb_classes=Count('matieresclasse', distinct=True),
+                                            nb_colleurs=Count('colleur', distinct=True))
+        return sorted(matieres, key=lambda m: (unidecode(m.nom).casefold(), m.lv, m.temps, m.pk))
 
     def libelle(self, objet):
         return libelle_matiere(objet)

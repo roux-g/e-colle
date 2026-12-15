@@ -3,7 +3,7 @@
 {% comment %}
 Récapitulatif des heures de colle (secretariat.views.recapitulatif, calcul : secretariat/heures.py).
 Bandeau des options en GET (période, regroupement, détail, exports) : chaque changement recharge le
-tableau (#recap-zone) par htmx ; les liens d'export et le libellé de la case « détail » reviennent
+tableau (#recap-zone) par htmx ; les liens d'export et le choix « Détailler par » reviennent
 « hors bande » avec le tableau. « Toute l'année » : periode.js (sans JavaScript : bouton annee=1).
 {% endcomment %}
 {% block title %}Récapitulatif des heures · e-colle{% endblock %}
@@ -46,13 +46,7 @@ tableau (#recap-zone) par htmx ; les liens d'export et le libellé de la case «
 				{% endfor %}
 			</div>
 		</fieldset>
-		<div class="ec-bande-champ">
-			<input type="hidden" name="detail" value="false">
-			<div class="form-check form-switch mb-1">
-				<input class="form-check-input" type="checkbox" role="switch" name="detail" value="true" id="recap-detail"{% if form.cleaned_data.detail %} checked{% endif %}>
-				{% include 'secretariat/partials/recapitulatif_detail.html' %}
-			</div>
-		</div>
+		{% include 'secretariat/partials/recapitulatif_detail.html' %}
 		<button type="submit" class="btn btn-sm btn-primary" data-ec-sans-js>Afficher</button>
 		{% include 'secretariat/partials/recapitulatif_exports.html' %}
 	</div>

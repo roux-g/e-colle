@@ -207,7 +207,8 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   désormais tel quel (« Histoire des Arts », « SII ») au lieu d'une majuscule à chaque mot
   (« Histoire Des Arts », « Sii ») ; un nom tout en minuscules s'affiche comme avant. La page
   « Matières » de l'administrateur propose les noms existants à la saisie et signale par une icône
-  deux noms presque identiques (probable faute de frappe).
+  deux noms presque identiques (probable faute de frappe). Elle les classe par ordre
+  alphabétique sans tenir compte des majuscules ni des accents.
 - Fichiers statiques : tout est dans `public/` (servi directement par Apache), pas de
   `collectstatic`. Le dossier `public/ckeditor/` a disparu.
 - **Sécurité** (rapport complet : [securite.md](securite.md)) :
@@ -312,8 +313,9 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   changer un élève de classe le retire aussi de son groupe du second semestre ; le secrétariat ne
   peut plus modifier ni supprimer les informations d'accueil de l'administrateur (ni l'inverse).
 - **Secrétariat** (rien à faire sur le serveur, données inchangées) : récapitulatif des heures
-  regroupable par matière, classe ou colleur, avec lignes de total par catégorie et exports Excel /
-  CSV ; page des ramassages réorganisée (fichiers PDF, CSV et Excel pour chaque présentation, CSV
+  regroupable par matière, classe ou colleur et détaillable par colleur ou par matière (dont le
+  détail des heures d'une classe par matière), avec lignes de total par catégorie et exports
+  Excel / CSV ; page des ramassages réorganisée (fichiers PDF, CSV et Excel pour chaque présentation, CSV
   et Excel par colleur nouveaux), suppression limitée au dernier ramassage ; notes par colleur
   filtrables par période, avec exports. Les anciennes adresses des fichiers de ramassage
   redirigent vers les nouvelles.

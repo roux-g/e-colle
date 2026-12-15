@@ -1,7 +1,7 @@
 {% load customfilter %}{% comment %}
-Tableau du récapitulatif (contenu de #recap-zone ; secretariat/heures.py). Avec le détail : une
-ligne par colleur (par matière pour le regroupement par colleur), cases du groupe fusionnées, puis
-une ligne « Total … » ; sans le détail : une ligne par groupe. Les heures de catégories différentes
+Tableau du récapitulatif (contenu de #recap-zone ; secretariat/heures.py). Avec un détail : ses
+lignes (par colleur ou par matière), cases du groupe fusionnées, puis une ligne « Total … » ; sans
+détail : une ligne par groupe. Les heures de catégories différentes
 ne s'additionnent pas (paiements différents) : pas de colonne de total.
 {% endcomment %}<p class="ec-resultats-resume">
 	<strong>Du {{ debut|date:"j F Y" }} au {{ fin|date:"j F Y" }}</strong>
@@ -21,7 +21,7 @@ ne s'additionnent pas (paiements différents) : pas de colonne de total.
 		</thead>
 		{% for groupe in recap.groupes %}
 		<tbody class="ec-recap-groupe">
-			{% if recap.detail %}
+			{% if recap.detaille %}
 			{% for ligne in groupe.lignes %}
 			<tr>
 				{% if forloop.first %}{% for texte in groupe.cellules %}
