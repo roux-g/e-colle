@@ -1032,6 +1032,16 @@ grise). Chacune existe en clair et en sombre.
   remplis de la couleur d'accent au survol et à l'état actif (et, en Ardoise clair, contour et
   texte bleu ardoise au repos).
 
+- **Retouches suivantes** : palette classique claire passée du bleu vif (`#3b5bdb`) au bleu
+  marine `#0f099f`, aussi pour les icônes de la barre de navigation (`--ec-nav-icone`) ; boutons à
+  contour gris au repos (`--ec-contour-gris`, `--ec-contour-gris-texte`) en bleu clair en Ardoise
+  sombre, d'un gris plus clair en Classique sombre ; tableaux à lignes alternées détachés du fond
+  par une ombre, en clair seulement (`.ec-cadre-alterne` sur le cadre du tableau des notes et des
+  résultats, `<table class="tableausimple ec-alterne">` pour les anciens tableaux du décompte et
+  des élèves du colleur) ; composants que Bootstrap colore en bleu vif sans passer par
+  `--bs-primary` (cases à cocher, `.btn-outline-primary`, pagination, liste active) ramenés à la
+  couleur d'accent, avec une coche foncée en sombre.
+
 Migration `0040_user_palette` : liste des choix de `User.css` seulement (aucun SQL). Tests :
 `tests/test_profil.py` (`ThemeTests`).
 

@@ -5,7 +5,7 @@
 <table class="accueil"><tr><td>Décompte</td></tr></table>
 {% for matiere,listeclasses,listemois in listematieres %}
 <table class="accueil"><tr><td>{{matiere|title}} (heures effectuées/heures ramassées)</td></tr></table>
-<table class="tableausimple">
+<table class="tableausimple ec-alterne">{# lignes alternées : cadre ombré (ecolle.css 3.j) #}
 	<tr class="entete">
 		<td>Classe</td>
 	{% for mois in listemois %}

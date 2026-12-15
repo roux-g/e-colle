@@ -26,7 +26,7 @@ les options de la marge étant repliées.
 <p class="ec-resultats-resume small text-body-secondary d-md-none">{% if semin and semax %}Semaines {{ semin.numero }} à {{ semax.numero }}{% else %}Toute l'année{% endif %} · {{ resultats.lignes|length }} élève{{ resultats.lignes|length|pluralize }} · {{ resultats.nb_notes }} note{{ resultats.nb_notes|pluralize }}</p>
 {% endif %}
 {% if resultats.lignes %}
-<div class="ec-notes-cadre ec-cadre-ajuste ec-resultats-cadre">
+<div class="ec-notes-cadre ec-cadre-ajuste ec-resultats-cadre ec-cadre-alterne">
 	<table class="table table-sm align-middle mb-0 ec-tableau-notes ec-tableau-resultats">
 		<thead>
 			<tr>

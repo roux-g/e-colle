@@ -21,14 +21,18 @@
      --ec-fond, --ec-surface, --ec-surface-2, --ec-bordure : fonds et cadres ;
      --ec-entete-fond / -texte : en-têtes des tableaux et des cartes ;
      --ec-titre-couleur, --ec-bloc-titre, --ec-compteur : titres de page, titres de blocs
-       (.ec-bloc-titre), flèches ▲▼ des compteurs. */
+       (.ec-bloc-titre), flèches ▲▼ des compteurs ;
+     --ec-nav-icone : icônes des rubriques de la barre de navigation ;
+     --ec-contour-gris / --ec-contour-gris-texte : boutons à contour gris (.btn-outline-secondary) au repos ;
+     --ec-cadre-alterne-bordure / --ec-cadre-alterne-ombre : cadre des tableaux à lignes alternées
+       (.ec-cadre-alterne). */
 
 :root,
 [data-bs-theme="light"] {
-	--ec-accent: #3b5bdb;
-	--ec-accent-rgb: 59, 91, 219;
-	--ec-accent-fort: #2f4ac0;
-	--ec-accent-doux: #edf2ff;
+	--ec-accent: #0f099f;
+	--ec-accent-rgb: 15, 9, 159;
+	--ec-accent-fort: #0b0780;
+	--ec-accent-doux: #ecebfa;
 	--ec-fond: #f5f6fa;
 	--ec-surface: #ffffff;
 	--ec-surface-2: #f8f9fc;
@@ -36,7 +40,7 @@
 	--ec-texte-doux: #5c6370;
 	--ec-entete-fond: #eef1f8;
 	--ec-entete-texte: #2b3242;
-	--ec-survol: rgba(59, 91, 219, .05);
+	--ec-survol: rgba(15, 9, 159, .05);
 	--ec-ombre: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
 	--ec-ombre-haute: 0 8px 24px rgba(16, 24, 40, .12);
 	--ec-infobulle-fond: #1f2430;
@@ -45,6 +49,11 @@
 	--ec-titre-couleur: var(--bs-body-color);
 	--ec-bloc-titre: var(--ec-texte-doux);
 	--ec-compteur: var(--ec-texte-doux);
+	--ec-nav-icone: var(--ec-accent);
+	--ec-contour-gris: var(--bs-secondary);
+	--ec-contour-gris-texte: var(--bs-secondary);
+	--ec-cadre-alterne-bordure: #d5d9e3;
+	--ec-cadre-alterne-ombre: 0 1px 2px rgba(16, 24, 40, .08), 0 4px 14px rgba(16, 24, 40, .12);
 
 	--bs-primary: var(--ec-accent);
 	--bs-primary-rgb: var(--ec-accent-rgb);
@@ -76,6 +85,11 @@
 	--ec-infobulle-fond: #e9ebf1;
 	--ec-infobulle-texte: #1b1e26;
 	--ec-sur-accent: #10131a;
+	--ec-nav-icone: var(--ec-texte-doux);
+	--ec-contour-gris: #8a929e;
+	--ec-contour-gris-texte: #b4bcc8;
+	--ec-cadre-alterne-bordure: var(--ec-bordure);
+	--ec-cadre-alterne-ombre: var(--ec-ombre);
 
 	--bs-body-bg: var(--ec-fond);
 	--bs-body-color: #e3e5ea;
@@ -107,12 +121,35 @@
 }
 /* boutons à contour gris : survol et état actif (bascules, cases .btn-check) dans la couleur d'accent */
 .btn-outline-secondary {
+	--bs-btn-color: var(--ec-contour-gris-texte); --bs-btn-border-color: var(--ec-contour-gris); --bs-btn-disabled-color: var(--ec-contour-gris-texte);
+	--bs-btn-disabled-border-color: var(--ec-contour-gris);
 	--bs-btn-hover-color: var(--ec-sur-accent); --bs-btn-hover-bg: var(--ec-accent); --bs-btn-hover-border-color: var(--ec-accent);
 	--bs-btn-active-color: var(--ec-sur-accent); --bs-btn-active-bg: var(--ec-accent); --bs-btn-active-border-color: var(--ec-accent);
 }
 .dropdown-menu { --bs-dropdown-link-active-bg: var(--ec-accent); --bs-dropdown-bg: var(--ec-surface); --bs-dropdown-border-color: var(--ec-bordure); box-shadow: var(--ec-ombre-haute); }
 .list-group { --bs-list-group-bg: var(--ec-surface); --bs-list-group-border-color: var(--ec-bordure); --bs-list-group-action-hover-bg: var(--ec-survol); }
 .nav-pills { --bs-nav-pills-link-active-bg: var(--ec-accent); }
+/* composants que Bootstrap colore en bleu vif sans passer par --bs-primary */
+.btn-outline-primary {
+	--bs-btn-color: var(--ec-accent); --bs-btn-border-color: var(--ec-accent);
+	--bs-btn-hover-color: var(--ec-sur-accent); --bs-btn-hover-bg: var(--ec-accent); --bs-btn-hover-border-color: var(--ec-accent);
+	--bs-btn-active-color: var(--ec-sur-accent); --bs-btn-active-bg: var(--ec-accent); --bs-btn-active-border-color: var(--ec-accent);
+	--bs-btn-disabled-color: var(--ec-accent); --bs-btn-disabled-border-color: var(--ec-accent);
+}
+.form-check-input:checked, .form-check-input[type="checkbox"]:indeterminate { background-color: var(--ec-accent); border-color: var(--ec-accent); }
+.form-check-input:focus { border-color: var(--ec-accent); box-shadow: 0 0 0 .2rem rgba(var(--ec-accent-rgb), .25); }
+/* en sombre, la couleur d'accent est claire : coche et point foncés */
+[data-bs-theme="dark"] .form-check-input:checked[type="checkbox"] {
+	--bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%2310131a' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
+}
+[data-bs-theme="dark"] .form-check-input:checked[type="radio"] {
+	--bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='2' fill='%2310131a'/%3e%3c/svg%3e");
+}
+.pagination {
+	--bs-pagination-active-bg: var(--ec-accent); --bs-pagination-active-border-color: var(--ec-accent);
+	--bs-pagination-active-color: var(--ec-sur-accent); --bs-pagination-focus-box-shadow: 0 0 0 .2rem rgba(var(--ec-accent-rgb), .25);
+}
+.list-group { --bs-list-group-active-bg: var(--ec-accent); --bs-list-group-active-border-color: var(--ec-accent); --bs-list-group-active-color: var(--ec-sur-accent); }
 
 /* 1.b Palette « Ardoise » : bleu ardoise, beige sable, noisette, blanc cassé */
 
@@ -144,6 +181,10 @@
 	--ec-nav-fond: #243b55;
 	--ec-nav-texte: #fff;
 	--ec-nav-icone: #c9a27f;
+	--ec-contour-gris: var(--ec-accent);
+	--ec-contour-gris-texte: var(--ec-accent);
+	--ec-cadre-alterne-bordure: #d9cab3;
+	--ec-cadre-alterne-ombre: 0 1px 2px rgba(60, 40, 20, .08), 0 4px 14px rgba(60, 40, 20, .13);
 
 	--bs-body-color: #26231f;
 	--bs-body-color-rgb: 38, 35, 31;
@@ -180,6 +221,10 @@
 	--ec-nav-fond: #0b1219;
 	--ec-nav-texte: #e3dbce;
 	--ec-nav-icone: #d3a27c;
+	--ec-contour-gris: var(--ec-accent);
+	--ec-contour-gris-texte: var(--ec-accent);
+	--ec-cadre-alterne-bordure: var(--ec-bordure);
+	--ec-cadre-alterne-ombre: var(--ec-ombre);
 
 	--bs-body-color: #ece5da;
 	--bs-body-color-rgb: 236, 229, 218;
@@ -236,10 +281,7 @@
 [data-ec-palette="ardoise"] .ec-info-entete .bi { color: var(--ec-chaud-texte); }
 [data-ec-palette="ardoise"] .ec-section { color: var(--ec-chaud-texte); }
 
-/* version claire : boutons à contour en bleu ardoise ; champs sur la surface, pas sur le fond beige */
-[data-ec-palette="ardoise"][data-bs-theme="light"] .btn-outline-secondary {
-	--bs-btn-color: var(--ec-accent); --bs-btn-border-color: var(--ec-accent); --bs-btn-disabled-color: var(--ec-accent);
-}
+/* champs sur la surface, pas sur le fond beige */
 [data-ec-palette="ardoise"] .form-control:not(:disabled):not([readonly]),
 [data-ec-palette="ardoise"] .form-select:not(:disabled) { background-color: var(--ec-surface); }
 [data-ec-palette="ardoise"][data-bs-theme="dark"] .form-control:not(:disabled):not([readonly]),
@@ -275,7 +317,7 @@ a { text-underline-offset: .15em; }
 	padding: .45rem .7rem; border-radius: .45rem;
 	color: var(--bs-body-color); font-weight: 500; font-size: .9rem;
 }
-.ec-navbar .navbar-nav .nav-link .bi { color: var(--ec-texte-doux); }
+.ec-navbar .navbar-nav .nav-link .bi { color: var(--ec-nav-icone); }
 .ec-navbar .navbar-nav .nav-link:hover,
 .ec-navbar .navbar-nav .nav-link:focus-visible,
 .ec-navbar .navbar-nav .show > .nav-link { background: var(--ec-survol); color: var(--ec-accent); }
@@ -488,6 +530,10 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 	box-shadow: var(--ec-ombre); margin-bottom: 1.5rem;
 }
 @media (max-width: 991.98px) { .ec-notes-cadre { overflow-x: auto; } }
+/* tableaux à lignes alternées (notes, résultats ; anciens tableaux <table class="tableausimple
+   ec-alterne"> enveloppés dans .ec-table) : cadre ombré qui les détache du fond, en clair seulement */
+.ec-notes-cadre.ec-cadre-alterne,
+.ec-table:has(> table.ec-alterne) { border-color: var(--ec-cadre-alterne-bordure); box-shadow: var(--ec-cadre-alterne-ombre); }
 /* cadre ajusté à son tableau et centré, au lieu d'occuper toute la largeur (notes et agenda du
    colleur) ; cellules un peu plus aérées */
 .ec-cadre-ajuste { width: fit-content; max-width: 100%; margin-inline: auto; }
