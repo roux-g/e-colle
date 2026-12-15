@@ -372,3 +372,41 @@ class ThemeTests(TestAvecDonnees):
     def test_get(self):
         self.assertRedirects(self.client.get(THEME, {"css": "sombre"}), "/", fetch_redirect_response=False)
         self.assertEqual(self.css(), "auto")
+
+    # palettes : Ardoise par défaut (valeurs sans préfixe), classique en « classique-<mode> »
+
+    def test_palette_par_defaut(self):
+        contenu = self.client.get(PROFIL).content.decode()
+        self.assertIn('data-ec-palette="ardoise"', contenu)
+        self.assertIn('data-bs-theme="light"', contenu)
+        self.assertIn('data-ec-palette="ardoise"', Client().get("/").content.decode())  # page de connexion
+
+    def test_palette_garde_le_mode(self):
+        self.post_htmx(THEME, {"mode": "sombre"})
+        self.assertEqual(self.css(), "sombre")
+        self.post_htmx(THEME, {"palette": "classique"})
+        self.assertEqual(self.css(), "classique-sombre")
+        contenu = self.client.get(PROFIL).content.decode()
+        self.assertIn('data-ec-palette="classique"', contenu)
+        self.assertIn('data-theme-pref="sombre"', contenu)
+        self.assertIn('data-bs-theme="dark"', contenu)
+
+    def test_mode_garde_la_palette(self):
+        self.post_htmx(THEME, {"palette": "classique"})
+        self.post_htmx(THEME, {"mode": "clair"})
+        self.assertEqual(self.css(), "classique-clair")
+        self.post_htmx(THEME, {"palette": "ardoise"})
+        self.assertEqual(self.css(), "clair")
+
+    def test_palette_ou_mode_invalide(self):
+        self.post_htmx(THEME, {"palette": "violet"})
+        self.post_htmx(THEME, {"mode": "nuit"})
+        self.assertEqual(self.css(), "auto")
+
+    def test_lecture_du_theme(self):
+        for css, palette, mode in (("auto", "ardoise", "auto"), ("sombre", "ardoise", "sombre"),
+                                   ("classique-clair", "classique", "clair"), ("", "ardoise", "auto")):
+            user = User(css=css)
+            self.assertEqual((user.theme_palette, user.theme_mode), (palette, mode), css)
+            if css:
+                self.assertEqual(User.valeur_theme(palette, mode), css)

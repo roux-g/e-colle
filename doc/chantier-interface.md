@@ -32,6 +32,7 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | — | Affichage sur téléphone (colleur, hors lots) | fait | « Téléphone : notes, agenda et résultats du colleur » ; tableau des notes et agendas en fiches (CSS sur le même HTML), « n.n » / « Abs » au toucher (`ecolle.js` section 12), résultats réduits à Élève / Rang / Moyenne |
 | — | Classes sans groupes de colle (colleur, hors lots) | fait | « Classes sans groupes de colle… » ; élèves d'une colle prévue choisis dans le tableau (`changer_eleve_prevue`), bloc groupe masqué. Colloscope laissé tel quel (décision du propriétaire : il est pensé pour les groupes) |
 | — | Notes enregistrées dès la saisie (colleur, hors lots) | fait | « Colles prévues enregistrées dès la première note… » ; `ecolle.js` section 13 (places des champs, conversion unique), bouton « Annuler » (`saisieAnnuler`), pas de saisie rapide avant le jour de la colle ; correction des touches « a » / « n » |
+| — | Palette « Ardoise » (hors lots) | fait | « Palette Ardoise… » ; palette par défaut, « Classique » au choix dans le menu du compte (`User.css`, migration `0040`), variables de `ecolle.css` section 1.b |
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
 | 5 | Gestion par l'administrateur | fait (sauf configuration) | 5a « Lot 5a : pages « liste + marge »… » ; 5b « Lot 5b : listes des élèves et des colleurs » ; 5c « Lot 5c : ajout, modification et import… » ; 5d « Lot 5d : professeurs des classes et informations d'accueil ». Restes : voir la section du lot 5 |
@@ -65,8 +66,9 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
   consultation garde ses colonnes essentielles ; un champ de note `input[data-ec-note]` reçoit
   tout seul les boutons « n.n » / « Abs » au toucher. Vérifier chaque page réécrite en taille
   téléphone.
-- **Thèmes** : vérifier chaque page en clair et en sombre (les couleurs passent par les variables
-  `--ec-*` et `--bs-*`, jamais de couleur codée en dur, sauf celles des matières).
+- **Thèmes** : vérifier chaque page en clair et en sombre, dans les palettes « Ardoise » et
+  « Classique » (les couleurs passent par les variables `--ec-*` et `--bs-*`, jamais de couleur
+  codée en dur, sauf celles des matières).
 - **Tests** : compléter `tests/` pour chaque vue réécrite (affichage, envoi valide, envoi refusé,
   droits d'accès, réponse htmx partielle). Le test de fumée (`tests/test_fumee.py`) doit continuer
   de passer ; y ajouter aux `EXCLUSIONS` toute nouvelle adresse d'action.

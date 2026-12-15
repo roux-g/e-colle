@@ -199,7 +199,8 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   `0037_colleur_preferences` (préférences des colleurs pour le tableau des notes : ajout de
   colonnes avec valeur par défaut), `0038_colleur_derniere_matiere` (dernière matière choisie par
   un colleur : ajout d'une colonne vide), `0039_colleprevue_fictifs` (nombre d'élèves fictifs d'une
-  colle prévue : ajout d'une colonne à 0) : aucune perte de données, appliquées par
+  colle prévue : ajout d'une colonne à 0), `0040_user_palette` (choix de la palette : liste des
+  valeurs permises seulement, aucun changement en base) : aucune perte de données, appliquées par
   `python3 manage.py migrate`.
 - Fichiers statiques : tout est dans `public/` (servi directement par Apache), pas de
   `collectstatic`. Le dossier `public/ckeditor/` a disparu.
@@ -259,6 +260,9 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   après le changement. Le thème se choisit directement dans le menu du compte. Correction : les
   droits accordés à un deuxième professeur d'une même matière étaient remplacés par ceux du
   premier, et ceux des comptes désactivés étaient effacés à chaque enregistrement.
+- **Nouvelle palette « Ardoise »** (bleu ardoise et beige), affichée par défaut à tous, en clair
+  comme en sombre (rien à faire sur le serveur, données inchangées). Chacun peut revenir à la
+  palette « Classique » dans le menu du compte, ligne « Palette ».
 - Élèves (rien à faire sur le serveur, données inchangées) : les pages « Bilan » et « Notes »
   sont fusionnées en une page **« Notes »** : choix de la période (semaines) et de la matière dans
   la marge, bilan calculé sur la période choisie (sans l'écart-type), puis détail des notes ; un

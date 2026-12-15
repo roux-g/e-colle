@@ -1,5 +1,9 @@
 {% load static %}{% load customfilter %}<!DOCTYPE html>
-<html lang="fr" data-theme-pref="{% if user.is_authenticated %}{{ user.css }}{% else %}auto{% endif %}">
+{% if user.is_authenticated %}{% with mode=user.theme_mode palette=user.theme_palette %}
+<html lang="fr" data-theme-pref="{{ mode }}" data-ec-palette="{{ palette }}" data-bs-theme="{% if mode == 'sombre' %}dark{% else %}light{% endif %}">
+{% endwith %}{% else %}
+<html lang="fr" data-theme-pref="auto" data-ec-palette="ardoise" data-bs-theme="light">
+{% endif %}{# thème : User.css (palette + mode) ; data-bs-theme est recalculé tout de suite par le script ci-dessous #}
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
@@ -48,15 +52,26 @@
 					<li><hr class="dropdown-divider"></li>
 					<li><a class="dropdown-item" href="{% url 'messages' %}"><i class="bi bi-envelope me-2"></i>Messages <span class="text-body-secondary">({{ user.messagesnonlus }}/{{ user.totalmessages }})</span></a></li>
 					<li><a class="dropdown-item" href="{% url 'profil' %}"><i class="bi bi-person-gear me-2"></i>Mon compte</a></li>
-					<li class="px-3 py-1">{# bascule du thème : accueil.views.theme ; appliqué tout de suite par ecolle.js (section 3) #}
+					<li class="px-3 py-1">{# bascule du thème (mode et palette) : accueil.views.theme ; appliquée tout de suite par ecolle.js (section 3) #}
 						<form class="ec-theme" method="post" action="{% url 'theme' %}" hx-post="{% url 'theme' %}" hx-swap="none">
 							{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
-							<span class="small text-body-secondary" id="ec-theme-titre">Thème</span>
-							<div class="btn-group btn-group-sm" role="group" aria-labelledby="ec-theme-titre">
-								<button type="submit" name="css" value="clair" data-ec-theme class="btn btn-outline-secondary{% if user.css == 'clair' %} active{% endif %}" aria-pressed="{% if user.css == 'clair' %}true{% else %}false{% endif %}" title="Clair"><i class="bi bi-sun me-0"></i><span class="visually-hidden">Clair</span></button>
-								<button type="submit" name="css" value="auto" data-ec-theme class="btn btn-outline-secondary{% if user.css != 'clair' and user.css != 'sombre' %} active{% endif %}" aria-pressed="{% if user.css != 'clair' and user.css != 'sombre' %}true{% else %}false{% endif %}" title="Automatique (selon l'appareil)"><i class="bi bi-circle-half me-0"></i><span class="visually-hidden">Automatique (selon l'appareil)</span></button>
-								<button type="submit" name="css" value="sombre" data-ec-theme class="btn btn-outline-secondary{% if user.css == 'sombre' %} active{% endif %}" aria-pressed="{% if user.css == 'sombre' %}true{% else %}false{% endif %}" title="Sombre"><i class="bi bi-moon-stars me-0"></i><span class="visually-hidden">Sombre</span></button>
+							{% with mode=user.theme_mode palette=user.theme_palette %}
+							<div class="ec-theme-ligne">
+								<span class="small text-body-secondary" id="ec-theme-titre">Thème</span>
+								<div class="btn-group btn-group-sm" role="group" aria-labelledby="ec-theme-titre">
+									<button type="submit" name="mode" value="clair" data-ec-theme class="btn btn-outline-secondary{% if mode == 'clair' %} active{% endif %}" aria-pressed="{% if mode == 'clair' %}true{% else %}false{% endif %}" title="Clair"><i class="bi bi-sun me-0"></i><span class="visually-hidden">Clair</span></button>
+									<button type="submit" name="mode" value="auto" data-ec-theme class="btn btn-outline-secondary{% if mode == 'auto' %} active{% endif %}" aria-pressed="{% if mode == 'auto' %}true{% else %}false{% endif %}" title="Automatique (selon l'appareil)"><i class="bi bi-circle-half me-0"></i><span class="visually-hidden">Automatique (selon l'appareil)</span></button>
+									<button type="submit" name="mode" value="sombre" data-ec-theme class="btn btn-outline-secondary{% if mode == 'sombre' %} active{% endif %}" aria-pressed="{% if mode == 'sombre' %}true{% else %}false{% endif %}" title="Sombre"><i class="bi bi-moon-stars me-0"></i><span class="visually-hidden">Sombre</span></button>
+								</div>
 							</div>
+							<div class="ec-theme-ligne">
+								<span class="small text-body-secondary" id="ec-palette-titre">Palette</span>
+								<div class="btn-group btn-group-sm" role="group" aria-labelledby="ec-palette-titre">
+									<button type="submit" name="palette" value="ardoise" data-ec-theme class="btn btn-outline-secondary{% if palette == 'ardoise' %} active{% endif %}" aria-pressed="{% if palette == 'ardoise' %}true{% else %}false{% endif %}">Ardoise</button>
+									<button type="submit" name="palette" value="classique" data-ec-theme class="btn btn-outline-secondary{% if palette == 'classique' %} active{% endif %}" aria-pressed="{% if palette == 'classique' %}true{% else %}false{% endif %}">Classique</button>
+								</div>
+							</div>
+							{% endwith %}
 						</form>
 					</li>
 					{% if user.username == 'admin' %}

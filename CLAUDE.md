@@ -76,7 +76,7 @@ garder cette langue.
     (lot 1c) ; `test_prevues` : semaines modèles et colles prévues (lot 1d), enregistrement dès
     la première note, colles à venir, annulation d'une saisie ;
     `test_messagerie_interface` : règles des destinataires, boîte, lecture, réponses (lot 2) ;
-    `test_profil` : page « Mon compte » et bascule du thème (lot 3) ; `test_notes_eleve` : page des
+    `test_profil` : page « Mon compte » et bascule du thème et de la palette (lot 3) ; `test_notes_eleve` : page des
     notes de l'élève (bilan + détail, filtres), dates de son agenda et rubriques masquées du menu de l'élève ;
     `test_preferences_notes` : menu « Paramètres » du tableau des notes (colonnes Commentaire et
     Ramassée, confirmation, note par défaut) et calcul « colle ramassée » ;
@@ -142,9 +142,13 @@ Points clés du domaine :
   l'utilisateur. Les pages d'accueil des rôles sont `templates/<rôle>/action.html`.
 - La page d'accueil (`accueil.views.home`) est une **connexion unique** qui redirige selon le rôle ;
   les anciennes pages de connexion par rôle (`/colleur/`, `/eleve/`…) restent en service.
-- Thème clair / sombre / automatique : champ `User.css` (nom historique), valeurs
-  `auto|clair|sombre`, appliqué par l'attribut `data-bs-theme` de `<html>`. Il se règle par la
-  bascule du menu du compte (`base.html`, vue `accueil.views.theme`, `ecolle.js` section 3) ; la
+- Thème = **palette** (« Ardoise », par défaut, ou « Classique ») + **mode** (clair / sombre /
+  automatique), dans le champ `User.css` (nom historique) : `auto|clair|sombre` pour Ardoise,
+  `classique-<mode>` pour l'autre (`User.theme_palette`, `theme_mode`, `valeur_theme`). Appliqué
+  par les attributs `data-ec-palette` et `data-bs-theme` de `<html>` ; couleurs dans la section 1
+  de `ecolle.css` (palette classique sur `:root`, Ardoise en 1.b : une nouvelle couleur se déclare
+  dans les quatre blocs). Texte sur la couleur d'accent : `var(--ec-sur-accent)`, jamais `#fff`.
+  Il se règle par la bascule du menu du compte (`base.html`, vue `accueil.views.theme`, `ecolle.js` section 3) ; la
   page « Mon compte » (`/profil/`) regroupe mot de passe, adresse, rangs et droits des collègues.
 - **Contenu hérité** : la plupart des ~110 pages n'ont pas été réécrites. Elles utilisent
   `<table class="accueil">` (titre ou barre de boutons) et `<table class="tableausimple">`
@@ -344,7 +348,7 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   `models.TextField`, même schéma en base) pour pouvoir désinstaller django-ckeditor.
 - Les migrations ajoutées ici (`0034_user_theme`, `0035_message_corps_20000`,
   `0036_colleprevue_decalagegroupes`, `0037_colleur_preferences`, `0038_colleur_derniere_matiere`,
-  `0039_colleprevue_fictifs`) n'existent pas dans le dépôt d'origine. Si celui-ci ajoute
+  `0039_colleprevue_fictifs`, `0040_user_palette`) n'existent pas dans le dépôt d'origine. Si celui-ci ajoute
   un jour ses propres `0034_…`, il faudra une migration de fusion.
 - Sauvegardes (lot 5f) : tout passe par `accueil/sauvegardes.py` (page de l'administrateur et
   commandes `backup` / `restore`). La base est sauvegardée par `dumpdata` (toutes les applications

@@ -1003,10 +1003,43 @@ quittait la page (ou si le tableau était rechargé par une autre action) avant 
 Aucune migration. Tests : `tests/test_prevues.py`, `tests/test_agenda.py` (saisie à chaque note,
 annulation), `tests/test_sans_groupe.py`, `tests/test_mobile.py`.
 
+## 31. Palette « Ardoise » (thème par défaut)
+
+Une **palette** s'ajoute au mode clair / sombre / automatique : « Ardoise » (bleu ardoise, beige
+sable, noisette, blanc cassé), désormais par défaut, ou « Classique » (l'ancienne palette bleue et
+grise). Chacune existe en clair et en sombre.
+
+- **Choix** : menu du compte, ligne « Palette » sous la ligne « Thème » (`base.html`). Les boutons
+  envoient `mode` ou `palette` à `accueil.views.theme`, qui reprend l'autre moitié de la valeur
+  enregistrée ; `ecolle.js` (section 3) applique le choix tout de suite.
+- **Enregistrement** : dans le champ existant `User.css`. Ardoise s'écrit sans préfixe (`auto`,
+  `clair`, `sombre`), si bien que les valeurs déjà en base désignent Ardoise ; la palette classique
+  s'écrit `classique-auto`, `classique-clair`, `classique-sombre`. Lecture par
+  `User.theme_palette` / `User.theme_mode`, écriture par `User.valeur_theme`. Page de connexion et
+  page d'erreur 500 : Ardoise.
+- **Affichage** : `base.html` pose `data-ec-palette` (ardoise | classique) et `data-bs-theme` sur
+  `<html>`. Dans `ecolle.css` (section 1), la palette classique est définie sur `:root`, la
+  palette Ardoise (1.b) redéfinit les mêmes variables avec `[data-ec-palette="ardoise"]
+  [data-bs-theme="…"]`, plus quelques règles propres : barre de navigation bleu ardoise (texte
+  blanc en clair, icônes noisette) soulignée de noisette, logo, avatar, tuiles et informations
+  noisette, champs sur la surface claire.
+- **Nouvelles variables communes** : `--ec-sur-accent` (texte posé sur la couleur d'accent : il
+  remplace les `#fff` / `#10131a` écrits en dur), `--ec-titre-couleur` (titres de page),
+  `--ec-bloc-titre` (titres `.ec-bloc-titre` des marges d'options), `--ec-compteur` (flèches ▲▼,
+  marron foncé en Ardoise clair, beige clair en Ardoise sombre).
+- **Changements communs aux deux palettes** : en-têtes des cartes (`.card-header`) de la couleur
+  des en-têtes de tableaux (`--ec-entete-fond`) ; boutons à contour gris (`.btn-outline-secondary`)
+  remplis de la couleur d'accent au survol et à l'état actif (et, en Ardoise clair, contour et
+  texte bleu ardoise au repos).
+
+Migration `0040_user_palette` : liste des choix de `User.css` seulement (aucun SQL). Tests :
+`tests/test_profil.py` (`ThemeTests`).
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |
 |---|---|---|
+| `0040_user_palette` | `User.css` : choix palette + mode (`auto`, `clair`, `sombre` = Ardoise ; `classique-…`) | aucune (liste des choix seulement, pas de SQL) |
 | `0039_colleprevue_fictifs` | `CollePrevue.fictifs` (nombre d'élèves fictifs d'une colle prévue) | aucune (ajout d'une colonne à 0) |
 | `0038_colleur_derniere_matiere` | `Colleur.derniere_matiere` (dernière matière choisie, reprise à la connexion) | aucune (ajout d'une colonne vide) |
 | `0037_colleur_preferences` | `Colleur` : `afficher_commentaires`, `afficher_ramassage`, `confirmer_suppression`, `note_par_defaut` (préférences du tableau des notes) | aucune (ajout de colonnes avec valeur par défaut) |

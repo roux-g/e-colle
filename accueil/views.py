@@ -212,8 +212,14 @@ def profil_droits(request, id_classe):
 @post_seulement('accueil')
 def theme(request):
 	"""Bascule du thème dans le menu du compte (base.html). Avec htmx, le navigateur a déjà appliqué
-	le thème : réponse vide. Sans JavaScript : retour à la page d'où vient la demande."""
-	form = ThemeForm(request.POST, instance=request.user)
+	le thème : réponse vide. Sans JavaScript : retour à la page d'où vient la demande.
+	Les boutons envoient soit le mode (« mode »), soit la palette (« palette ») : l'autre moitié du
+	thème est reprise de la valeur enregistrée (User.valeur_theme) ; « css » donne le thème entier."""
+	donnees = request.POST.copy()
+	if 'mode' in donnees or 'palette' in donnees:
+		donnees['css'] = request.user.valeur_theme(donnees.get('palette', request.user.theme_palette),
+			donnees.get('mode', request.user.theme_mode))
+	form = ThemeForm(donnees, instance=request.user)
 	if form.is_valid():
 		form.save()
 	if est_htmx(request):
