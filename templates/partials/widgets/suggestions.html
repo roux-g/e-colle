@@ -1,0 +1,2 @@
+{% comment %}Champ de texte avec suggestions (accueil.widgets.ChampSuggestions).{% endcomment %}{% include "django/forms/widgets/input.html" %}{% if widget.suggestions %}
+<datalist id="{{ widget.id_liste }}">{% for valeur in widget.suggestions %}<option value="{{ valeur }}"></option>{% endfor %}</datalist>{% endif %}

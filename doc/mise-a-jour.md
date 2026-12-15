@@ -205,7 +205,9 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   `python3 manage.py migrate`.
 - Nom des matières (rien à faire sur le serveur) : un nom saisi avec des majuscules s'affiche
   désormais tel quel (« Histoire des Arts », « SII ») au lieu d'une majuscule à chaque mot
-  (« Histoire Des Arts », « Sii ») ; un nom tout en minuscules s'affiche comme avant.
+  (« Histoire Des Arts », « Sii ») ; un nom tout en minuscules s'affiche comme avant. La page
+  « Matières » de l'administrateur propose les noms existants à la saisie et signale par une icône
+  deux noms presque identiques (probable faute de frappe).
 - Fichiers statiques : tout est dans `public/` (servi directement par Apache), pas de
   `collectstatic`. Le dossier `public/ckeditor/` a disparu.
 - **Sécurité** (rapport complet : [securite.md](securite.md)) :

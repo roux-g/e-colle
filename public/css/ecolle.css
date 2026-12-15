@@ -564,6 +564,9 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-cellule-semaine, .ec-cellule-groupe, .ec-cellule-note, .ec-cellule-actions { text-align: center; }
 .ec-cellule-actions { white-space: nowrap; width: 1%; }
 .ec-cellule-actions form { display: inline; }
+.ec-cellule-alerte { position: relative; width: 1%; padding-inline: .25rem .75rem; text-align: center; } /* noms de matières proches (administrateur) ; relative : texte masqué gardé dans le cadre défilant */
+.ec-cellule-alerte > .bi { color: var(--bs-warning); cursor: help; }
+[data-bs-theme="light"] .ec-cellule-alerte > .bi { color: color-mix(in srgb, var(--bs-warning) 65%, var(--bs-emphasis-color)); } /* jaune trop pâle sur fond clair */
 .ec-cellule-commentaire { min-width: 10rem; max-width: 28rem; font-size: .85rem; }
 .ec-cellule-eleve { white-space: nowrap; }
 .ec-semaine-champ { width: 3.2rem; margin-inline: auto; text-align: center; font-weight: 700; }
@@ -911,6 +914,7 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-case-abs { color: var(--bs-warning-text-emphasis); font-size: .8rem; font-weight: 600; }
 .ec-ligne-total > * { font-weight: 600; }
 .ec-infobulle-notes .tooltip-inner { white-space: pre-line; text-align: left; max-width: 22rem; }
+.ec-infobulle .tooltip-inner { text-align: left; max-width: 22rem; } /* infobulles instantanées (ecolle.js section 14) */
 /* options de la marge repliables (partials/resultats/marge.html) : titre seulement sur téléphone */
 .ec-options-titre {
 	display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .1rem .75rem;

@@ -10,6 +10,7 @@
 					<th scope="col" class="text-center">Planches</th>
 					<th scope="col">Utilisée par</th>
 					<th scope="col"><span class="visually-hidden">Actions</span></th>
+					{% if avec_alertes %}<th scope="col" class="ec-cellule-alerte"><span class="visually-hidden">Avertissement</span></th>{% endif %}
 				</tr>
 			</thead>
 			<tbody>
@@ -21,6 +22,7 @@
 					<td class="text-center">{% if o.planche %}<i class="bi bi-check-lg text-success" title="Planches"></i><span class="visually-hidden">oui</span>{% endif %}</td>
 					<td class="text-body-secondary small">{% if o.nb_classes or o.nb_colleurs %}{{ o.nb_classes }} classe{{ o.nb_classes|pluralize }} · {{ o.nb_colleurs }} colleur{{ o.nb_colleurs|pluralize }}{% else %}–{% endif %}</td>
 					<td class="ec-cellule-actions">{% include 'administrateur/partials/actions_ligne.html' %}</td>
+					{% if avec_alertes %}<td class="ec-cellule-alerte">{% if o.ec_alerte_proches %}<i class="bi bi-exclamation-triangle-fill me-0" role="img" tabindex="0" data-ec-infobulle="{{ o.ec_alerte_proches }}" aria-label="{{ o.ec_alerte_proches }}"></i>{% endif %}</td>{% endif %}
 				</tr>
 				{% endfor %}
 			</tbody>

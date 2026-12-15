@@ -258,9 +258,13 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   (boutons `name="action"`) et, pour la poubelle d'une ligne, un bouton `formaction` + `hx-post`
   (pas de formulaire imbriqué). JavaScript : `administrateur.js`, section 3.
 - **Widgets du projet** (`accueil/widgets.py`, `ecolle.js` section 10, gabarits
-  `templates/partials/widgets/`) : `ChoixCouleur` (palette de couleurs dans un menu) et
+  `templates/partials/widgets/`) : `ChoixCouleur` (palette de couleurs dans un menu),
   `MenuCases(vide="Aucune matière")` (choix multiple dans un menu à cases, pastille de couleur
-  pour les matières). Un widget qui a son propre gabarit porte `ec_personnalise = True` (rendu
+  pour les matières) et `ChampSuggestions(suggestions=[…])` (champ de texte avec suggestions du
+  navigateur, `<datalist>`, sans JavaScript).
+- **Infobulle** : `data-ec-infobulle="texte"` (et `tabindex="0"` sur un élément non focalisable)
+  montre une infobulle Bootstrap dès le survol, sans le délai de `title` (`ecolle.js` section 14 ;
+  habillage facultatif `data-ec-infobulle-classe`, par défaut `.ec-infobulle`). Un widget qui a son propre gabarit porte `ec_personnalise = True` (rendu
   « personnalise » de `accueil/formulaires.py`).
 - **Modification dans un tableau** (lot 1b, exemple : `templates/colleur/partials/notes_*.html`) :
   petit formulaire par cellule avec `hx-trigger="change"` ; éditeur chargé dans la cellule par
@@ -403,7 +407,9 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   Ne pas appliquer cette règle aux comparaisons, tris, recherches, imports, à l'export CSV du
   colloscope ni à `app_mobile/`. `Matiere.nomcomplet` ne garde que le libellé technique d'origine
   (« Physique(20min) », écrit par le formulaire) : ne pas l'afficher. Dans une liste de matières,
-  `etiquettes_matieres` (`administrateur/forms.py`) ajoute la durée aux homonymes.
+  `etiquettes_matieres` (`administrateur/forms.py`) ajoute la durée aux homonymes ; la page
+  « Matières » signale les noms presque identiques (`faute_de_frappe_probable`) et propose les
+  noms existants à la saisie (widget `ChampSuggestions`, `<datalist>`).
 - Les classes d'affichage de Bootstrap (`d-flex`, `d-block`…, en `!important`) l'emportent sur
   l'attribut `hidden` : pour masquer un tel élément en JavaScript, basculer `d-none`.
 - L'indentation varie selon les fichiers (tabulations dans certaines vues, espaces ailleurs) :

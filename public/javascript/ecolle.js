@@ -12,7 +12,8 @@
    11. Marges collantes plus hautes que l'écran (.ec-notes-cote, .ec-compte-cote)
    12. Notes au toucher : boutons « n.n » et « Abs » sous le champ de note (input[data-ec-note])
    13. Notes enregistrées à la saisie : valeur écrite par programme (ecolle.noteModifiee), saisies
-       gardées quand htmx remplace la zone, colle convertie une seule fois */
+       gardées quand htmx remplace la zone, colle convertie une seule fois
+   14. Infobulles instantanées : [data-ec-infobulle] */
 (function () {
 	'use strict';
 
@@ -905,6 +906,37 @@
 			if (champ && champ.value !== reprise.saisies[place]) {
 				champ.value = reprise.saisies[place];
 				noteModifiee(champ);
+			}
+		});
+	});
+
+	/* ---------- 14. Infobulles instantanées ----------
+	   Un élément portant data-ec-infobulle="texte" (et, s'il le faut, data-ec-infobulle-classe pour
+	   l'habiller) montre une infobulle Bootstrap dès le survol ou la prise de focus, sans le délai de
+	   l'attribut title. Créée au premier survol (aussi pour les éléments ajoutés par htmx), placée
+	   dans <body> pour ne pas être rognée par un tableau défilant. Exemples : cases de notes des
+	   résultats, avertissement des noms de matières proches (administrateur). */
+	function ouvrirInfobulle(e) {
+		var element = e.target.closest && e.target.closest('[data-ec-infobulle]');
+		if (!element || !window.bootstrap || bootstrap.Tooltip.getInstance(element)) {
+			return;
+		}
+		bootstrap.Tooltip.getOrCreateInstance(element, {
+			title: element.getAttribute('data-ec-infobulle'),
+			customClass: element.getAttribute('data-ec-infobulle-classe') || 'ec-infobulle',
+			placement: 'top',
+			trigger: 'hover focus',
+			animation: false  // fermeture immédiate : une infobulle supprimée pendant son fondu provoque une erreur de Bootstrap
+		}).show();
+	}
+	document.addEventListener('mouseover', ouvrirInfobulle);
+	document.addEventListener('focusin', ouvrirInfobulle);
+	// avant un remplacement par htmx : fermer les infobulles ouvertes
+	document.addEventListener('htmx:beforeSwap', function () {
+		document.querySelectorAll('[data-ec-infobulle]').forEach(function (element) {
+			var infobulle = window.bootstrap && bootstrap.Tooltip.getInstance(element);
+			if (infobulle) {
+				infobulle.dispose();
 			}
 		});
 	});

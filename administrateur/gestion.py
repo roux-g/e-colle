@@ -25,7 +25,7 @@ from django.utils.formats import date_format
 from accueil.htmx import est_htmx, rendre
 from accueil.models import Classe, Config, Eleve, Etablissement, Groupe, JourFerie, Matiere, Semaine
 from administrateur.forms import (ClasseForm, EtabForm, JourFerieForm, MatiereForm, SemaineForm, SemestreForm,
-                                  etiquettes_matieres, libelle_matiere)
+                                  etiquettes_matieres, libelle_matiere, matieres_proches)
 
 PAGE = 'administrateur/gestion.html'
 MARGE = 'administrateur/partials/gestion_formulaire.html'
@@ -202,6 +202,26 @@ class GestionMatieres(Gestion):
 
     def libelle(self, objet):
         return libelle_matiere(objet)
+
+    def lignes(self):
+        """Avec, pour chaque matière, les noms très semblables d'autres matières (avertissement de
+        faute de frappe dans la liste)."""
+        lignes = super().lignes()
+        proches = matieres_proches(lignes)
+        for objet in lignes:
+            noms = ["« {} »".format(nom) for nom in proches.get(objet.pk, [])]
+            objet.ec_alerte_proches = "" if not noms else (
+                "Possible faute de frappe : le nom de cette matière est très similaire à {}. Si {} "
+                "concernent la même matière, éditer les noms pour les faire coïncider.".format(
+                    noms[0] if len(noms) == 1 else ", ".join(noms[:-1]) + " et " + noms[-1],
+                    "les deux lignes" if len(noms) == 1 else "ces lignes"))
+        return lignes
+
+    def contexte_page(self, *args, **kwargs):
+        contexte = super().contexte_page(*args, **kwargs)
+        # colonne d'avertissement seulement s'il y a au moins un nom suspect
+        contexte['avec_alertes'] = any(o.ec_alerte_proches for o in contexte['objets'])
+        return contexte
 
     def question(self, objet):
         question = super().question(objet)

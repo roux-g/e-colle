@@ -141,6 +141,53 @@ class GestionTests(TestAvecDonnees):
         self.assertIn("Mathematiques (30 min)", self.client.get(reverse("gestion_classe")).content.decode())
         self.assertIn("Mathématiques (20 min)", self.client.get(reverse("gestion_colleur"), {"q": "martin"}).content.decode())
 
+    def test_noms_proches_signales(self):
+        """Deux noms très semblables mais différents (casse ignorée) : icône d'avertissement sur les
+        deux lignes ; un même nom avec une autre casse ou une autre durée n'est pas signalé."""
+        from administrateur.forms import faute_de_frappe_probable, matieres_proches
+        self.assertNotIn("ec-cellule-alerte", self.contenu(reverse("gestion_matiere")))  # pas de colonne vide
+        for a, b, attendu in (("physique", "Phyisque", True), ("anglais", "Anglias", True), ("S.V.T.", "SVT", True),
+                              ("Allemand", "Allemands", True), ("Espagnol", "Español", True),
+                              ("mathématiques", "MATHÉMATIQUES", False), ("SI", "SII", False),
+                              ("Physique", "Physique-Chimie", False), ("Chimie", "Chinois", False), ("Italien", "Indien", False)):
+            self.assertEqual(faute_de_frappe_probable(a, b), attendu, (a, b))
+        maths = Matiere.objects.get(nom="mathématiques")
+        physique = Matiere.objects.get(nom="physique")
+        maths30 = Matiere.objects.create(nom="Mathematiques", temps=30)
+        maths60 = Matiere.objects.create(nom="MATHÉMATIQUES", temps=60)  # même nom, autre casse
+        phys = Matiere.objects.create(nom="phyisque", temps=30)
+        proches = matieres_proches(Matiere.objects.all())
+        self.assertEqual(proches[maths.pk], ["Mathematiques"])
+        self.assertCountEqual(proches[maths30.pk], ["Mathématiques", "MATHÉMATIQUES"])
+        self.assertEqual(proches[physique.pk], ["Phyisque"])
+        self.assertNotIn(Matiere.objects.get(nom="anglais").pk, proches)
+        contenu = self.contenu(reverse("gestion_matiere"))
+        self.assertIn("Possible faute de frappe : le nom de cette matière est très similaire à « Phyisque ». "
+                      "Si les deux lignes concernent la même matière, éditer les noms pour les faire coïncider.", contenu)
+        self.assertTrue("très similaire à « Mathématiques » et « MATHÉMATIQUES ». Si ces lignes concernent" in contenu
+                        or "très similaire à « MATHÉMATIQUES » et « Mathématiques ». Si ces lignes concernent" in contenu)
+        self.assertEqual(contenu.count("bi-exclamation-triangle-fill"), 5)  # 3 maths, physique, phyisque
+        self.assertIn('data-ec-infobulle="Possible faute de frappe', contenu)  # infobulle instantanée (ecolle.js)
+        # corrigé : plus d'avertissement pour la physique
+        self.post_htmx(reverse("modif_matiere", args=(phys.pk,)), {"nom": "physique", "lv": 0, "temps": 30, "couleur": "#4169E1"})
+        self.assertNotIn("Phyisque", self.contenu(reverse("gestion_matiere")))
+        self.assertNotIn(physique.pk, matieres_proches(Matiere.objects.all()))
+
+    def test_suggestions_du_nom(self):
+        """Le champ Nom propose les noms existants (sans doublon de casse) dans un <datalist>."""
+        Matiere.objects.create(nom="MATHÉMATIQUES", temps=60)
+        contenu = self.get_htmx(reverse("gestion_matiere")).content.decode()
+        self.assertIn('list="id_nom-suggestions"', contenu)
+        self.assertIn('<datalist id="id_nom-suggestions">', contenu)
+        liste = contenu[contenu.index('<datalist'):contenu.index('</datalist>')]
+        self.assertEqual(liste.count("<option"), Matiere.objects.values('nom').distinct().count() - 1)
+        for nom in ("anglais", "français", "informatique", "mathématiques", "physique"):
+            self.assertIn('<option value="{}">'.format(nom), liste)
+        self.assertNotIn("MATHÉMATIQUES", liste)
+        # aussi en modification
+        maths = Matiere.objects.get(nom="mathématiques")
+        self.assertIn('<datalist id="id_nom-suggestions">', self.get_htmx(reverse("modif_matiere", args=(maths.pk,))).content.decode())
+
     def test_matiere_suppression(self):
         # utilisée par des notes : refusée, avec la raison
         maths = Matiere.objects.get(nom="mathématiques")

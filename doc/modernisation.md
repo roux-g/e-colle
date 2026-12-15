@@ -1084,6 +1084,26 @@ propre à chaque matière ne pouvait pas suivre.
 Tests : `tests/test_admin_gestion.py` (`test_nom_affiche`, `test_nom_affiche_dans_les_pages`,
 ajout et modification d'une matière).
 
+**Prévenir les fautes de frappe** (page « Matières » de l'administrateur), puisque deux matières
+de même nom (casse ignorée) sont regroupées dans les heures :
+- **Suggestions** : le champ « Nom » propose les noms existants (`noms_existants`, sans doublon de
+  casse) par un `<datalist>` du navigateur, sans JavaScript : widget `ChampSuggestions`
+  (`accueil/widgets.py`, gabarit `partials/widgets/suggestions.html`), réutilisable pour d'autres
+  champs de texte.
+- **Avertissement** : icône triangle en bout de ligne, avec une infobulle (« Possible faute de
+  frappe : le nom de cette matière est très similaire à « … ». Si les deux lignes concernent la
+  même matière, éditer les noms pour les faire coïncider. »), sur les deux lignes concernées.
+  Critère `faute_de_frappe_probable` (`administrateur/forms.py`) : noms différents en minuscules
+  mais identiques sans accents ni ponctuation (« S.V.T. » / « SVT »), semblables à plus de 90 %
+  (`noms_proches`), ou à une lettre près (ajoutée, retirée, remplacée, deux voisines
+  interverties : « Physique » / « Phyisque ») dès 4 lettres, deux dès 8 lettres. Calcul dans
+  `GestionMatieres.lignes` (`matieres_proches`), donc à jour après chaque ajout ou modification.
+  Couleur `--bs-warning`, assombrie en mode clair (`ecolle.css`, `.ec-cellule-alerte`). Colonne
+  absente quand aucun nom n'est suspect (`avec_alertes`). Infobulle instantanée : mécanisme
+  `data-ec-infobulle` des résultats déplacé de `resultats.js` vers `ecolle.js` (section 14), pour
+  toutes les pages.
+  Tests : `test_noms_proches_signales`, `test_suggestions_du_nom`.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

@@ -46,7 +46,7 @@ les options de la marge étant repliées.
 				<td class="ec-fixe ec-fixe-dernier text-center fw-semibold">{% if ligne.moyenne is not None %}{{ ligne.moyenne|floatformat:"1" }}{% else %}<span class="text-body-secondary fw-normal" title="Aucune note chiffrée">–</span>{% endif %}</td>
 				{% for case in ligne.cases %}
 				{% if case %}
-				<td class="ec-case{% if case.commentee %} ec-case-commentee{% endif %}" tabindex="0" data-ec-infobulle="{{ case.infobulle }}">{% for note in case %}{% if not forloop.first %}<span class="ec-case-separateur" aria-hidden="true">·</span>{% endif %}{% if note.note == 21 %}<span class="ec-case-nn" title="Non noté">n.n.</span>{% elif note.note == 22 %}<span class="ec-case-abs" title="Absent">Abs</span>{% else %}{{ note.note }}{% endif %}{% endfor %}</td>
+				<td class="ec-case{% if case.commentee %} ec-case-commentee{% endif %}" tabindex="0" data-ec-infobulle="{{ case.infobulle }}" data-ec-infobulle-classe="ec-infobulle-notes">{% for note in case %}{% if not forloop.first %}<span class="ec-case-separateur" aria-hidden="true">·</span>{% endif %}{% if note.note == 21 %}<span class="ec-case-nn" title="Non noté">n.n.</span>{% elif note.note == 22 %}<span class="ec-case-abs" title="Absent">Abs</span>{% else %}{{ note.note }}{% endif %}{% endfor %}</td>
 				{% else %}
 				<td class="ec-case"></td>
 				{% endif %}

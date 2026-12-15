@@ -55,3 +55,23 @@ class MenuCases(forms.CheckboxSelectMultiple):
         option = super().create_option(name, value, label, selected, index, subindex, attrs)
         option["couleur"] = getattr(getattr(value, "instance", None), "couleur", None)
         return option
+
+
+class ChampSuggestions(forms.TextInput):
+    """Champ de texte avec une liste de suggestions du navigateur (`<datalist>`, sans JavaScript) :
+    la frappe propose les valeurs de `suggestions` qui la contiennent, sans en imposer aucune.
+    Exemple : nom d'une matière, proposé parmi les noms existants (`MatiereForm`)."""
+    template_name = "partials/widgets/suggestions.html"
+
+    def __init__(self, attrs=None, suggestions=()):
+        super().__init__(attrs)
+        self.suggestions = list(suggestions)
+
+    def get_context(self, name, value, attrs):
+        contexte = super().get_context(name, value, attrs)
+        if self.suggestions:
+            id_liste = "{}-suggestions".format(contexte['widget']['attrs'].get('id') or name)
+            contexte['widget']['attrs']['list'] = id_liste
+            contexte['widget']['id_liste'] = id_liste
+            contexte['widget']['suggestions'] = self.suggestions
+        return contexte

@@ -1,6 +1,6 @@
 #-*- coding: utf-8 -*-
 from django import forms
-from accueil.widgets import EditeurRiche, ChoixCouleur, MenuCases
+from accueil.widgets import EditeurRiche, ChampSuggestions, ChoixCouleur, MenuCases
 from accueil.models import Classe, Matiere, Etablissement, Semaine, Colleur, Eleve, JourFerie, User, Prof, Config,  Note,  Colle, RestrictedImageField, Information
 from django.core.exceptions import ValidationError, NON_FIELD_ERRORS
 from django.utils.formats import date_format
@@ -63,6 +63,62 @@ def noms_proches(a, b):
     ignorés) : « Mathématiques » et « Mathematiques », « S.V.T. » et « SVT »."""
     a, b = _comparable(a), _comparable(b)
     return a == b or SequenceMatcher(None, a, b).ratio() > 0.9
+
+
+def _distance(a, b):
+    """Nombre minimal de lettres à ajouter, retirer, remplacer ou intervertir (deux voisines) pour
+    passer de `a` à `b` (distance de Damerau-Levenshtein restreinte)."""
+    precedente, ligne = None, list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        avant, precedente, ligne = precedente, ligne, [i] + [0] * len(b)
+        for j, cb in enumerate(b, 1):
+            ligne[j] = min(precedente[j] + 1, ligne[j - 1] + 1, precedente[j - 1] + (ca != cb))
+            if i > 1 and j > 1 and ca == b[j - 2] and a[i - 2] == cb:
+                ligne[j] = min(ligne[j], avant[j - 2] + 1)
+    return ligne[-1]
+
+
+def faute_de_frappe_probable(a, b):
+    """Deux noms de matières différents (casse ignorée) mais si proches qu'il s'agit sans doute de la
+    même matière mal saisie : `noms_proches` (accents, ponctuation : « S.V.T. » et « SVT »), ou une
+    lettre de différence (ajoutée, retirée, remplacée ou deux lettres interverties : « Physique » et
+    « Phyisque ») dès 4 lettres, deux dès 8 lettres."""
+    if a.lower() == b.lower():
+        return False
+    if noms_proches(a, b):
+        return True
+    a, b = _comparable(a).replace(" ", ""), _comparable(b).replace(" ", "")  # « S.V.T. » → « svt »
+    if a == b:
+        return True
+    longueur = min(len(a), len(b))
+    tolerance = 2 if longueur >= 8 else 1 if longueur >= 4 else 0
+    return tolerance > 0 and abs(len(a) - len(b)) <= tolerance and _distance(a, b) <= tolerance
+
+
+def noms_existants():
+    """Noms des matières existantes, sans doublon (casse ignorée : celui de la plus ancienne
+    matière), par ordre alphabétique."""
+    noms = {}
+    for nom in Matiere.objects.order_by('pk').values_list('nom', flat=True):
+        noms.setdefault(nom.lower(), nom)
+    return sorted(noms.values(), key=_comparable)
+
+
+def matieres_proches(matieres):
+    """{pk: [noms]} : pour chaque matière, les noms des autres matières très semblables sans être
+    identiques une fois mis en minuscules (`faute_de_frappe_probable` : « Mathématiques » et
+    « Mathematiques », « Physique » et « Phyisque ») : probable faute de frappe, puisque le nom
+    sert à regrouper les heures d'une même matière."""
+    matieres = list(matieres)
+    proches = {}
+    for m in matieres:
+        noms = []
+        for o in matieres:
+            if faute_de_frappe_probable(o.nom, m.nom) and o.nom_affiche not in noms:
+                noms.append(o.nom_affiche)
+        if noms:
+            proches[m.pk] = noms
+    return proches
 
 
 def etiquettes_matieres(matieres):
@@ -153,9 +209,15 @@ class MatiereForm(forms.ModelForm):
             'temps': "20 min : colles par groupes de trois élèves ; autre durée : colles élève par élève.",
             'planche': "Les colleurs peuvent proposer des planches (créneaux auxquels les élèves s'inscrivent).",
         }
-        widgets = {'couleur': ChoixCouleur, 'nom': forms.TextInput(attrs={'autocomplete': 'off'})}
+        widgets = {'couleur': ChoixCouleur, 'nom': ChampSuggestions(attrs={'autocomplete': 'off'})}
         error_messages = {NON_FIELD_ERRORS: {
             'unique_together': "Cette matière existe déjà (même nom, même langue et même durée)."}}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # noms déjà utilisés, proposés à la frappe : reprendre une matière existante (avec une
+        # autre durée ou langue) sans faute de frappe
+        self.fields['nom'].widget.suggestions = noms_existants()
 
     def save(self, commit=True):
         matiere = super().save(commit=False)
