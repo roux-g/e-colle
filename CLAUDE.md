@@ -218,7 +218,8 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   barre `.ec-barre-actions` fixée en bas. Élément réservé à JavaScript : `data-ec-js` ; réservé
   à son absence : `data-ec-sans-js` (classe `ec-js` posée sur `<html>` par `base.html`).
 - **Choix d'une semaine** : `{% include "partials/semaine.html" with champ=form.x donnees="id"
-  calendrier=True %}` (compteur ▲▼, dates, calendrier ; `ecolle.js` section 8), avec un champ
+  calendrier=True %}` (compteur ▲▼, dates qui ouvrent le calendrier ; `ecolle.js` section 8 ;
+  `calendrier="declaration"` : calendrier propre à « Nouvelle colle »), avec un champ
   `forms.IntegerField(widget=ChampSemaine())` et le bloc JSON `{{ donnees|json_script:"id" }}`,
   `donnees = donnees_semaines()` (`accueil/semaines.py`). Changer la semaine par programme :
   `ecolle.changerSemaine(champ, numero)` (déclenche `change`). Exemples : « Nouvelle colle »
@@ -374,7 +375,10 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
 - Formulaire htmx : htmx joint à **toutes** les requêtes suivantes du formulaire la valeur du
   dernier bouton d'envoi cliqué (`name`/`value`). Pour un bouton qui ne doit agir qu'une fois
   (« Toute l'année » de `eleve/notes.html`), utiliser un `type="button"` géré en JavaScript et
-  réserver le bouton d'envoi au cas sans JavaScript (`data-ec-sans-js`).
+  réserver le bouton d'envoi au cas sans JavaScript (`data-ec-sans-js`). Et la touche Entrée
+  dans un champ « clique » le premier bouton d'envoi du formulaire, même caché : placer en tête
+  un `<button type="submit" class="d-none" tabindex="-1" aria-hidden="true">` sans nom (exemple :
+  `partials/resultats/bande.html`).
 - `app_mobile/` renvoie tel quel le résultat de `Note.objects.bilanEleve` (en JSON) : pour un besoin
   du site, ajouter un paramètre facultatif (comme `avec_pk`) plutôt que changer ce résultat.
 - Groupes de colle : un `Groupe` ne contient pas ses élèves, c'est l'élève qui pointe vers son

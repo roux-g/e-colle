@@ -288,6 +288,9 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   était déjà pas proposé).
   Options présentées ensuite dans une bande au-dessus du tableau ; l'ordre se choisit en cliquant
   sur les en-têtes « Élève » et « Moyenne » ; le colleur peut changer de classe depuis la page.
+  Partout où une période se choisit par semaines (et dans « Nouvelle colle »), un clic sur les
+  dates de la semaine ouvre le calendrier. La touche Entrée dans un champ de semaine ne remet plus
+  la période à toute l'année.
 - Page **« Élèves »** du professeur principal réécrite (rien à faire sur le serveur, données
   inchangées) : choix de l'élève par une liste filtrable avec boutons précédent / suivant, période
   par le sélecteur de semaines, tableau des notes de l'élève par matière et par semaine (rang,

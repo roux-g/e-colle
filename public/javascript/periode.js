@@ -27,15 +27,19 @@
 	}
 
 	function majBouton(formulaire) {
-		var bouton = formulaire.querySelector('[data-ec-toute-annee]');
+		// un ou deux boutons (résultats, page « Élèves » : un au-dessus des semaines sur téléphone,
+		// un à leur droite sur ordinateur)
+		var boutons = formulaire.querySelectorAll('[data-ec-toute-annee]');
 		var valeurs = bornes(formulaire);
-		if (!bouton || !valeurs || !formulaire.elements.du || !formulaire.elements.au) {
+		if (!boutons.length || !valeurs || !formulaire.elements.du || !formulaire.elements.au) {
 			return;
 		}
 		var actif = formulaire.elements.du.value.trim() === valeurs[0] &&
 			formulaire.elements.au.value.trim() === valeurs[1];
-		bouton.classList.toggle('active', actif);
-		bouton.setAttribute('aria-pressed', String(actif));
+		boutons.forEach(function (bouton) {
+			bouton.classList.toggle('active', actif);
+			bouton.setAttribute('aria-pressed', String(actif));
+		});
 	}
 
 	document.addEventListener('click', function (e) {

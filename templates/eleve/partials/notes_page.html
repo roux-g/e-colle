@@ -9,6 +9,7 @@ déclencheur : il change ensuite le champ de semaine. Bouton « Toute l'année �
 	<form method="get" action="{% url 'note_eleve' %}" class="card"
 		hx-get="{% url 'note_eleve' %}" hx-target="#notes-resultats" hx-push-url="true" hx-sync="this:replace"
 		hx-trigger="change[!target.matches('.ec-calendrier-champ')], submit">
+		{# bouton d'envoi par défaut (touche Entrée dans un champ) : sans nom, pour que la touche Entrée n'envoie pas annee=1 du bouton « Toute l'année » sans JavaScript (que htmx joindrait ensuite à toutes les requêtes) #}<button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>
 		<div class="card-body">
 			<fieldset class="mb-3">
 				<legend class="ec-bloc-titre"><i class="bi bi-calendar-range"></i>Période</legend>

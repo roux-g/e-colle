@@ -25,6 +25,7 @@ de classes et les exports suivent le colleur choisi : ils reviennent « hors ban
 		<form method="get" action="{% url 'notes_secret' %}" class="card"
 			hx-get="{% url 'notes_secret' %}" hx-target="#notes-zone" hx-push-url="true" hx-sync="this:replace"
 			hx-trigger="change[!target.matches('.ec-calendrier-champ, .ec-liste > input')], submit">
+			{# bouton d'envoi par défaut (touche Entrée dans un champ) : sans nom, pour que la touche Entrée n'envoie pas annee=1 du bouton « Toute l'année » sans JavaScript (que htmx joindrait ensuite à toutes les requêtes) #}<button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>
 			<div class="card-body">
 				<div class="mb-3">
 					<label class="ec-bloc-titre" for="{{ form.colleur.id_for_label }}"><i class="bi bi-person"></i>Colleur</label>

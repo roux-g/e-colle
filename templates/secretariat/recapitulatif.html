@@ -23,6 +23,7 @@ tableau (#recap-zone) par htmx ; les liens d'export et le choix « Détailler pa
 <form method="get" action="{% url 'recapitulatif' %}" id="recap-options" class="card ec-bande-filtres"
 	hx-get="{% url 'recapitulatif' %}" hx-target="#recap-zone" hx-push-url="true" hx-sync="this:replace"
 	hx-trigger="change, submit">
+	{# bouton d'envoi par défaut (touche Entrée dans un champ) : sans nom, pour que la touche Entrée n'envoie pas annee=1 du bouton « Toute l'année » sans JavaScript (que htmx joindrait ensuite à toutes les requêtes) #}<button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>
 	<div class="card-body">
 		<fieldset class="ec-bande-champ">
 			<legend class="d-flex align-items-center gap-2">Période

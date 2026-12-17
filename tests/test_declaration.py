@@ -81,6 +81,9 @@ class DeclarationTests(TestAvecDonnees):
         contenu = reponse.content.decode()
         self.assertNotIn("tableausimple", contenu)
         self.assertNotIn('class="accueil"', contenu)
+        # calendrier ouvert par les dates de la semaine (un seul, celui qui règle aussi le jour)
+        self.assertEqual(contenu.count("data-ec-calendrier"), 1)
+        self.assertIn('ec-dates-bouton" data-ec-calendrier', contenu)
         # libellé d'un groupe : numéro puis élèves concernés, nom d'abord
         self.assertIn("1 : {} {}".format(self.eleves[0].user.last_name.upper(), self.eleves[0].user.first_name.title()),
                       contenu)

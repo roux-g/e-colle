@@ -163,11 +163,16 @@ class ResultatsTests(TestAvecDonnees):
         self.assertPageEntiere(reponse, 'aria-sort="descending"', 'href="{}?du='.format(self.page))
 
     def test_choix_de_la_classe(self):
-        reponse = self.client.get(self.page)
+        # bouton à menu comme celui de la matière : liens vers chaque classe, avec période et ordre
+        reponse = self.client.get(self.page, {"du": 2, "au": 5, "tri": "moyenne"})
         contenu = reponse.content.decode()
-        self.assertIn('<option value="{}" selected>MPSI</option>'.format(self.mpsi.pk), contenu)
-        self.assertIn('<option value="{}">MP*</option>'.format(self.mpstar.pk), contenu)
-        # autre classe : redirection vers sa page, mêmes période et ordre, sans le paramètre classe
+        page_mpstar = reverse("resultat_colleur", args=[self.mpstar.pk])
+        self.assertIn('class="dropdown-item active" href="{}?du=2&amp;au=5&amp;tri=moyenne" aria-current="page">MPSI</a>'.format(self.page), contenu)
+        self.assertIn('class="dropdown-item" href="{}?du=2&amp;au=5&amp;tri=moyenne">MP*</a>'.format(page_mpstar), contenu)
+        # les liens suivent les filtres : le bloc revient « hors bande »
+        reponse = self.get_htmx(self.page, {"du": 3, "au": 4})
+        self.assertFragment(reponse, 'id="resultats-classe" hx-swap-oob="true"', "{}?du=3&amp;au=4&amp;tri=alpha".format(page_mpstar))
+        # ancien paramètre classe (adresses gardées) : redirection vers sa page, mêmes période et ordre
         reponse = self.client.get(self.page, {"classe": self.mpstar.pk, "du": 2, "au": 5, "tri": "moyenne"})
         self.assertRedirects(reponse, reverse("resultat_colleur", args=[self.mpstar.pk]) + "?du=2&au=5&tri=moyenne",
                              fetch_redirect_response=False)
@@ -179,6 +184,17 @@ class ResultatsTests(TestAvecDonnees):
         # classe d'un autre colleur : ignorée
         autre = Classe.objects.create(nom="PCSI", annee=1)
         self.assertEqual(self.client.get(self.page, {"classe": autre.pk}).status_code, 200)
+
+    def test_bande_d_options(self):
+        contenu = self.client.get(self.page).content.decode()
+        # touche Entrée dans un champ : le bouton d'envoi par défaut (premier du formulaire) n'a pas
+        # de nom, pour ne pas envoyer annee=1 du bouton « Toute l'année » sans JavaScript
+        formulaire = contenu[contenu.index('id="resultats-options"'):]
+        self.assertLess(formulaire.index('<button type="submit" class="d-none"'), formulaire.index('type="submit" name="annee"'))
+        # « Toute l'année » : petit bouton dans la légende (téléphone), bouton à droite des semaines (ordinateur)
+        self.assertEqual(formulaire.count("data-ec-toute-annee data-ec-js"), 2)
+        # dates des semaines : boutons qui ouvrent le calendrier
+        self.assertEqual(formulaire.count("ec-dates-bouton\" data-ec-semaine-calendrier"), 2)
 
     def test_classe_sans_la_matiere_courante(self):
         info = Matiere.objects.get(nom="informatique")
@@ -196,7 +212,9 @@ class ResultatsTests(TestAvecDonnees):
         martin.classes.add(vide)
         reponse = self.client.get(reverse("resultat_colleur", args=[vide.pk]))
         self.assertContains(reponse, "Vous ne collez dans aucune matière de cette classe.")
-        self.assertNotContains(reponse, 'value="{}"'.format(vide.pk))  # absente du choix des classes
+        # absente du choix des classes (simple étiquette : MPSI et MP* seulement, dans le menu)
+        self.assertNotContains(reponse, 'href="{}?'.format(reverse("resultat_colleur", args=[vide.pk])))
+        self.assertContains(reponse, 'href="{}?'.format(reverse("resultat_colleur", args=[self.mpstar.pk])))
 
     def test_periode_a_l_envers_et_invalide(self):
         reponse = self.client.get(self.page, {"du": self.semaines[3].numero, "au": self.semaines[1].numero})

@@ -1,0 +1,23 @@
+{% comment %}
+Choix de la classe (page des résultats du colleur), présenté comme le bouton de la matière
+(partials/choix_matiere.html) : menu de liens vers la page de chaque classe, avec la période et
+l'ordre affichés (`parametres`). Revient « hors bande » avec les résultats, pour que les liens
+suivent les filtres. Une seule classe : simple étiquette, sans menu.
+{% endcomment %}<div class="ec-bande-champ" id="resultats-classe"{% if oob %} hx-swap-oob="true"{% endif %}>
+	<span class="ec-bande-libelle">Classe</span>
+	{% if classes_colleur|length > 1 %}
+	<div class="dropdown ec-choix-matiere">
+		<button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Classe : {{ classe.nom }} (changer)">
+			<span class="ec-matiere-nom">{{ classe.nom }}</span>
+		</button>
+		<ul class="dropdown-menu dropdown-menu-end shadow">
+			<li><h6 class="dropdown-header">Classe</h6></li>
+			{% for c in classes_colleur %}
+			<li><a class="dropdown-item{% if c.pk == classe.pk %} active{% endif %}" href="{% url 'resultat_colleur' c.pk %}?{{ parametres }}"{% if c.pk == classe.pk %} aria-current="page"{% endif %}>{{ c.nom }}</a></li>
+			{% endfor %}
+		</ul>
+	</div>
+	{% else %}
+	<span class="btn btn-sm btn-outline-secondary ec-choix-matiere-seule" title="Classe : {{ classe.nom }}"><span class="ec-matiere-nom">{{ classe.nom }}</span></span>
+	{% endif %}
+</div>

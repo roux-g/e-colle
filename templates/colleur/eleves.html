@@ -25,6 +25,7 @@ section 7) et période ; chaque changement ne recharge que les résultats (#elev
 <form method="get" action="{{ url_page }}" id="eleves-options" class="card ec-bande-filtres"
 	hx-get="{{ url_page }}" hx-target="#eleves-zone" hx-push-url="true" hx-sync="this:replace"
 	hx-trigger="change[!target.matches('.ec-calendrier-champ, .ec-liste > input')], submit">
+	{# bouton d'envoi par défaut (touche Entrée dans un champ) : sans nom, pour que la touche Entrée n'envoie pas annee=1 du bouton « Toute l'année » sans JavaScript (que htmx joindrait ensuite à toutes les requêtes) #}<button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>
 	<details class="ec-options" open data-ec-options>
 	<summary class="card-header ec-options-titre"><span><i class="bi bi-sliders"></i>Options d'affichage</span><span class="small text-body-secondary">élève, période</span></summary>
 	<div class="card-body">
@@ -39,16 +40,22 @@ section 7) et période ; chaque changement ne recharge que les résultats (#elev
 		</div>
 		{% endif %}
 		<fieldset class="ec-bande-champ">
-			<legend class="d-flex align-items-center gap-2">Période
-				<button type="button" class="btn btn-sm btn-outline-secondary ec-bouton-bascule ec-bouton-mini{% if toute_annee %} active{% endif %}"
+			{% comment %}légende « Période » et petit bouton « Toute l'année » au-dessus des semaines : téléphone
+			seulement ; sur ordinateur, légende réservée aux lecteurs d'écran et bouton à droite des
+			semaines (ecolle.css 3.o){% endcomment %}
+			<legend class="ec-legende-bande-periode d-flex align-items-center gap-2">Période
+				<button type="button" class="btn btn-sm btn-outline-secondary ec-bouton-bascule ec-bouton-mini d-md-none{% if toute_annee %} active{% endif %}"
 					aria-pressed="{% if toute_annee %}true{% else %}false{% endif %}" data-ec-toute-annee data-ec-js>Toute l'année</button>
-				<button type="submit" name="annee" value="1" class="btn btn-sm btn-outline-secondary ec-bouton-bascule ec-bouton-mini{% if toute_annee %} active{% endif %}" data-ec-sans-js>Toute l'année</button>
 			</legend>
 			<div class="ec-periode-ligne">
 				<span class="ec-periode-borne"><label for="{{ form.du.id_for_label }}">Du</label>
 				{% include "partials/semaine.html" with champ=form.du donnees="semaines-donnees" calendrier=True etiquette="première semaine" %}</span>
 				<span class="ec-periode-borne"><label for="{{ form.au.id_for_label }}">au</label>
 				{% include "partials/semaine.html" with champ=form.au donnees="semaines-donnees" calendrier=True etiquette="dernière semaine" %}</span>
+				<button type="button" class="btn btn-sm btn-outline-secondary ec-bouton-bascule d-none d-md-inline-block{% if toute_annee %} active{% endif %}"
+					aria-pressed="{% if toute_annee %}true{% else %}false{% endif %}" data-ec-toute-annee data-ec-js>Toute l'année</button>
+				{% comment %}sans JavaScript : un bouton d'envoi (avec JavaScript, htmx joindrait annee=1 aux requêtes suivantes){% endcomment %}
+				<button type="submit" name="annee" value="1" class="btn btn-sm btn-outline-secondary ec-bouton-bascule{% if toute_annee %} active{% endif %}" data-ec-sans-js>Toute l'année</button>
 			</div>
 		</fieldset>
 		<button type="submit" class="btn btn-primary btn-sm" data-ec-sans-js>Afficher</button>

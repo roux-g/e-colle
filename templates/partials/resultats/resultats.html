@@ -3,7 +3,8 @@
 Résultats d'une classe dans une matière (contenu de #resultats-zone ; accueil/resultats.py) :
 tableau élèves × semaines, puis statistiques des colleurs (professeurs de la classe). Renvoyé seul
 par htmx quand le formulaire de la bande d'options change ou qu'un en-tête triable est cliqué,
-avec les blocs de la bande qui en dépendent (ordre, exports ; matières de la classe pour le
+avec les blocs de la bande qui en dépendent (ordre, exports, liens du choix de la classe pour le
+colleur ; matières de la classe pour le
 secrétariat), « hors bande ».
 En-têtes Élève et Moyenne : liens qui changent l'ordre (accueil.resultats.entetes_tri ; un clic,
 puis un second pour l'ordre inverse), avec aria-sort sur la colonne du tri ; sans JavaScript, ils
@@ -111,6 +112,7 @@ les options de la bande étant repliées.
 {% endif %}
 {% if partiel %}
 {% include 'partials/resultats/tri.html' with oob=True %}
+{% if classes_colleur %}{% include 'partials/resultats/choix_classe.html' with oob=True %}{% endif %}
 {% include 'partials/resultats/exports.html' with oob=True %}
 {% if form.classe %}{% include 'partials/resultats/matiere.html' with oob=True %}{% endif %}
 {% endif %}

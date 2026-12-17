@@ -3,19 +3,24 @@ Sélecteur de semaine (composant commun, ecolle.js section 8 ; données : accuei
 Paramètres de l'inclusion :
 - champ : le champ du formulaire (numéro de semaine, widget accueil.semaines.ChampSemaine) ;
 - donnees : id du bloc JSON des semaines ({{ donnees_semaines|json_script:"…" }}) ;
-- calendrier : afficher le bouton calendrier (choisir une date règle la semaine) ;
+- calendrier : les dates de la semaine deviennent un bouton qui ouvre un calendrier ; choisir une
+  date règle la semaine (ecolle.js section 8). calendrier="declaration" : calendrier de la page
+  « Nouvelle colle », qui règle aussi le jour (declaration.js) ;
 - etiquette : texte accessible des flèches (« semaine », « première semaine »…).
+Les dates (.ec-semaine-dates) sont mises à jour par ecolle.js ; sans JavaScript, le bouton ne fait
+rien (simple affichage des dates).
 {% endcomment %}<span class="ec-semaine" data-ec-semaines="{{ donnees }}">
 	<span class="ec-compteur" data-ec-compteur="semaine">
 		<button type="button" class="ec-compteur-bouton" data-pas="-1" tabindex="-1" aria-label="{{ etiquette|default:'semaine'|capfirst }} : semaine précédente" data-ec-js><i class="bi bi-caret-up-fill"></i></button>
 		{{ champ|widget_bootstrap }}
 		<button type="button" class="ec-compteur-bouton" data-pas="1" tabindex="-1" aria-label="{{ etiquette|default:'semaine'|capfirst }} : semaine suivante" data-ec-js><i class="bi bi-caret-down-fill"></i></button>
 	</span>
-	<span class="ec-semaine-dates" aria-live="polite">{{ champ.value|dates_semaine }}</span>
 	{% if calendrier %}
-	<span class="ec-calendrier" data-ec-js>
-		<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-semaine-calendrier title="Choisir une date dans un calendrier"><i class="bi bi-calendar3 me-0"></i><span class="visually-hidden">{{ etiquette|default:'semaine'|capfirst }} : choisir une date dans un calendrier</span></button>
+	<span class="ec-calendrier">
+		<button type="button" class="btn btn-sm btn-outline-secondary ec-dates-bouton" {% if calendrier == "declaration" %}data-ec-calendrier{% else %}data-ec-semaine-calendrier{% endif %} title="Choisir une date dans un calendrier"><span class="ec-semaine-dates" aria-live="polite">{{ champ.value|dates_semaine }}</span><i class="bi bi-calendar3" aria-hidden="true"></i><span class="visually-hidden"> : {{ etiquette|default:'semaine' }}, choisir une date dans un calendrier</span></button>
 		<input type="date" class="ec-calendrier-champ" tabindex="-1" aria-hidden="true">
 	</span>
+	{% else %}
+	<span class="ec-semaine-dates" aria-live="polite">{{ champ.value|dates_semaine }}</span>
 	{% endif %}
 </span>

@@ -27,17 +27,13 @@ durée que 20 min, declaration.individuelle) : pas de bloc « groupe », un seul
 				<div class="ec-horaire-champ">
 					<div class="ec-horaire-ligne">
 						<label for="{{ form.semaine.id_for_label }}" class="ec-libelle-horaire">Semaine :</label>
-						{% include "partials/semaine.html" with champ=form.semaine donnees="declaration-donnees" %}
+						{% include "partials/semaine.html" with champ=form.semaine donnees="declaration-donnees" calendrier="declaration" %}
 					</div>
 					{% for erreur in form.semaine.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
 				</div>
 				<div class="ec-horaire-champ" data-ec-js>
 					<div class="ec-horaire-ligne gap-1">
 						<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-semaine-courante title="Semaine en cours"><span class="d-none d-sm-inline">Semaine en cours</span><span class="d-sm-none">En cours</span></button>
-						<span class="ec-calendrier">
-							<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-calendrier title="Choisir la date dans un calendrier"><i class="bi bi-calendar3 me-0"></i><span class="visually-hidden">Choisir la date dans un calendrier</span></button>
-							<input type="date" class="ec-calendrier-champ" tabindex="-1" aria-hidden="true">
-						</span>
 					</div>
 				</div>
 				<div class="ec-horaire-champ">

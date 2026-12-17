@@ -509,7 +509,8 @@
 	   <span class="ec-semaine" data-ec-semaines="id du bloc JSON"> (gabarit partials/semaine.html,
 	   données accueil/semaines.py) : numéro de semaine entouré de flèches ▲▼ (la flèche du bas, comme
 	   la touche ↓, avance dans le temps, en sautant les vacances), dates de la semaine affichées à côté,
-	   bouton calendrier facultatif. Chaque changement déclenche l'événement « change » du champ. */
+	   qui peuvent être un bouton ouvrant un calendrier (.ec-dates-bouton). Chaque changement déclenche
+	   l'événement « change » du champ. */
 	function donneesSemaines(bloc) {
 		var source = document.getElementById(bloc.dataset.ecSemaines);
 		return source ? JSON.parse(source.textContent) : { semaines: [] };
@@ -598,7 +599,9 @@
 		}
 	});
 	document.addEventListener('change', function (e) {
-		if (!e.target.matches || !e.target.matches('.ec-semaine .ec-calendrier-champ') || !e.target.value) {
+		// calendrier du sélecteur (pas celui de « Nouvelle colle », qui règle aussi le jour : declaration.js)
+		if (!e.target.matches || !e.target.matches('.ec-semaine .ec-calendrier-champ') || !e.target.value ||
+				!e.target.parentNode.querySelector('[data-ec-semaine-calendrier]')) {
 			return;
 		}
 		var bloc = e.target.closest('.ec-semaine');

@@ -1177,6 +1177,30 @@ toute la largeur de la page (les tableaux gardent la largeur de leur contenu, ce
 Tests : `tests/test_resultats.py` (tris inverses, liens des en-têtes, choix de la classe, classe
 sans la matière courante ou sans aucune matière), `tests/test_eleves_colleur.py` (nouveau).
 
+**Retouches demandées ensuite** :
+- Sur ordinateur, la légende « Période » de la bande n'est lue que par les lecteurs d'écran et
+  « Toute l'année » devient un bouton de taille normale à droite des semaines (comme « Semaine en
+  cours » de « Nouvelle colle ») ; sur téléphone, rien ne change (légende et petit bouton
+  au-dessus). Deux boutons `data-ec-toute-annee`, suivis ensemble par `periode.js`.
+- **Dates de la semaine cliquables** (sélecteur commun `partials/semaine.html`, donc partout où il a
+  un calendrier : résultats, page « Élèves », notes de l'élève, notes du secrétariat) : les dates
+  (« 14/09 – 19/09 ») deviennent le bouton qui ouvre le calendrier, à la place du bouton calendrier
+  séparé (`.ec-dates-bouton`). Même chose dans « Nouvelle colle » (`calendrier="declaration"` : son
+  calendrier règle aussi le jour, `declaration.js` ; le calendrier commun l'ignore).
+- **Choix de la classe** (colleur) présenté comme celui de la matière : bouton à menu
+  (`partials/resultats/choix_classe.html`) dont les liens mènent à la page de chaque classe avec la
+  période et l'ordre affichés (bloc renvoyé « hors bande » avec les résultats). Le paramètre
+  `classe` reste compris (anciennes adresses).
+- **Alignement** de la bande sur ordinateur : tous les champs et boutons sur une même ligne (même
+  hauteur, celle des petits boutons) ; les flèches ▲▼ des semaines débordent du bloc sans le
+  grandir (`ecolle.css` 3.o).
+- **Correction** : la touche Entrée dans un champ de semaine envoyait le bouton « Toute l'année »
+  prévu pour la page sans JavaScript (premier bouton d'envoi du formulaire, même caché) : la
+  période repassait à toute l'année, et htmx joignait ensuite `annee=1` à chaque requête (période
+  bloquée). Un bouton d'envoi par défaut, caché et sans nom, est désormais le premier de chaque
+  formulaire de période (résultats, « Élèves », notes de l'élève, notes et récapitulatif du
+  secrétariat).
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |
