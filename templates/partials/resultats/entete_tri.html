@@ -1,0 +1,3 @@
+{% comment %}Lien d'un en-tête triable du tableau des résultats (lien : accueil.resultats.entetes_tri ;
+texte : libellé de la colonne). Recharge les résultats par htmx, la page entière sans JavaScript.{% endcomment %}<a class="ec-entete-tri{% if lien.actif %} active{% endif %}" href="{{ url_page }}?{{ lien.requete }}"
+	hx-get="{{ url_page }}?{{ lien.requete }}" hx-target="#resultats-zone" hx-push-url="true" title="{{ lien.titre }}">{{ texte }}<i class="bi {{ lien.icone }}" aria-hidden="true"></i></a>

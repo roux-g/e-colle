@@ -80,8 +80,9 @@ garder cette langue.
     notes de l'élève (bilan + détail, filtres), dates de son agenda et rubriques masquées du menu de l'élève ;
     `test_preferences_notes` : menu « Paramètres » du tableau des notes (colonnes Commentaire et
     Ramassée, confirmation, note par défaut) et calcul « colle ramassée » ;
-    `test_resultats` : pages « Résultats » du colleur et du secrétariat, exports CSV / Excel
-    (noms piégés) ; `test_mobile` : balisage de l'affichage sur téléphone (fiches, champs de
+    `test_resultats` : pages « Résultats » du colleur et du secrétariat (tri par les en-têtes,
+    choix de la classe), exports CSV / Excel (noms piégés) ; `test_eleves_colleur` : page « Élèves »
+    du professeur principal (résultats d'un élève, choix de l'élève, droits) ; `test_mobile` : balisage de l'affichage sur téléphone (fiches, champs de
     note, résultats réduits) ; `test_exports` : format des autres exports CSV, aller-retour export / import
     du colloscope ; `test_matieres` : colleur de plusieurs matières (matière mémorisée, boutons
     de choix, décompte, colles individuelles hors 20 min) ;
@@ -212,7 +213,8 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
 - **Saisie rapide** (lot 1a, exemple : `templates/colleur/partials/declaration_formulaire.html`) :
   liste filtrable = `<select data-ec-liste data-ec-liste-vide="aide">` (remplacé par un champ de
   recherche au clavier ; le `<select>` caché porte la valeur ; après une modification par
-  programme, `ecolle.listeMaj(select)`) ; compteur ▲▼ = `.ec-compteur` ; blocs `.ec-bloc` et
+  programme, `ecolle.listeMaj(select)` ; boutons précédent / suivant : conteneur
+  `data-ec-liste-navigation` et boutons `data-ec-liste-pas="-1"` / `"1"`, page « Élèves ») ; compteur ▲▼ = `.ec-compteur` ; blocs `.ec-bloc` et
   barre `.ec-barre-actions` fixée en bas. Élément réservé à JavaScript : `data-ec-js` ; réservé
   à son absence : `data-ec-sans-js` (classe `ec-js` posée sur `<html>` par `base.html`).
 - **Choix d'une semaine** : `{% include "partials/semaine.html" with champ=form.x donnees="id"
@@ -225,7 +227,11 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   `accueil.semaines.FormulairePeriode` (`semin` / `semax` dans `cleaned_data`), paramètres
   passés par `periode_par_defaut(request.GET)` (vide = toute l'année, `annee=1`), bouton
   « Toute l'année » géré par `public/javascript/periode.js`. Exemples : notes de l'élève,
-  résultats d'une classe (`templates/partials/resultats/`).
+  résultats d'une classe (`templates/partials/resultats/`). Dans une bande d'options horizontale
+  (résultats, page « Élèves » du colleur) : `.ec-periode-ligne` et une `.ec-periode-borne` par
+  borne. Tableau trié par ses en-têtes (résultats) : liens `partials/resultats/entete_tri.html`
+  avec `aria-sort`, ordre gardé dans un champ caché renvoyé « hors bande »
+  (`accueil.resultats.entetes_tri`).
 - **Exports CSV / Excel** : `accueil/exports.py` (`reponse_csv`, `reponse_xlsx`,
   `nom_de_fichier`), à utiliser pour tout nouvel export de tableau : CSV lisible par Excel en
   français (BOM, « ; », virgule décimale), Excel avec de vrais nombres, formules neutralisées. Tous

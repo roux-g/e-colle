@@ -1133,6 +1133,50 @@ Tests : `tests/test_admin_gestion.py` (`test_matieres_ordre_alphabetique`),
 `tests/test_secretariat.py` (`test_anciennes_adresses`, `test_classe_detaillee_par_matiere`,
 regroupement par colleur, options mémorisées).
 
+## 34. Résultats et page « Élèves » du colleur : bande d'options, tri par les en-têtes
+
+Aucune donnée ni migration modifiée. Mise en page demandée par le propriétaire : celle du
+récapitulatif du secrétariat, une **bande d'options horizontale** au-dessus du tableau, qui prend
+toute la largeur de la page (les tableaux gardent la largeur de leur contenu, centrés).
+
+- **Résultats d'une classe** (colleur et secrétariat, gabarits communs `templates/partials/resultats/`) :
+  la marge (`marge.html`, supprimé) devient `bande.html` : classe, matière, période « Du / au »
+  (chaque borne garde son libellé en passant à la ligne, `.ec-periode-borne`), exports à droite.
+  Sur téléphone, la bande reste repliée sous « Options d'affichage » (`resultats.js`).
+  - **Ordre des élèves** : l'option « Ordre des élèves » disparaît ; les en-têtes **Élève** et
+    **Moyenne** du tableau sont des liens (`partials/resultats/entete_tri.html`, recharge htmx,
+    page entière sans JavaScript, `aria-sort`). Un clic, puis un second pour l'ordre inverse :
+    Élève A → Z puis Z → A ; Moyenne meilleure d'abord puis plus faible d'abord, élèves sans
+    moyenne toujours à la fin. Quatre valeurs du paramètre `tri` (`alpha`, `-alpha`, `moyenne`,
+    `-moyenne`, `accueil/resultats.py`, `entetes_tri`) : les anciennes adresses restent valables.
+    L'ordre est un champ caché de la bande (`partials/resultats/tri.html`), renvoyé « hors bande »
+    avec les résultats : la période peut changer sans perdre l'ordre, et les exports le suivent.
+  - **Choix de la classe** (colleur) : liste de ses classes où il a au moins une matière
+    (`_classes_resultats`). En choisir une autre redirige vers sa page (mêmes période et ordre ;
+    htmx : `HX-Redirect`). Dans une classe où il n'a pas sa matière courante, la page passe à sa
+    matière dans la classe (la dernière utilisée si possible), la retient comme matière courante
+    (`_memoriser_matiere`) et le signale. L'adresse mise dans l'historique ne garde pas le
+    paramètre `classe` (`HX-Push-Url`).
+- **Page « Élèves »** du professeur principal (`colleur.views.eleves`, `templates/colleur/eleves.html`,
+  fragment `colleur/partials/eleves_resultats.html`), qui était encore la page d'origine (deux
+  formulaires POST, choix gardés en session seulement, page affichée sous l'accueil du colleur) :
+  - bande d'options en GET : **élève** (liste filtrable, `FiltreElevesForm`, ordre alphabétique) entre
+    deux boutons **◀ ▶** (élève précédent / suivant : `ecolle.js` section 7,
+    `[data-ec-liste-navigation]`, désactivés aux deux bouts) et **période** (sélecteur de semaine
+    commun, « Toute l'année ») ; chaque changement recharge le tableau par htmx et l'adresse.
+    Sans élève dans l'adresse : le dernier consulté (session), sinon le premier. Un élève d'une
+    autre classe est refusé (il ne l'était pas : la session pouvait garder celui d'une autre classe) ;
+  - tableau présenté comme celui des résultats d'une classe : une ligne par **matière où l'élève a
+    au moins une note** sur la période (avant : toutes les matières de la classe, même des langues
+    qu'il ne suit pas), Rang, Moyenne, une colonne par semaine, infobulles, colonnes fixées à
+    gauche ; sur téléphone, Matière, Rang et Moyenne seulement ;
+  - calcul `accueil.resultats.resultats_eleve` : quatre requêtes au lieu d'une par matière et par
+    semaine ; rang calculé comme sur la page des résultats de la classe (élèves actuels de la
+    classe, ex aequo au même rang).
+
+Tests : `tests/test_resultats.py` (tris inverses, liens des en-têtes, choix de la classe, classe
+sans la matière courante ou sans aucune matière), `tests/test_eleves_colleur.py` (nouveau).
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

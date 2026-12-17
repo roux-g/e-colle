@@ -15,6 +15,8 @@ from copy import copy
 from _io import TextIOWrapper
 from contextlib import nullcontext
 from accueil.exports import lire_csv
+from accueil.semaines import FormulairePeriode
+from django.db.models.functions import Lower
 import csv
 import re
 from zipfile import ZipFile
@@ -139,10 +141,20 @@ class ColleForm(forms.Form):
         self.fields['frequence']=forms.ChoiceField(label="Fréquence",choices=FREQUENCE)
         self.fields['permutation']=forms.ChoiceField(label="Permutation des groupes",choices=PERMUTATION)
 
-class EleveForm(forms.Form):
-    def __init__(self,classe,*args,**kwargs):
-        super().__init__(*args,**kwargs)
-        self.fields['eleve'] = forms.ModelChoiceField(label = "Élève",queryset=Eleve.objects.filter(classe=classe),empty_label=None)
+class FiltreElevesForm(FormulairePeriode):
+    """Filtres de la page « Élèves » du professeur principal (en GET) : un élève de la classe (liste
+    filtrable, ordre alphabétique : celui des boutons précédent / suivant) et la période."""
+
+    def __init__(self, classe, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['eleve'] = forms.ModelChoiceField(
+            label="Élève", empty_label=None, error_messages={"invalid_choice": "Élève inconnu dans cette classe."},
+            queryset=Eleve.objects.filter(classe=classe).select_related('user').order_by(
+                Lower('user__last_name'), Lower('user__first_name'), 'pk'),
+            widget=forms.Select(attrs={'data-ec-liste': '', 'data-ec-liste-vide': "Nom de l'élève"}))
+        self.fields['eleve'].label_from_instance = lambda e: "{} {}".format(
+            " ".join(e.user.last_name.split()).upper(), " ".join(e.user.first_name.split()).title())
+        self.order_fields(['eleve'])
 
 
 class MatiereECTSForm(forms.ModelForm):

@@ -1,0 +1,55 @@
+{% load customfilter %}{% comment %}
+Résultats d'un élève (contenu de #eleves-zone ; accueil.resultats.resultats_eleve) : une ligne par
+matière où il a au moins une note sur la période, une colonne par semaine où il en a une. Même
+présentation que les résultats d'une classe (partials/resultats/resultats.html) : colonnes Matière,
+Rang et Moyenne fixées à gauche quand le tableau défile (resultats.js), infobulle (colleur, note,
+commentaire) sur une case non vide, coin marqué s'il y a un commentaire ; sur téléphone (moins de
+768 px, ecolle.css 3.o), Matière, Rang et Moyenne seulement.
+{% endcomment %}{% if form.errors %}
+<div class="alert alert-warning py-2" role="alert">
+	<i class="bi bi-exclamation-triangle"></i>{% for champ in form %}{% for erreur in champ.errors %}{{ erreur }} {% endfor %}{% endfor %}Ce choix est ignoré.
+</div>
+{% endif %}
+{% if not eleve %}
+<p class="text-body-secondary">Aucun élève dans cette classe.</p>
+{% else %}
+<p class="ec-resultats-resume">
+	<strong>{{ eleve.user.last_name|upper }} {{ eleve.user.first_name|title }}</strong>
+	<span class="text-body-secondary">· {% if semin and semax %}semaines {{ semin.numero }} à {{ semax.numero }}{% else %}toute l'année{% endif %} · {{ resultats.nb_notes }} note{{ resultats.nb_notes|pluralize }}</span>
+</p>
+{% if resultats.lignes %}
+<div class="ec-notes-cadre ec-cadre-ajuste ec-resultats-cadre ec-cadre-alterne">
+	<table class="table table-sm align-middle mb-0 ec-tableau-notes ec-tableau-resultats">
+		<thead>
+			<tr>
+				<th scope="col" class="ec-fixe">Matière</th>
+				<th scope="col" class="ec-fixe text-center">Rang</th>
+				<th scope="col" class="ec-fixe ec-fixe-dernier text-center">Moyenne</th>
+				{% for semaine in resultats.semaines %}
+				<th scope="col" class="text-center ec-col-semaine" title="Semaine du {{ semaine.lundi|date:'j F' }}">S{{ semaine.numero }}</th>
+				{% endfor %}
+			</tr>
+		</thead>
+		<tbody>
+			{% for ligne in resultats.lignes %}
+			<tr>
+				<th scope="row" class="ec-fixe ec-cellule-eleve text-nowrap"><span class="ec-puce me-2" style="background:{{ ligne.matiere.couleur }}"></span>{{ ligne.libelle }}</th>
+				<td class="ec-fixe text-center text-nowrap">{% if ligne.rang %}{{ ligne.rang }}<sup>{% if ligne.rang == 1 %}er{% else %}e{% endif %}</sup>{% else %}<span class="text-body-secondary">–</span>{% endif %}</td>
+				<td class="ec-fixe ec-fixe-dernier text-center fw-semibold">{% if ligne.moyenne is not None %}{{ ligne.moyenne|floatformat:"1" }}{% else %}<span class="text-body-secondary fw-normal" title="Aucune note chiffrée">–</span>{% endif %}</td>
+				{% for case in ligne.cases %}
+				{% if case %}
+				<td class="ec-case{% if case.commentee %} ec-case-commentee{% endif %}" tabindex="0" data-ec-infobulle="{{ case.infobulle }}" data-ec-infobulle-classe="ec-infobulle-notes">{% for note in case %}{% if not forloop.first %}<span class="ec-case-separateur" aria-hidden="true">·</span>{% endif %}{% if note.note == 21 %}<span class="ec-case-nn" title="Non noté">n.n.</span>{% elif note.note == 22 %}<span class="ec-case-abs" title="Absent">Abs</span>{% else %}{{ note.note }}{% endif %}{% endfor %}</td>
+				{% else %}
+				<td class="ec-case"></td>
+				{% endif %}
+				{% endfor %}
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+</div>
+<p class="small text-body-secondary text-center d-md-none"><i class="bi bi-info-circle me-1"></i>Le détail des notes par semaine s'affiche sur un écran plus large.</p>
+{% else %}
+<p class="text-body-secondary text-center">Aucune note sur cette période.</p>
+{% endif %}
+{% endif %}

@@ -11,28 +11,69 @@ Règles conservées de l'ancien calcul :
 - une colonne par semaine ayant au moins une note sur la période ;
 - moyenne = moyenne des notes chiffrées (0 à 20 : « n.n » = 21 et « Abs » = 22 sont exclues) ;
 - rang : du meilleur au moins bon, les moyennes égales (à 1e-6 près) partagent le même rang.
+
+Résultats d'un élève dans toutes ses matières (page « Élèves » du professeur principal,
+colleur.views.eleves) : `resultats_eleve`, mêmes cases, moyennes et rangs.
 """
 from dataclasses import dataclass, field
+from urllib.parse import urlencode
 
 from django import forms
 from django.db.models import Avg, Count, Max, Min, StdDev
 from unidecode import unidecode
 
 from accueil.exports import nom_de_fichier, reponse_csv, reponse_xlsx
-from accueil.models import Eleve, Note, Semaine
+from accueil.models import Eleve, Matiere, Note, Semaine
 from accueil.semaines import FormulairePeriode
 
-TRI_ALPHABETIQUE = "alpha"
-TRI_MOYENNE = "moyenne"
-CHOIX_TRI = ((TRI_ALPHABETIQUE, "Alphabétique"), (TRI_MOYENNE, "Par moyenne"))
+# Ordre des élèves, choisi par les en-têtes « Élève » et « Moyenne » du tableau (un clic, puis un
+# second pour l'ordre inverse). « moyenne » (meilleure moyenne en haut) garde le sens de l'ancienne
+# option « Par moyenne » : les anciennes adresses restent valables.
+TRI_ALPHABETIQUE = "alpha"            # A → Z
+TRI_ALPHABETIQUE_INVERSE = "-alpha"   # Z → A
+TRI_MOYENNE = "moyenne"               # meilleure moyenne en haut
+TRI_MOYENNE_INVERSE = "-moyenne"      # plus faible moyenne en haut
+CHOIX_TRI = ((TRI_ALPHABETIQUE, "Alphabétique"), (TRI_ALPHABETIQUE_INVERSE, "Alphabétique inverse"),
+             (TRI_MOYENNE, "Par moyenne"), (TRI_MOYENNE_INVERSE, "Par moyenne, la plus faible d'abord"))
 
 NON_NOTE, ABSENT = 21, 22
 
 
 class FiltreResultatsForm(FormulairePeriode):
-    """Filtres de la page des résultats (en GET) : période et ordre des élèves."""
-    tri = forms.ChoiceField(label="Ordre", choices=CHOIX_TRI, required=False, widget=forms.RadioSelect,
+    """Filtres de la page des résultats (en GET) : période et ordre des élèves (champ caché de la
+    bande d'options, changé par les en-têtes du tableau)."""
+    tri = forms.ChoiceField(label="Ordre", choices=CHOIX_TRI, required=False, widget=forms.HiddenInput,
                             error_messages={"invalid_choice": "Ordre de tri inconnu."})
+
+
+# colonne triable : (ordre au premier clic, ordre inverse, aria-sort de chacun, icône de chacun,
+# bulle d'aide du lien selon l'ordre qu'il donne)
+_COLONNES_TRI = {
+    'eleve': (TRI_ALPHABETIQUE, TRI_ALPHABETIQUE_INVERSE, ("ascending", "descending"),
+              ("bi-sort-alpha-down", "bi-sort-alpha-up"), ("Trier de A à Z", "Trier de Z à A")),
+    'moyenne': (TRI_MOYENNE, TRI_MOYENNE_INVERSE, ("descending", "ascending"),
+                ("bi-sort-numeric-down-alt", "bi-sort-numeric-down"),
+                ("Meilleure moyenne en premier", "Plus faible moyenne en premier")),
+}
+
+
+def entetes_tri(tri, parametres):
+    """Liens des en-têtes triables du tableau des résultats : {'eleve': …, 'moyenne': …}. Chacun
+    donne `requete` (`parametres` de l'adresse complétés par l'ordre obtenu en cliquant), `titre`
+    (bulle d'aide), `aria` (attribut aria-sort, None si la colonne n'est pas celle du tri), `icone`
+    et `actif`."""
+    liens = {}
+    for colonne, (premier, inverse, arias, icones, titres) in _COLONNES_TRI.items():
+        rang = (premier, inverse).index(tri) if tri in (premier, inverse) else None
+        suivant = 1 if rang == 0 else 0
+        liens[colonne] = {
+            'requete': urlencode(dict(parametres, tri=(premier, inverse)[suivant])),
+            'titre': titres[suivant],
+            'aria': arias[rang] if rang is not None else None,
+            'icone': icones[rang] if rang is not None else "bi-arrow-down-up",
+            'actif': rang is not None,
+        }
+    return liens
 
 
 def nettoyer(texte):
@@ -139,12 +180,14 @@ def calculer_rangs(lignes):
 
 
 def trier(lignes, tri):
-    """Trie les lignes sur place : ordre alphabétique (nom, prénom), ou par moyenne décroissante,
-    les élèves sans moyenne à la fin (puis ordre alphabétique)."""
-    if tri == TRI_MOYENNE:
-        lignes.sort(key=lambda l: (l.moyenne is None, -(l.moyenne or 0), l.cle_alphabetique))
+    """Trie les lignes sur place : ordre alphabétique (nom, prénom), éventuellement inversé, ou par
+    moyenne (meilleure ou plus faible d'abord), les élèves sans moyenne toujours à la fin (puis dans
+    l'ordre alphabétique)."""
+    if tri in (TRI_MOYENNE, TRI_MOYENNE_INVERSE):
+        signe = -1 if tri == TRI_MOYENNE else 1
+        lignes.sort(key=lambda l: (l.moyenne is None, signe * (l.moyenne or 0), l.cle_alphabetique))
     else:
-        lignes.sort(key=lambda l: l.cle_alphabetique)
+        lignes.sort(key=lambda l: l.cle_alphabetique, reverse=tri == TRI_ALPHABETIQUE_INVERSE)
 
 
 def resultats_classe(matiere, classe, semin=None, semax=None, tri=TRI_ALPHABETIQUE):
@@ -175,6 +218,66 @@ def resultats_classe(matiere, classe, semin=None, semax=None, tri=TRI_ALPHABETIQ
     calculer_rangs(lignes)
     trier(lignes, tri)
     return Resultats(semaines, lignes)
+
+
+def _sur_periode(notes, semin, semax):
+    if semin:
+        notes = notes.filter(semaine__lundi__gte=semin.lundi)
+    if semax:
+        notes = notes.filter(semaine__lundi__lte=semax.lundi)
+    return notes
+
+
+def _nom_colleur(note):
+    return " ".join(filter(None, (nettoyer(note['colleur__user__first_name']).title(),
+                                  nettoyer(note['colleur__user__last_name']).upper())))
+
+
+@dataclass
+class LigneMatiere:
+    """Une matière dans les résultats d'un élève."""
+    matiere: Matiere
+    cases: list  # une Case par semaine affichée
+    moyenne: float = None
+    rang: int = None
+    nb_notes: int = 0
+
+
+def resultats_eleve(eleve, semin=None, semax=None):
+    """Résultats d'un élève, de la semaine semin à semax incluses (None : sans limite) : une ligne
+    par matière où il a au moins une note sur la période, une colonne par semaine où il en a une.
+    Moyenne : notes chiffrées. Rang : parmi les élèves actuels de sa classe, comme sur la page des
+    résultats de la classe (resultats_classe), les ex aequo partageant le même rang."""
+    notes = list(_sur_periode(Note.objects.filter(eleve=eleve), semin, semax)
+                 .values('matiere_id', 'semaine_id', 'note', 'commentaire',
+                         'colleur__user__first_name', 'colleur__user__last_name')
+                 .order_by('date_colle', 'heure', 'pk'))
+    semaines = list(Semaine.objects.filter(pk__in={n['semaine_id'] for n in notes}).order_by('lundi'))
+    colonne = {semaine.pk: i for i, semaine in enumerate(semaines)}
+    lignes = {matiere.pk: LigneMatiere(matiere, [Case() for _ in semaines])
+              for matiere in Matiere.objects.filter(pk__in={n['matiere_id'] for n in notes}).order_by('nom', 'lv', 'temps')}
+    for n in notes:
+        ligne = lignes[n['matiere_id']]
+        ligne.cases[colonne[n['semaine_id']]].append(NoteCase(n['note'], _nom_colleur(n), (n['commentaire'] or "").strip()))
+        ligne.nb_notes += 1
+    for ligne in lignes.values():
+        chiffrees = [note.note for case in ligne.cases for note in case if note.chiffree]
+        if chiffrees:
+            ligne.moyenne = sum(chiffrees) / len(chiffrees)
+    if eleve.classe_id:
+        # moyennes des autres élèves de la classe, dans les mêmes matières et sur la même période
+        autres = (_sur_periode(Note.objects.filter(eleve__classe=eleve.classe_id, matiere__in=list(lignes), note__lte=20)
+                               .exclude(eleve=eleve), semin, semax)
+                  .values('matiere', 'eleve').order_by('matiere', 'eleve').annotate(moyenne=Avg('note')))
+        meilleurs = {}
+        for autre in autres:
+            ligne = lignes[autre['matiere']]
+            if ligne.moyenne is not None and autre['moyenne'] - ligne.moyenne >= 1e-6:
+                meilleurs[ligne.matiere.pk] = meilleurs.get(ligne.matiere.pk, 0) + 1
+        for ligne in lignes.values():
+            if ligne.moyenne is not None:
+                ligne.rang = meilleurs.get(ligne.matiere.pk, 0) + 1
+    return Resultats(semaines, list(lignes.values()))
 
 
 def statistiques_colleurs(matiere, classe, semin=None, semax=None):

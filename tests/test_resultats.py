@@ -1,6 +1,7 @@
 """Pages « Résultats » du colleur et du secrétariat (accueil/resultats.py, gabarits
 partials/resultats/) : calcul (moyennes, rangs, tri), filtres et réponses htmx, droits d'accès,
-anciennes adresses, exports CSV et Excel (noms inhabituels, nombres, formules)."""
+anciennes adresses, exports CSV et Excel (noms inhabituels, nombres, formules), ordre choisi par
+les en-têtes du tableau, choix de la classe par le colleur (bande d'options)."""
 import csv
 from io import BytesIO, StringIO
 
@@ -10,8 +11,9 @@ from django.urls import reverse
 from openpyxl import load_workbook
 
 from accueil.exports import nom_de_fichier
-from accueil.models import Classe, Eleve, Matiere, Note, Semaine, User
-from accueil.resultats import TRI_MOYENNE, resultats_classe
+from accueil.models import Classe, Colleur, Eleve, Matiere, Note, Semaine, User
+from accueil.resultats import (TRI_ALPHABETIQUE_INVERSE, TRI_MOYENNE, TRI_MOYENNE_INVERSE, entetes_tri,
+                               resultats_classe)
 
 from .outils import COLLEUR, ELEVE, SECRETARIAT, TestAvecDonnees
 
@@ -95,6 +97,28 @@ class ResultatsTests(TestAvecDonnees):
         sans = [i for i, l in enumerate(lignes) if l.moyenne is None]
         self.assertTrue(all(i >= len(moyennes) for i in sans))
 
+    def test_tris_inverses(self):
+        lignes = resultats_classe(self.maths, self.mpsi, tri=TRI_ALPHABETIQUE_INVERSE).lignes
+        noms = [l.cle_alphabetique for l in lignes]
+        self.assertEqual(noms, sorted(noms, reverse=True))
+        lignes = resultats_classe(self.maths, self.mpsi, tri=TRI_MOYENNE_INVERSE).lignes
+        moyennes = [l.moyenne for l in lignes if l.moyenne is not None]
+        self.assertEqual(moyennes, sorted(moyennes))
+        # les élèves sans moyenne restent à la fin
+        self.assertTrue(all(l.moyenne is None for l in lignes[len(moyennes):]))
+
+    def test_entetes_tri(self):
+        liens = entetes_tri("alpha", {"du": 1})
+        self.assertEqual(liens["eleve"]["requete"], "du=1&tri=-alpha")
+        self.assertEqual(liens["eleve"]["aria"], "ascending")
+        self.assertEqual(liens["moyenne"]["requete"], "du=1&tri=moyenne")  # premier clic : meilleure d'abord
+        self.assertIsNone(liens["moyenne"]["aria"])
+        liens = entetes_tri("moyenne", {})
+        self.assertEqual((liens["moyenne"]["requete"], liens["moyenne"]["aria"]), ("tri=-moyenne", "descending"))
+        self.assertEqual(entetes_tri("-moyenne", {})["moyenne"]["requete"], "tri=moyenne")
+        self.assertEqual(entetes_tri("-moyenne", {})["moyenne"]["aria"], "ascending")
+        self.assertEqual(entetes_tri("-alpha", {})["eleve"]["requete"], "tri=alpha")
+
     def test_nombre_de_requetes(self):
         with self.assertNumQueries(3):
             resultats_classe(self.maths, self.mpsi, self.semaines[0], self.semaines[-1])
@@ -104,13 +128,14 @@ class ResultatsTests(TestAvecDonnees):
     def test_page_colleur(self):
         reponse = self.client.get(self.page)
         self.assertPageEntiere(reponse, "Résultats de MPSI", 'id="semaines-donnees"', 'name="du"', 'name="au"',
-                               'name="tri"', "Alphabétique", "Par moyenne", "Toute l'année",
+                               'name="tri" value="alpha"', "Toute l'année", 'aria-sort="ascending"',
                                "ec-tableau-resultats", "Statistiques des colleurs", "Ensemble",
                                'id="resultats-exports"', "export/xlsx?", "export/csv?", "data-ec-infobulle")
         contenu = reponse.content.decode()
         self.assertNotIn("tableausimple", contenu)
         self.assertIn('aria-pressed="true" data-ec-toute-annee', contenu)
-        self.assertNotIn('name="classe"', contenu)  # pas de choix de classe pour le colleur
+        self.assertNotIn("Alphabétique", contenu)  # l'ordre se choisit par les en-têtes du tableau
+        self.assertIn('class="card ec-bande-filtres"', contenu)
         nb_semaines = self.notes_mpsi().values("semaine").distinct().count()
         self.assertEqual(contenu.count('<th scope="col" class="text-center ec-col-semaine" title="Semaine du'), nb_semaines)
 
@@ -118,13 +143,60 @@ class ResultatsTests(TestAvecDonnees):
         s2, s4 = self.semaines[1], self.semaines[3]
         reponse = self.get_htmx(self.page, {"du": s2.numero, "au": s4.numero, "tri": "moyenne"})
         self.assertFragment(reponse, "ec-tableau-resultats",
-                            'id="resultats-exports" hx-swap-oob="true"',
+                            'id="resultats-exports" class="ec-bande-champ ms-auto" hx-swap-oob="true"',
+                            'id="resultats-tri" hidden hx-swap-oob="true"><input type="hidden" name="tri" value="moyenne">',
                             "du={}&amp;au={}&amp;tri=moyenne".format(s2.numero, s4.numero))
         contenu = reponse.content.decode()
-        self.assertNotIn("ec-notes-cote", contenu)  # la marge n'est pas renvoyée
+        self.assertNotIn("ec-bande-filtres", contenu)  # la bande d'options n'est pas renvoyée
         for semaine in self.semaines:
             if not (s2.lundi <= semaine.lundi <= s4.lundi):
                 self.assertNotIn(">S{}</th>".format(semaine.numero), contenu)
+
+    def test_entetes_cliquables(self):
+        reponse = self.get_htmx(self.page, {"tri": "-moyenne"})
+        self.assertFragment(reponse, 'aria-sort="ascending"', "tri=moyenne", "tri=alpha",
+                            '<input type="hidden" name="tri" value="-moyenne">')
+        moyennes = [l.moyenne for l in reponse.context["resultats"].lignes if l.moyenne is not None]
+        self.assertEqual(moyennes, sorted(moyennes))
+        # sans JavaScript, l'en-tête est un lien vers la page entière
+        reponse = self.client.get(self.page, {"tri": "-alpha"})
+        self.assertPageEntiere(reponse, 'aria-sort="descending"', 'href="{}?du='.format(self.page))
+
+    def test_choix_de_la_classe(self):
+        reponse = self.client.get(self.page)
+        contenu = reponse.content.decode()
+        self.assertIn('<option value="{}" selected>MPSI</option>'.format(self.mpsi.pk), contenu)
+        self.assertIn('<option value="{}">MP*</option>'.format(self.mpstar.pk), contenu)
+        # autre classe : redirection vers sa page, mêmes période et ordre, sans le paramètre classe
+        reponse = self.client.get(self.page, {"classe": self.mpstar.pk, "du": 2, "au": 5, "tri": "moyenne"})
+        self.assertRedirects(reponse, reverse("resultat_colleur", args=[self.mpstar.pk]) + "?du=2&au=5&tri=moyenne",
+                             fetch_redirect_response=False)
+        reponse = self.get_htmx(self.page, {"classe": self.mpstar.pk})
+        self.assertHxRedirect(reponse, reverse("resultat_colleur", args=[self.mpstar.pk]))
+        # même classe (champ envoyé avec chaque changement) : adresse de l'historique sans lui
+        reponse = self.get_htmx(self.page, {"classe": self.mpsi.pk, "du": 2, "au": 5})
+        self.assertEqual(reponse["HX-Push-Url"], self.page + "?du=2&au=5&tri=alpha")
+        # classe d'un autre colleur : ignorée
+        autre = Classe.objects.create(nom="PCSI", annee=1)
+        self.assertEqual(self.client.get(self.page, {"classe": autre.pk}).status_code, 200)
+
+    def test_classe_sans_la_matiere_courante(self):
+        info = Matiere.objects.get(nom="informatique")
+        self.client.post(reverse("matiere_colleur"), {"matiere": info.pk})
+        # p.martin ne colle pas en informatique en MP* : la page passe aux maths, retenues
+        reponse = self.client.get(reverse("resultat_colleur", args=[self.mpstar.pk]))
+        self.assertEqual(reponse.context["matiere"], self.maths)
+        self.assertContains(reponse, "Vous ne collez pas en Informatique en MP*")
+        self.assertEqual(self.client.session["matiere"], self.maths.pk)
+        self.assertEqual(Colleur.objects.get(user__username=COLLEUR).derniere_matiere_id, self.maths.pk)
+
+    def test_classe_sans_aucune_matiere(self):
+        martin = Colleur.objects.get(user__username=COLLEUR)
+        vide = Classe.objects.create(nom="PCSI", annee=1)
+        martin.classes.add(vide)
+        reponse = self.client.get(reverse("resultat_colleur", args=[vide.pk]))
+        self.assertContains(reponse, "Vous ne collez dans aucune matière de cette classe.")
+        self.assertNotContains(reponse, 'value="{}"'.format(vide.pk))  # absente du choix des classes
 
     def test_periode_a_l_envers_et_invalide(self):
         reponse = self.client.get(self.page, {"du": self.semaines[3].numero, "au": self.semaines[1].numero})
@@ -271,8 +343,8 @@ class ResultatsSecretariatTests(TestAvecDonnees):
 
     def test_htmx(self):
         reponse = self.get_htmx(self.page, {"classe": self.mpstar.pk, "matiere": self.maths.pk, "tri": "moyenne"})
-        self.assertFragment(reponse, "MP* · Mathématiques", 'id="resultats-matiere" class="mb-3" hx-swap-oob="true"',
-                            'id="resultats-exports" hx-swap-oob="true"', "Physique (20 min)")
+        self.assertFragment(reponse, "MP* · Mathématiques", 'id="resultats-matiere" class="ec-bande-champ" hx-swap-oob="true"',
+                            'id="resultats-exports" class="ec-bande-champ ms-auto" hx-swap-oob="true"', "Physique (20 min)")
 
     def test_exports(self):
         parametres = {"classe": self.mpsi.pk, "matiere": self.maths.pk}

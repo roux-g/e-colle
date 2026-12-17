@@ -1,0 +1,2 @@
+{% comment %}Ordre des élèves (accueil/resultats.py, CHOIX_TRI), changé par les en-têtes du tableau : champ
+caché de la bande d'options, qui revient « hors bande » avec les résultats.{% endcomment %}<span id="resultats-tri" hidden{% if oob %} hx-swap-oob="true"{% endif %}><input type="hidden" name="tri" value="{{ tri }}"></span>

@@ -286,6 +286,12 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   désormais le point-virgule et la virgule décimale. Les anciennes adresses redirigent. Le CSV
   n'est plus téléchargeable par un colleur qui n'est pas professeur de la classe (le lien ne lui
   était déjà pas proposé).
+  Options présentées ensuite dans une bande au-dessus du tableau ; l'ordre se choisit en cliquant
+  sur les en-têtes « Élève » et « Moyenne » ; le colleur peut changer de classe depuis la page.
+- Page **« Élèves »** du professeur principal réécrite (rien à faire sur le serveur, données
+  inchangées) : choix de l'élève par une liste filtrable avec boutons précédent / suivant, période
+  par le sélecteur de semaines, tableau des notes de l'élève par matière et par semaine (rang,
+  moyenne), seulement pour les matières où il a des notes.
 - **Tous les exports CSV** suivent ce même format, lisible directement par Excel en français
   (point-virgule, virgule décimale, accents corrects) : groupes, colloscope, notes du secrétariat,
   ramassages (heures reconnues comme des nombres), fichier de publipostage ECTS, fichier des

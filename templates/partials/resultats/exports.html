@@ -1,14 +1,12 @@
 {% comment %}
 Exports des résultats affichés (même période, même ordre) : professeurs de la classe (colleur) et
 secrétariat. Revient « hors bande » avec les résultats, pour que les liens suivent les filtres.
-{% endcomment %}<div id="resultats-exports"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% endcomment %}<div id="resultats-exports" class="ec-bande-champ ms-auto"{% if oob %} hx-swap-oob="true"{% endif %}>
 	{% if url_xlsx %}
-	<div class="ec-exports">
-		<p class="ec-bloc-titre mb-2"><i class="bi bi-download"></i>Exporter</p>
-		<div class="d-flex flex-wrap gap-2">
-			<a class="btn btn-sm btn-outline-success" href="{{ url_xlsx }}?{{ parametres }}"><i class="bi bi-file-earmark-excel"></i>Excel</a>
-			<a class="btn btn-sm btn-outline-secondary" href="{{ url_csv }}?{{ parametres }}"><i class="bi bi-filetype-csv"></i>CSV</a>
-		</div>
+	<span class="ec-bande-libelle">Exporter</span>
+	<div class="d-flex gap-2">
+		<a class="btn btn-sm btn-outline-success" href="{{ url_xlsx }}?{{ parametres }}"><i class="bi bi-file-earmark-excel"></i>Excel</a>
+		<a class="btn btn-sm btn-outline-secondary" href="{{ url_csv }}?{{ parametres }}"><i class="bi bi-filetype-csv"></i>CSV</a>
 	</div>
 	{% endif %}
 </div>

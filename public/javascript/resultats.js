@@ -2,7 +2,7 @@
    1. Colonnes Élève, Rang et Moyenne (.ec-fixe) fixées à gauche quand le tableau défile
       horizontalement : chaque colonne est décalée de la largeur des précédentes.
    2. (Infobulles des cases de notes : désormais communes, ecolle.js section 14.)
-   3. Options de la marge (<details data-ec-options>) : repliées sur téléphone (moins de 768 px),
+   3. Options de la bande (<details data-ec-options>) : repliées sur téléphone (moins de 768 px),
       toujours ouvertes au-delà (leur titre y est masqué). */
 (function () {
 	'use strict';

@@ -1,7 +1,7 @@
 #-*- coding: utf-8 -*-
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login
-from colleur.forms import PreferencesNotesForm, ColleurConnexionForm, ProgrammeForm, SemaineForm, EleveForm, MatiereECTSForm, SelectEleveForm, NoteEleveForm, NoteGlobaleEleveForm, NoteEleveFormSet, NoteGlobaleEleveFormSet, ECTSForm, DevoirForm, CopieForm, CopiesForm, TDForm, CoursForm, DocumentForm, PlancheForm, MultiPlancheForm, SelectPlancheForm, PlancheProfForm
+from colleur.forms import PreferencesNotesForm, ColleurConnexionForm, ProgrammeForm, FiltreElevesForm, MatiereECTSForm, SelectEleveForm, NoteEleveForm, NoteGlobaleEleveForm, NoteEleveFormSet, NoteGlobaleEleveFormSet, ECTSForm, DevoirForm, CopieForm, CopiesForm, TDForm, CoursForm, DocumentForm, PlancheForm, MultiPlancheForm, SelectPlancheForm, PlancheProfForm
 from accueil.models import Config, Colleur, Matiere, Prof, Classe, Note, Eleve, Semaine, Programme, Groupe, Creneau, Colle, MatiereECTS, NoteECTS, NoteGlobaleECTS, Devoir, DevoirCorrige, DevoirRendu, Ramassage, Decompte, TD, Cours, Document, Planche
 from mixte import groupes
 from mixte.mixte import mixtecolloscope, mixtecolloscopemodif, mixtecreneaudupli, mixtecreneausuppr, mixteajaxcompat, mixteajaxcolloscope, mixteajaxcolloscopeeleve, mixteajaxmajcolleur, mixteajaxcolloscopeeffacer, mixteajaxcolloscopemulti, mixteajaxcolloscopemulticonfirm, mixteRamassagePdfParColleur, mixteCSV, mixteColloscopeImport
@@ -22,7 +22,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.views.decorators.http import require_POST
 from accueil.htmx import rendre, rediriger, est_htmx, rafraichir
 from accueil.securite import rester_connecte
-from accueil.resultats import FiltreResultatsForm, TRI_ALPHABETIQUE, resultats_classe, statistiques_colleurs, exporter
+from accueil.resultats import FiltreResultatsForm, TRI_ALPHABETIQUE, entetes_tri, resultats_classe, resultats_eleve, statistiques_colleurs, exporter
 from accueil.semaines import donnees_semaines, periode_par_defaut
 from colleur.declaration import FICTIF, Declaration, nom_eleve, semestre, texte_note
 from colleur.agenda import (creneaux as agenda_creneaux, creneau_par_cle as agenda_creneau, noter as agenda_noter,
@@ -647,6 +647,12 @@ def _resultats_classe_matiere(request, id_classe):
     return classe, matiere
 
 
+def _classes_resultats(colleur):
+    """Classes du choix « Classe » de la page des résultats : celles où le colleur a au moins une
+    matière, toutes matières confondues."""
+    return colleur.classes.filter(matieres__in=colleur.matieres.all()).distinct().order_by('nom')
+
+
 def _filtres_resultats(request):
     """Formulaire des filtres (période, tri) lu dans l'adresse ; un filtre invalide est ignoré."""
     filtres, premiere, derniere = periode_par_defaut(request.GET)
@@ -661,28 +667,53 @@ def _filtres_resultats(request):
 @user_passes_test(is_colleur, login_url='accueil')
 def resultat(request, id_classe):
     """Résultats de la classe dans la matière courante : notes de chaque élève par semaine,
-    moyennes et rangs, sur la période choisie dans la marge (formulaire en GET, htmx : seuls les
-    résultats sont rechargés, avec le bloc des exports « hors bande »). Professeurs de la classe :
-    statistiques des colleurs et exports CSV / Excel."""
-    classe, matiere = _resultats_classe_matiere(request, id_classe)
+    moyennes et rangs, sur la période choisie dans la bande d'options (formulaire en GET, htmx :
+    seuls les résultats sont rechargés, avec les blocs qui en dépendent « hors bande »), dans
+    l'ordre choisi par les en-têtes du tableau. Professeurs de la classe : statistiques des
+    colleurs et exports CSV / Excel.
+    Choix d'une autre classe (paramètre `classe`) : redirection vers sa page, mêmes période et
+    ordre. Dans une classe où le colleur n'a pas sa matière courante, celle-ci passe à sa matière
+    dans la classe (la dernière utilisée si possible), comme par le bouton de matière."""
+    colleur = request.user.colleur
+    classe = get_object_or_404(colleur.classes.all(), pk=id_classe)
+    autre = request.GET.get('classe', '')
+    if autre.isdigit() and int(autre) != classe.pk and colleur.classes.filter(pk=autre).exists():
+        parametres = request.GET.copy()
+        del parametres['classe']
+        return redirect(reverse('resultat_colleur', args=[autre]) + ('?' + parametres.urlencode() if parametres else ''))
+    matieres = _matieres_classe(colleur, classe)
+    matiere = next((m for m in matieres if m.pk == request.session.get('matiere')), None)
+    if matiere is None and matieres:
+        ancienne = Matiere.objects.filter(pk=request.session.get('matiere')).first()
+        matiere = next((m for m in matieres if m.pk == colleur.derniere_matiere_id), matieres[0])
+        _memoriser_matiere(request, matiere.pk)
+        if ancienne:
+            messages.info(request, "Vous ne collez pas en {} en {} : matière {}.".format(
+                nom_matiere(ancienne), classe.nom, nom_matiere(matiere)))
     form, semin, semax, tri, premiere, derniere = _filtres_resultats(request)
-    isprof = is_prof(request.user, matiere, classe)
+    isprof = matiere is not None and is_prof(request.user, matiere, classe)
+    periode = {'du': semin.numero if semin else '', 'au': semax.numero if semax else ''}
     contexte = {
         'classe': classe, 'matiere': matiere, 'form': form, 'semin': semin, 'semax': semax, 'tri': tri,
-        'resultats': resultats_classe(matiere, classe, semin, semax, tri),
+        'resultats': resultats_classe(matiere, classe, semin, semax, tri) if matiere else None,
         'toute_annee': semin == premiere and semax == derniere,
         'semaines': donnees_semaines(),
-        'parametres': urlencode({'du': semin.numero if semin else '', 'au': semax.numero if semax else '', 'tri': tri}),
+        'parametres': urlencode(dict(periode, tri=tri)),
+        'tris': entetes_tri(tri, periode),
         'url_page': reverse('resultat_colleur', args=[classe.pk]),
         'url_csv': reverse('resultatexport_colleur', args=[classe.pk, 'csv']) if isprof else None,
         'url_xlsx': reverse('resultatexport_colleur', args=[classe.pk, 'xlsx']) if isprof else None,
         'partiel': est_htmx(request) and not request.headers.get('HX-History-Restore-Request'),
         'stats': None,
-        'matieres_classe': _matieres_classe(request.user.colleur, classe),
+        'matieres_classe': matieres,
+        'classes_colleur': _classes_resultats(colleur),
     }
     if isprof:
         contexte['stat_global'], contexte['stats'] = statistiques_colleurs(matiere, classe, semin, semax)
-    return rendre(request, 'colleur/resultat.html', contexte, fragment='partials/resultats/resultats.html')
+    reponse = rendre(request, 'colleur/resultat.html', contexte, fragment='partials/resultats/resultats.html')
+    if contexte['partiel']:  # adresse de l'historique : les options appliquées, sans le choix de la classe
+        reponse['HX-Push-Url'] = "{}?{}".format(contexte['url_page'], contexte['parametres'])
+    return reponse
 
 
 @user_passes_test(is_colleur, login_url='accueil')
@@ -1115,59 +1146,39 @@ def colloscopeCsv(request,id_classe,id_semin,id_semax):
     return mixteCSV(request,classe,semin,semax)
 
 @user_passes_test(is_colleur, login_url='accueil')
-def eleves(request,id_classe):
-    """Renvoie la vue de la page de gestion des élèves"""
-    classe = get_object_or_404(Classe,pk=id_classe)
-    if not is_profprincipal(request.user,classe):
+def eleves(request, id_classe):
+    """Page « Élèves » du professeur principal : résultats d'un élève de la classe dans toutes ses
+    matières (accueil.resultats.resultats_eleve : notes par semaine, moyenne, rang dans la classe),
+    sur une période. Bande d'options en GET (élève, période) ; htmx : seuls les résultats sont
+    rechargés. Sans élève dans l'adresse : le dernier consulté (session), sinon le premier."""
+    classe = get_object_or_404(Classe, pk=id_classe)
+    if not is_profprincipal(request.user, classe):
         return HttpResponseForbidden("Accès non autorisé")
-    try:
-        eleve = Eleve.objects.get(pk=request.session['eleve'])
-    except Exception:
-        eleve = None
-    try:
-        semin = Semaine.objects.get(pk=request.session['semin'])
-        semax = Semaine.objects.get(pk=request.session['semax'])
-    except Exception:
-        try:
-            semaines = list(Semaine.objects.all())
-            semin,semax = semaines[0],semaines[-1]
-        except Exception:
-            semin=semax=None
-    if request.method == 'POST':
-         if 'semaines' in request.POST:
-            form2 = SemaineForm(request.POST)
-            form = EleveForm(classe, initial = {"eleve":eleve})
-            if form2.is_valid():
-                request.session['semin'] = form2.cleaned_data['semin'].pk
-                request.session['semax'] = form2.cleaned_data['semax'].pk
-                return redirect('eleves_colleur',classe.pk)
-         elif 'eleveselect' in request.POST:
-            form2 = SemaineForm(initial = {'semin':semin,'semax':semax})
-            form = EleveForm(classe,request.POST) 
-            if form.is_valid():
-                request.session['eleve'] = form.cleaned_data['eleve'].pk
-                return redirect('eleves_colleur',classe.pk)
-    else:
-        form = EleveForm(classe, initial = {"eleve":eleve})
-        form2 = SemaineForm(initial = {'semin':semin,'semax':semax})
-    if eleve and semin and semax:
-        semaines = Note.objects.filter(eleve=eleve,semaine__lundi__range=(semin.lundi,semax.lundi)).values('semaine','semaine__numero').distinct().order_by('semaine__lundi')
-        matieres = classe.matieres.all().order_by('nom')
-        matierenote=[]
-        for matiere in matieres:
-            moyenne = Note.objects.filter(eleve=eleve,semaine__lundi__range=(semin.lundi,semax.lundi),matiere=matiere).exclude(note__gt=20).aggregate(moy=Avg('note'))
-            if moyenne['moy']:
-                rang=Note.objects.exclude(note__gt=20).filter(classe=classe,eleve__isnull=False,matiere=matiere,semaine__lundi__range=(semin.lundi,semax.lundi)).values('eleve').annotate(Avg('note')).filter(note__avg__gt=moyenne['moy']+0.001).count()+1
-            else:
-                rang=""
-            notes = []
-            for semaine in semaines:
-                note = Note.objects.filter(eleve=eleve,matiere=matiere,semaine__pk=semaine['semaine']).select_related('colleur__user')
-                notes.append(note)
-            matierenote.append((matiere,moyenne,rang,notes))
-    else:
-        semaines = matierenote = None
-    return render(request,'colleur/eleves.html',{'eleve':eleve,'semin':semin,'semax':semax,'form':form,'form2':form2,'matierenote':matierenote,'semaines':semaines})
+    filtres, premiere, derniere = periode_par_defaut(request.GET)
+    form = FiltreElevesForm(classe, filtres)
+    liste = form.fields['eleve'].queryset
+    defaut = liste.filter(pk=request.session.get('eleve')).first() or liste.first()
+    if not filtres.get('eleve') and defaut:
+        filtres['eleve'] = defaut.pk
+        form = FiltreElevesForm(classe, filtres)
+    form.is_valid()  # un filtre invalide est ignoré (message dans les résultats), les autres s'appliquent
+    donnees = form.cleaned_data
+    eleve = donnees.get('eleve') or defaut
+    semin, semax = donnees.get('semin') or None, donnees.get('semax') or None
+    resultats = None
+    if eleve:
+        request.session['eleve'] = eleve.pk
+        resultats = resultats_eleve(eleve, semin, semax)
+        noms = [nom_matiere(ligne.matiere) for ligne in resultats.lignes]
+        for ligne, nom in zip(resultats.lignes, noms):  # même nom (durées différentes) : durée précisée
+            ligne.libelle = "{} ({} min)".format(nom, ligne.matiere.temps) if noms.count(nom) > 1 else nom
+    contexte = {
+        'classe': classe, 'form': form, 'eleve': eleve, 'resultats': resultats, 'semin': semin, 'semax': semax,
+        'toute_annee': semin == premiere and semax == derniere,
+        'semaines': donnees_semaines(),
+        'url_page': reverse('eleves_colleur', args=[classe.pk]),
+    }
+    return rendre(request, 'colleur/eleves.html', contexte, fragment='colleur/partials/eleves_resultats.html')
 
 @user_passes_test(is_colleur_modif_ects, login_url='accueil')
 def ectsmatieres(request,id_classe):

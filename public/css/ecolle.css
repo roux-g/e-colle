@@ -878,7 +878,7 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-lien-matiere-icone { margin-left: .4rem; font-size: .75rem; opacity: 0; }
 .ec-lien-matiere:hover .ec-lien-matiere-icone, .ec-lien-matiere:focus-visible .ec-lien-matiere-icone { opacity: 1; }
 
-/* 3.o Résultats d'une classe (partials/resultats/ ; resultats.js) : marge de 3.n, cadre de 3.j.
+/* 3.o Résultats d'une classe (partials/resultats/ ; resultats.js) : bande d'options, cadre de 3.j.
    Grand tableau (une colonne par semaine) : toutes les lignes sont visibles ; trop large, il défile
    horizontalement dans son cadre, colonnes Élève, Rang, Moyenne (.ec-fixe) fixées à gauche (fond
    opaque). */
@@ -921,7 +921,23 @@ html:not(.ec-js) [data-ec-js] { display: none !important; }
 .ec-ligne-total > * { font-weight: 600; }
 .ec-infobulle-notes .tooltip-inner { white-space: pre-line; text-align: left; max-width: 22rem; }
 .ec-infobulle .tooltip-inner { text-align: left; max-width: 22rem; } /* infobulles instantanées (ecolle.js section 14) */
-/* options de la marge repliables (partials/resultats/marge.html) : titre seulement sur téléphone */
+/* bande d'options des résultats (partials/resultats/bande.html, aussi page Élèves du colleur) :
+   période « Du ▲▼ au ▲▼ » sur une ligne, repliée sous le titre sur téléphone ; en-têtes triables
+   (lien sur toute la cellule, flèche discrète sauf sur la colonne du tri) */
+.ec-periode-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; }
+.ec-periode-borne { display: inline-flex; align-items: center; gap: .6rem; }
+.ec-periode-borne > label { margin: 0; font-weight: 500; min-width: 1.4rem; }
+.ec-periode-ligne .ec-semaine-dates { min-width: 6.5rem; font-size: .85rem; }
+/* page Élèves du colleur : liste filtrable de l'élève entre les boutons précédent / suivant */
+.ec-liste-navigation { display: flex; align-items: center; gap: .3rem; }
+.ec-liste-navigation .ec-liste { width: 16rem; max-width: 60vw; }
+.ec-bande-filtres .ec-liste > .form-control { padding: .25rem .5rem; font-size: .875rem; border-radius: var(--bs-border-radius-sm); }
+.ec-entete-tri { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; border-radius: .3rem; }
+.ec-entete-tri > .bi { font-size: .8rem; opacity: .35; }
+.ec-entete-tri:hover, .ec-entete-tri:focus-visible { color: var(--ec-accent); }
+.ec-entete-tri:hover > .bi, .ec-entete-tri.active > .bi { opacity: 1; }
+.ec-entete-tri.active { color: var(--ec-accent); }
+/* options repliables (bande des résultats, page Élèves du colleur) : titre seulement sur téléphone */
 .ec-options-titre {
 	display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .1rem .75rem;
 	cursor: pointer; list-style: none; font-weight: 600; border-bottom: 0;
@@ -1001,7 +1017,8 @@ html:not(.ec-js) .ec-menu-cases-menu { display: block; }
 
 /* listes des élèves et des colleurs (administrateur/comptes.py) : bande de filtres, sélection */
 .ec-bande-filtres { margin-bottom: 1rem; }
-.ec-bande-filtres > .card-body { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem 1.5rem; padding: .75rem 1rem; }
+.ec-bande-filtres > .card-body,
+.ec-bande-filtres > .ec-options > .card-body { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem 1.5rem; padding: .75rem 1rem; }
 .ec-bande-champ { margin: 0; min-width: 0; }
 .ec-bande-champ > label, .ec-bande-champ > legend { display: block; float: none; width: auto; margin-bottom: .25rem; font-size: .8rem; font-weight: 500; color: var(--ec-texte-doux); }
 .ec-bande-recherche { flex: 1 1 14rem; max-width: 24rem; }

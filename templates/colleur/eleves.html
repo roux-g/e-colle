@@ -1,61 +1,65 @@
-{% extends 'colleur/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
 {% load customfilter %}
+{% comment %}
+Page « Élèves » du professeur principal (colleur.views.eleves) : résultats d'un élève de la classe
+dans toutes ses matières. Bande d'options en GET, comme les résultats d'une classe
+(partials/resultats/bande.html) : élève (liste filtrable, boutons précédent / suivant : ecolle.js
+section 7) et période ; chaque changement ne recharge que les résultats (#eleves-zone) par htmx.
+« Toute l'année » : periode.js (sans JavaScript : bouton annee=1). Options repliées sur téléphone
+(resultats.js, qui fixe aussi les premières colonnes du tableau quand il défile).
+{% endcomment %}
+{% block title %}Élèves · {{ classe.nom }} · e-colle{% endblock %}
 {% block body %}
-{% get_mathjax as latex %}
-<form method="POST">
-{% csrf_token %}
-<table class="tableausimple">
-<tr>
-	<td>Semaine</td>
-	<td>{{form2.semin.erros}}{{form2.semin}}</td>
-	<td>à</td>
-	<td>{{form2.semax.erros}}{{form2.semax}}</td>
-	<td><input type="submit" name='semaines' value="Valider"/></td>
-</tr>
-</table>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_colleur' %}">Accueil</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Élèves de {{ classe.nom }}</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Élèves de {{ classe.nom }}</h1>
+	</div>
+</div>
+{{ semaines|json_script:"semaines-donnees" }}
+<form method="get" action="{{ url_page }}" id="eleves-options" class="card ec-bande-filtres"
+	hx-get="{{ url_page }}" hx-target="#eleves-zone" hx-push-url="true" hx-sync="this:replace"
+	hx-trigger="change[!target.matches('.ec-calendrier-champ, .ec-liste > input')], submit">
+	<details class="ec-options" open data-ec-options>
+	<summary class="card-header ec-options-titre"><span><i class="bi bi-sliders"></i>Options d'affichage</span><span class="small text-body-secondary">élève, période</span></summary>
+	<div class="card-body">
+		{% if eleve %}
+		<div class="ec-bande-champ">
+			<label for="{{ form.eleve.id_for_label }}">Élève</label>
+			<div class="ec-liste-navigation" data-ec-liste-navigation>
+				<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-liste-pas="-1" title="Élève précédent" data-ec-js><i class="bi bi-chevron-left me-0"></i><span class="visually-hidden">Élève précédent</span></button>
+				{{ form.eleve|widget_bootstrap:"sm" }}
+				<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-liste-pas="1" title="Élève suivant" data-ec-js><i class="bi bi-chevron-right me-0"></i><span class="visually-hidden">Élève suivant</span></button>
+			</div>
+		</div>
+		{% endif %}
+		<fieldset class="ec-bande-champ">
+			<legend class="d-flex align-items-center gap-2">Période
+				<button type="button" class="btn btn-sm btn-outline-secondary ec-bouton-bascule ec-bouton-mini{% if toute_annee %} active{% endif %}"
+					aria-pressed="{% if toute_annee %}true{% else %}false{% endif %}" data-ec-toute-annee data-ec-js>Toute l'année</button>
+				<button type="submit" name="annee" value="1" class="btn btn-sm btn-outline-secondary ec-bouton-bascule ec-bouton-mini{% if toute_annee %} active{% endif %}" data-ec-sans-js>Toute l'année</button>
+			</legend>
+			<div class="ec-periode-ligne">
+				<span class="ec-periode-borne"><label for="{{ form.du.id_for_label }}">Du</label>
+				{% include "partials/semaine.html" with champ=form.du donnees="semaines-donnees" calendrier=True etiquette="première semaine" %}</span>
+				<span class="ec-periode-borne"><label for="{{ form.au.id_for_label }}">au</label>
+				{% include "partials/semaine.html" with champ=form.au donnees="semaines-donnees" calendrier=True etiquette="dernière semaine" %}</span>
+			</div>
+		</fieldset>
+		<button type="submit" class="btn btn-primary btn-sm" data-ec-sans-js>Afficher</button>
+	</div>
+	</details>
 </form>
-
-<form method="POST">
-{% csrf_token %}
-<table class="tableausimple">
-{{ form.as_table }}
-<tr><td colspan="2"><input type = "submit", name ="eleveselect" value = "Valider"/></td></tr>
-</table>
-</form>
-
-{% if eleve and semin and semax %}
-<table class="accueil"><tr><td>Résultats de l'élève {{eleve}} en {{eleve.classe}}</td></tr></table>
-<table class="tableausimple ec-alterne">{# lignes alternées : cadre ombré (ecolle.css 3.j) #}
-	<tr>
-		<th>Matière</th>
-		<th>Moyenne</th>
-		<th>Rang</th>
-		{% for semaine in semaines %}
-		<th>S{{semaine.semaine__numero}}</th>
-		{% endfor %}
-	</tr>
-{% for matiere, moyenne, rang, notes in matierenote %}
-	<tr {% cycle '' 'class="plusclair"'%}>
-		<td>{{matiere.nom_affiche}}</td>
-		<td>{{moyenne.moy|floatformat:1}}</td>
-		<td>{{rang}}</td>
-		{% for note in notes %}
-		{% with note as notew %}
-		<td>
-		{% for value in notew %}{% if not forloop.first %};{% endif %}{% if value.note == 22 %}Abs{% elif value.note == 21 %}n.n.{% else %}{{value.note}}{% endif %}{% endfor %}
-		{% if notew %}<div class="popup">{% for value in notew %}{{value.colleur}}:{% if value.commentaire %}<br/>{% if latex%} {{ value.commentaire}}{% else %}{{ value.commentaire|linebreaksbr}}{% endif %}<br/>{% endif %}{% endfor  %}</div>{% endif %}
-		</td>
-		{% endwith %}
-		{% endfor %}
-	</tr>
-{% endfor %}
-</table>
-{% endif %}
+<div id="eleves-zone" class="ec-resultats-zone" aria-live="polite">
+	{% include 'colleur/partials/eleves_resultats.html' %}
+</div>
 {% endblock %}
 {% block javascript %}
-{% get_mathjax as latex %}
-{% if latex %}
-{% include "mathjax.html" %}
-{% endif %}
+<script src="{% static_v 'javascript/periode.js' %}"></script>
+<script src="{% static_v 'javascript/resultats.js' %}"></script>
 {% endblock %}

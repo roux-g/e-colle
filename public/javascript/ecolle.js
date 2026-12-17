@@ -452,11 +452,52 @@
 		return select.ecListe ? select.ecListe.champ : select;
 	};
 
+	/* Boutons précédent / suivant d'une liste (page « Élèves » du colleur) : dans un conteneur
+	   [data-ec-liste-navigation], des boutons data-ec-liste-pas="-1" / "1" choisissent l'option
+	   voisine du <select data-ec-liste> (dans l'ordre de ses options) et déclenchent « change » ;
+	   ils sont désactivés aux deux bouts de la liste. */
+	function optionsListe(select) {
+		return Array.prototype.filter.call(select.options, function (option) { return option.value !== ''; });
+	}
+	function majNavigation(conteneur) {
+		var select = conteneur.querySelector('select[data-ec-liste]');
+		if (!select) {
+			return;
+		}
+		var options = optionsListe(select), position = options.findIndex(function (o) { return o.selected; });
+		conteneur.querySelectorAll('[data-ec-liste-pas]').forEach(function (bouton) {
+			var cible = position + Number(bouton.dataset.ecListePas);
+			bouton.disabled = position < 0 || cible < 0 || cible >= options.length;
+		});
+	}
+	document.addEventListener('click', function (e) {
+		var bouton = e.target.closest('[data-ec-liste-pas]');
+		var conteneur = bouton && bouton.closest('[data-ec-liste-navigation]');
+		var select = conteneur && conteneur.querySelector('select[data-ec-liste]');
+		if (!select) {
+			return;
+		}
+		var options = optionsListe(select), position = options.findIndex(function (o) { return o.selected; });
+		var option = options[position + Number(bouton.dataset.ecListePas)];
+		if (position >= 0 && option) {
+			select.value = option.value;
+			window.ecolle.listeMaj(select);
+			select.dispatchEvent(new Event('change', { bubbles: true }));
+		}
+	});
+	document.addEventListener('change', function (e) {
+		var conteneur = e.target.closest && e.target.closest('[data-ec-liste-navigation]');
+		if (conteneur) {
+			majNavigation(conteneur);
+		}
+	});
+
 	function initListes(racine) {
 		if (racine.matches && racine.matches('select[data-ec-liste]')) {
 			initListe(racine);
 		}
 		racine.querySelectorAll('select[data-ec-liste]').forEach(initListe);
+		racine.querySelectorAll('[data-ec-liste-navigation]').forEach(majNavigation);
 	}
 	if (window.htmx) {
 		htmx.onLoad(initListes);  // page entière, puis chaque fragment inséré par htmx

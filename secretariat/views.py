@@ -9,7 +9,7 @@ from django.contrib import messages
 from secretariat.forms import RamassageForm, FiltreNotesSecretariatForm, FiltreResultatsSecretariatForm
 from mixte import informations
 from accueil.htmx import rendre, est_htmx
-from accueil.resultats import TRI_ALPHABETIQUE, resultats_classe, exporter
+from accueil.resultats import TRI_ALPHABETIQUE, entetes_tri, resultats_classe, exporter
 from accueil.exports import nom_de_fichier, reponse_csv, reponse_xlsx
 from accueil.semaines import donnees_semaines, periode_par_defaut
 from django.urls import reverse
@@ -97,16 +97,18 @@ def _filtres_resultats(request):
 
 @user_passes_test(is_secret, login_url='login_secret')
 def resultats(request):
-    """Résultats d'une classe dans une matière (accueil/resultats.py) : marge (classe, matière,
-    période, ordre, exports) et tableau des notes par semaine. Formulaire en GET ; htmx : seuls les
-    résultats sont rechargés, avec la liste des matières de la classe et les exports « hors bande »."""
+    """Résultats d'une classe dans une matière (accueil/resultats.py) : bande d'options (classe,
+    matière, période, exports) et tableau des notes par semaine, dans l'ordre choisi par ses
+    en-têtes. Formulaire en GET ; htmx : seuls les résultats sont rechargés, avec la liste des
+    matières de la classe, les exports et l'ordre (champ caché) « hors bande »."""
     form, classe, matiere, semin, semax, tri, toute_annee = _filtres_resultats(request)
-    parametres = urlencode({'classe': classe.pk if classe else '', 'matiere': matiere.pk if matiere else '',
-                            'du': semin.numero if semin else '', 'au': semax.numero if semax else '', 'tri': tri})
+    choix = {'classe': classe.pk if classe else '', 'matiere': matiere.pk if matiere else '',
+             'du': semin.numero if semin else '', 'au': semax.numero if semax else ''}
     contexte = {
         'classe': classe, 'matiere': matiere, 'form': form, 'semin': semin, 'semax': semax, 'tri': tri,
         'resultats': resultats_classe(matiere, classe, semin, semax, tri) if matiere else None,
-        'toute_annee': toute_annee, 'semaines': donnees_semaines(), 'parametres': parametres,
+        'toute_annee': toute_annee, 'semaines': donnees_semaines(), 'parametres': urlencode(dict(choix, tri=tri)),
+        'tris': entetes_tri(tri, choix),
         'url_page': reverse('resultats_secret'),
         'url_csv': reverse('resultatexport_secret', args=['csv']) if matiere else None,
         'url_xlsx': reverse('resultatexport_secret', args=['xlsx']) if matiere else None,

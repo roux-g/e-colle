@@ -1,12 +1,9 @@
 {% comment %}
-Corps de la page des résultats (colleur/resultat.html, secretariat/resultats.html) : marge des
-options, puis zone des résultats rechargée par htmx. Les gabarits de page fournissent le titre.
+Corps de la page des résultats (colleur/resultat.html, secretariat/resultats.html) : bande des
+options, puis zone des résultats rechargée par htmx, sur toute la largeur (les tableaux gardent la
+largeur de leur contenu, centrés). Les gabarits de page fournissent le titre.
 {% endcomment %}{{ semaines|json_script:"semaines-donnees" }}
-<div class="row g-4 align-items-start">
-	{% include 'partials/resultats/marge.html' %}
-	<div class="col-lg ec-resultats-colonne">
-		<div id="resultats-zone" class="ec-resultats-zone" aria-live="polite">
-			{% include 'partials/resultats/resultats.html' %}
-		</div>
-	</div>
+{% include 'partials/resultats/bande.html' %}
+<div id="resultats-zone" class="ec-resultats-zone" aria-live="polite">
+	{% include 'partials/resultats/resultats.html' %}
 </div>
