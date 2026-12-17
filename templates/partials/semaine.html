@@ -17,7 +17,7 @@ rien (simple affichage des dates).
 	</span>
 	{% if calendrier %}
 	<span class="ec-calendrier">
-		<button type="button" class="btn btn-sm btn-outline-secondary ec-dates-bouton" {% if calendrier == "declaration" %}data-ec-calendrier{% else %}data-ec-semaine-calendrier{% endif %} title="Choisir une date dans un calendrier"><span class="ec-semaine-dates" aria-live="polite">{{ champ.value|dates_semaine }}</span><i class="bi bi-calendar3" aria-hidden="true"></i><span class="visually-hidden"> : {{ etiquette|default:'semaine' }}, choisir une date dans un calendrier</span></button>
+		<button type="button" class="btn btn-sm btn-outline-secondary ec-dates-bouton" {% if calendrier == "declaration" %}data-ec-calendrier{% else %}data-ec-semaine-calendrier{% endif %} title="Choisir une date dans un calendrier"><span class="ec-semaine-dates" aria-live="polite">{{ champ.value|dates_semaine }}</span><span class="visually-hidden"> : {{ etiquette|default:'semaine' }}, choisir une date dans un calendrier</span></button>
 		<input type="date" class="ec-calendrier-champ" tabindex="-1" aria-hidden="true">
 	</span>
 	{% else %}

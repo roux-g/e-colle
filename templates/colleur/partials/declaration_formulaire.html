@@ -18,23 +18,19 @@ durée que 20 min, declaration.individuelle) : pas de bloc « groupe », un seul
 	</div>
 	{% endif %}
 
-	<section class="card ec-bloc" aria-label="Horaire">
+	<section class="card ec-bloc ec-bloc-horaire" aria-label="Horaire">
 		<div class="card-body">
 			{% comment %}sous-blocs « Libellé : champ », côte à côte ; sur téléphone, libellés masqués
-			(gardés pour les lecteurs d'écran), semaine et « En cours » sur une ligne, jour et heure sur
+			(gardés pour les lecteurs d'écran), semaine, dates (calendrier) et « En cours » collés sur une ligne, jour et heure sur
 			la suivante (ecolle.css 3.i) ; dans chaque compteur, la flèche du bas fait avancer le temps{% endcomment %}
 			<div class="ec-horaire">
 				<div class="ec-horaire-champ">
 					<div class="ec-horaire-ligne">
 						<label for="{{ form.semaine.id_for_label }}" class="ec-libelle-horaire">Semaine :</label>
 						{% include "partials/semaine.html" with champ=form.semaine donnees="declaration-donnees" calendrier="declaration" %}
+						<button type="button" class="btn btn-sm btn-outline-secondary ec-semaine-courante" data-ec-semaine-courante title="Semaine en cours" data-ec-js><span class="d-none d-sm-inline">Semaine en cours</span><span class="d-sm-none">En cours</span></button>
 					</div>
 					{% for erreur in form.semaine.errors %}<div class="invalid-feedback d-block">{{ erreur }}</div>{% endfor %}
-				</div>
-				<div class="ec-horaire-champ" data-ec-js>
-					<div class="ec-horaire-ligne gap-1">
-						<button type="button" class="btn btn-sm btn-outline-secondary" data-ec-semaine-courante title="Semaine en cours"><span class="d-none d-sm-inline">Semaine en cours</span><span class="d-sm-none">En cours</span></button>
-					</div>
 				</div>
 				<div class="ec-horaire-champ">
 					<div class="ec-horaire-ligne">
