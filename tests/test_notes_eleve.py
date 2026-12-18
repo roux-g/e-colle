@@ -6,6 +6,7 @@ from datetime import date
 from django.test import Client
 from django.utils.formats import date_format
 from django.urls import reverse
+from unidecode import unidecode
 
 from accueil.models import Colle, Matiere, Note, Planche, Prof, Programme, Semaine, User
 
@@ -59,6 +60,19 @@ class NotesEleveTests(TestAvecDonnees):
         self.assertNotIn("ec-notes-filtre", contenu)
         self.assertNotIn("ec-sous-titre", contenu)
         self.assertEqual(contenu.count("ec-cellule-note"), self.notes().count())
+
+    def test_ordre_alphabetique_des_matieres(self):
+        """Sans tenir compte des majuscules ni des accents (le SQL mettait « Économie » après
+        « mathématiques » et « Physique » avant « anglais ») : bilan et liste des matières."""
+        Matiere.objects.filter(pk=self.physique.pk).update(nom="Économie")
+        Matiere.objects.filter(pk=self.maths.pk).update(nom="Mathématiques")
+        reponse = self.client.get(NOTES)
+        cle = lambda nom: unidecode(nom).casefold()
+        bilan = [ligne['matiere__nom'] for ligne in reponse.context['moyennes']]
+        self.assertEqual(bilan, sorted(bilan, key=cle))
+        self.assertLess(bilan.index("Économie"), bilan.index("Mathématiques"))
+        choix = [str(libelle) for valeur, libelle in reponse.context['form'].fields['matiere'].choices if valeur]
+        self.assertEqual(choix, sorted(choix, key=cle))
 
     def test_lien_matiere_du_bilan(self):
         reponse = self.client.get(NOTES)

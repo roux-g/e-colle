@@ -26,7 +26,7 @@ from unidecode import unidecode
 
 from accueil.exports import nom_de_fichier, reponse_csv, reponse_xlsx
 from accueil.models import Eleve, Matiere, Note, Semaine
-from accueil.models.matiere import afficher_nom
+from accueil.models.matiere import afficher_nom, cle_matiere
 from accueil.semaines import FormulairePeriode
 
 # Ordre des élèves, choisi par les en-têtes « Élève » et « Moyenne » du tableau (un clic, puis un
@@ -258,7 +258,7 @@ def resultats_eleve(eleve, semin=None, semax=None):
     semaines = list(Semaine.objects.filter(pk__in={n['semaine_id'] for n in notes}).order_by('lundi'))
     colonne = {semaine.pk: i for i, semaine in enumerate(semaines)}
     lignes = {matiere.pk: LigneMatiere(matiere, [Case() for _ in semaines])
-              for matiere in Matiere.objects.filter(pk__in={n['matiere_id'] for n in notes}).order_by('nom', 'lv', 'temps')}
+              for matiere in sorted(Matiere.objects.filter(pk__in={n['matiere_id'] for n in notes}), key=cle_matiere)}
     for n in notes:
         ligne = lignes[n['matiere_id']]
         ligne.cases[colonne[n['semaine_id']]].append(NoteCase(n['note'], _nom_colleur(n), (n['commentaire'] or "").strip()))
@@ -375,9 +375,8 @@ def synthese_classe(classe, semin=None, semax=None):
     note sur la période (mêmes calculs que la page des résultats, resultats_classe) :
     (matières, lignes), une ligne par élève (ordre alphabétique) = (LigneResultat de la première
     matière ou élève, [(moyenne, rang) par matière])."""
-    matieres = list(Matiere.objects.filter(
-        pk__in=_sur_periode(Note.objects.filter(eleve__classe=classe), semin, semax).values('matiere'))
-        .order_by('nom', 'lv', 'temps'))
+    matieres = sorted(Matiere.objects.filter(
+        pk__in=_sur_periode(Note.objects.filter(eleve__classe=classe), semin, semax).values('matiere')), key=cle_matiere)
     par_eleve = {}
     for i, matiere in enumerate(matieres):
         for ligne in resultats_classe(matiere, classe, semin, semax).lignes:

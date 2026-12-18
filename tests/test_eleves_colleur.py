@@ -10,6 +10,7 @@ from django.test import Client
 from django.urls import reverse
 
 from openpyxl import load_workbook
+from unidecode import unidecode
 
 from accueil.models import Classe, Colleur, Eleve, Matiere, Note, Prof, Semaine
 from accueil.resultats import libelles_matieres, resultats_classe, resultats_eleve, synthese_classe
@@ -139,6 +140,32 @@ class ElevesColleurTests(TestAvecDonnees):
 
     # ---------- menu du colleur ----------
 
+    def test_menu_eleves_une_ou_plusieurs_classes(self):
+        """Une seule classe : lien direct ; plusieurs : menu des classes."""
+        lien = '<li class="nav-item"><a class="nav-link" href="{}"><i class="bi bi-person-lines-fill"></i>Élèves</a></li>'
+        self.assertContains(self.client.get(reverse("action_colleur")), lien.format(self.page), html=False)
+        Prof.objects.filter(colleur__user__username=COLLEUR, classe=self.mpstar).update(voir_eleves=True)
+        if not Prof.objects.filter(colleur__user__username=COLLEUR, classe=self.mpstar).exists():
+            Prof.objects.create(colleur=Colleur.objects.get(user__username=COLLEUR), classe=self.mpstar,
+                                matiere=Matiere.objects.get(nom="mathématiques"), modifgroupe=False,
+                                modifcolloscope=False, voir_eleves=True)
+        contenu = self.client.get(reverse("action_colleur")).content.decode()
+        self.assertNotIn(lien.format(self.page), contenu)
+        self.assertIn('<i class="bi bi-person-lines-fill"></i>Élèves</a>\n\t\t<ul class="dropdown-menu">', contenu)
+        self.assertIn('href="{}">MP*</a>'.format(reverse("eleves_colleur", args=[self.mpstar.pk])), contenu)
+
+    def test_ordre_alphabetique_des_matieres(self):
+        """Page et exports : sans tenir compte des majuscules ni des accents."""
+        maths = Matiere.objects.get(nom="mathématiques")
+        Matiere.objects.filter(pk=maths.pk).update(nom="Mathématiques")
+        cle = lambda nom: unidecode(nom).casefold()
+        lignes = self.client.get(self.page).context["resultats"].lignes
+        libelles = [ligne.libelle for ligne in lignes]
+        self.assertEqual(libelles, sorted(libelles, key=cle))
+        matieres, _ = synthese_classe(self.mpsi)
+        noms = [m.nom for m in matieres]
+        self.assertEqual(noms, sorted(noms, key=cle))
+
     def test_menu(self):
         """Décompte et Élèves dans la barre ; Agenda, Colloscope, Documents dans « Plus »."""
         contenu = self.client.get(reverse("action_colleur")).content.decode()
@@ -172,7 +199,8 @@ class ElevesColleurTests(TestAvecDonnees):
         self.assertContains(reponse, "export/classe/csv?")
         # htmx : les liens reviennent « hors bande », avec l'élève et la période choisis
         reponse = self.get_htmx(self.page, {"eleve": eleve.pk, "du": s2.numero, "au": s4.numero})
-        self.assertFragment(reponse, 'id="eleves-exports" class="ec-bande-champ ms-auto" hx-swap-oob="true"',
+        self.assertFragment(reponse, 'id="eleves-exports" class="d-flex flex-wrap gap-3 ms-auto" hx-swap-oob="true"',
+                            "Exporter (élève)", "Exporter (classe)",
                             "export/eleve/csv?du={}&amp;au={}&amp;eleve={}".format(s2.numero, s4.numero, eleve.pk),
                             "export/classe/xlsx?du={}&amp;au={}".format(s2.numero, s4.numero))
 

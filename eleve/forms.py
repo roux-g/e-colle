@@ -1,6 +1,7 @@
 #-*- coding: utf-8 -*-
 from django import forms
 from accueil.models import Matiere, DevoirRendu, Planche, Semaine
+from accueil.models.matiere import par_ordre_alphabetique
 from accueil.semaines import FormulairePeriode
 from accueil.forms import ResterConnecteMixin
 
@@ -49,7 +50,7 @@ class FiltreNotesForm(FormulairePeriode):
 	def __init__(self, eleve, *args, **kwargs):
 		super().__init__(*args, **kwargs)
 		# les matières où l'élève a des notes (choisir une autre matière n'afficherait rien)
-		matieres = Matiere.objects.filter(note__eleve=eleve).distinct().order_by('nom', 'lv', 'temps')
+		matieres = par_ordre_alphabetique(Matiere.objects.filter(note__eleve=eleve).distinct())
 		self.fields['matiere'] = forms.ModelChoiceField(label="Matière", queryset=matieres, empty_label="Toutes",
 			required=False, error_messages={"invalid_choice": "Matière inconnue."})
 		self.fields['matiere'].label_from_instance = nom_matiere

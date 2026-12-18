@@ -418,7 +418,9 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   les filtres `nom_matiere` / `matiere_duree` (objet) ou `nom_affiche` (texte du SQL brut), qui
   appliquent `afficher_nom` (majuscule à chaque mot seulement si le nom est tout en minuscules) ;
   pour un nom mis en minuscules par une requête, `afficheur_noms()` (`accueil/models/matiere.py`).
-  Ne pas appliquer cette règle aux comparaisons, tris, recherches, imports, à l'export CSV du
+  Pour **trier** des matières : `cle_matiere` / `par_ordre_alphabetique` (`accueil/models/matiere.py`,
+  sans tenir compte des majuscules ni des accents), pas `order_by('nom')`.
+  Ne pas appliquer la règle d'affichage aux comparaisons, tris, recherches, imports, à l'export CSV du
   colloscope ni à `app_mobile/`. `Matiere.nomcomplet` ne garde que le libellé technique d'origine
   (« Physique(20min) », écrit par le formulaire) : ne pas l'afficher. Dans une liste de matières,
   `etiquettes_matieres` (`administrateur/forms.py`) ajoute la durée aux homonymes ; la page

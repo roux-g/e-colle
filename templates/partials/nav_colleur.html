@@ -1,6 +1,7 @@
 {% load customfilter %}
 {% comment %}Menu du colleur (inclus par base.html). Barre complète : Notes, Résultats, Décompte,
-Élèves (professeur principal, ou collègue à qui il le permet : Colleur.classes_eleves), Programmes,
+Élèves (professeur principal, ou collègue à qui il le permet : Colleur.classes_eleves ; lien direct
+s'il n'y a qu'une classe), Programmes,
 Planches, puis « Plus » (agenda, colloscope, documents, trombinoscope, groupes, ECTS).{% endcomment %}
 {% with classes=user.colleur.classes.all classes_eleves=user.colleur.classes_eleves matieres_prof=user.colleur.allprofsmatieres %}
 <ul class="navbar-nav me-auto">
@@ -21,7 +22,9 @@ Planches, puis « Plus » (agenda, colloscope, documents, trombinoscope, groupes
 		</ul>
 	</li>
 	<li class="nav-item"><a class="nav-link" href="{% url 'decompte_colleur' %}"><i class="bi bi-clock-history"></i>Décompte</a></li>
-	{% if classes_eleves %}
+	{% if classes_eleves|length == 1 %}{# une seule classe : lien direct, sans menu #}
+	<li class="nav-item"><a class="nav-link" href="{% url 'eleves_colleur' classes_eleves.0.pk %}"><i class="bi bi-person-lines-fill"></i>Élèves</a></li>
+	{% elif classes_eleves %}
 	<li class="nav-item dropdown">
 		<a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-person-lines-fill"></i>Élèves</a>
 		<ul class="dropdown-menu">

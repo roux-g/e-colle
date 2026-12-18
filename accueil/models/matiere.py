@@ -1,4 +1,6 @@
 from django.db import models
+from django.db.models import Case, When
+from unidecode import unidecode
 
 
 def afficher_nom(nom):
@@ -8,6 +10,22 @@ def afficher_nom(nom):
     (souvent mis en minuscules)."""
     nom = nom or ""
     return nom.title() if nom == nom.lower() else nom
+
+
+def cle_matiere(matiere):
+    """Clé de l'ordre alphabétique des matières : nom sans tenir compte des majuscules ni des
+    accents (en SQL, « Mathématiques » passerait avant « anglais » et « Économie » après
+    « zoologie »), puis langue et durée. `sorted(matieres, key=cle_matiere)`."""
+    return (unidecode(matiere.nom or "").casefold(), matiere.lv, matiere.temps, matiere.pk)
+
+
+def par_ordre_alphabetique(matieres):
+    """Le même ensemble de matières (QuerySet), dans l'ordre de `cle_matiere` : pour une liste de
+    choix d'un formulaire, qui demande un QuerySet."""
+    rangs = [m.pk for m in sorted(matieres, key=cle_matiere)]
+    if not rangs:
+        return matieres
+    return matieres.order_by(Case(*[When(pk=pk, then=i) for i, pk in enumerate(rangs)], default=len(rangs)))
 
 
 def afficheur_noms():

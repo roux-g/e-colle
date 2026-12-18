@@ -21,10 +21,10 @@ from django.db.models import Count, Prefetch, ProtectedError
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.formats import date_format
-from unidecode import unidecode
 
 from accueil.htmx import est_htmx, rendre
 from accueil.models import Classe, Config, Eleve, Etablissement, Groupe, JourFerie, Matiere, Semaine
+from accueil.models.matiere import cle_matiere
 from administrateur.forms import (ClasseForm, EtabForm, JourFerieForm, MatiereForm, SemaineForm, SemestreForm,
                                   etiquettes_matieres, libelle_matiere, matieres_proches)
 
@@ -202,7 +202,7 @@ class GestionMatieres(Gestion):
         passerait avant « anglais » et « Économie » après « zoologie »), puis langue et durée."""
         matieres = Matiere.objects.annotate(nb_classes=Count('matieresclasse', distinct=True),
                                             nb_colleurs=Count('colleur', distinct=True))
-        return sorted(matieres, key=lambda m: (unidecode(m.nom).casefold(), m.lv, m.temps, m.pk))
+        return sorted(matieres, key=cle_matiere)
 
     def libelle(self, objet):
         return libelle_matiere(objet)

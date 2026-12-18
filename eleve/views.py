@@ -8,6 +8,7 @@ from accueil.semaines import donnees_semaines, periode_par_defaut
 from urllib.parse import urlencode
 from colleur.forms import SemaineForm
 from accueil.models import Matiere, Note, Programme, Colle, Semaine, Groupe, Devoir, DevoirRendu, TD, Cours, Document, Config, Planche
+from accueil.models.matiere import cle_matiere
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
 from django.db.models import Max
@@ -70,7 +71,11 @@ def note(request):
 	moyennes = Note.objects.bilanEleve(eleve, semin or False, semax or False, avec_pk=True)
 	if matiere:
 		moyennes = [ligne for ligne in moyennes if ligne['matiere__pk'] == matiere.pk]
-	noms = {m.pk: nom_matiere(m) for m in Matiere.objects.filter(pk__in=[ligne['matiere__pk'] for ligne in moyennes])}
+	# ordre alphabétique (bilanEleve, partagé avec l'application mobile, trie comme le SQL :
+	# majuscules avant minuscules)
+	objets = {m.pk: m for m in Matiere.objects.filter(pk__in=[ligne['matiere__pk'] for ligne in moyennes])}
+	moyennes = sorted(moyennes, key=lambda ligne: cle_matiere(objets[ligne['matiere__pk']]))
+	noms = {pk: nom_matiere(m) for pk, m in objets.items()}
 	for ligne in moyennes:
 		ligne['matiere__nom'] = noms[ligne['matiere__pk']]
 		ligne['lien'] = '?' + urlencode(dict(periode, matiere=ligne['matiere__pk']))

@@ -1238,7 +1238,20 @@ les données existantes.
 - Demandé puis écarté par le propriétaire : ouvrir les menus de la barre au survol (ils restent au
   clic).
 
-Tests : `tests/test_eleves_colleur.py` (droit accordé, menu, exports), `tests/test_profil.py`
+**Retouches demandées ensuite** :
+- **Ordre alphabétique des matières** sans tenir compte des majuscules ni des accents (le SQL
+  plaçait « Mathématiques » avant « anglais ») : clé commune `cle_matiere` et, pour la liste d'un
+  formulaire, `par_ordre_alphabetique` (`accueil/models/matiere.py`). Appliqué à la page « Élèves »
+  et à ses exports (`resultats_eleve`, `synthese_classe`), à la page des notes de l'élève (bilan
+  trié dans la vue, `Note.objects.bilanEleve` restant inchangé pour l'application mobile ; liste
+  « Matière » du filtre) et à la page « Matières » de l'administrateur, qui avait déjà ce tri.
+- **Bouton « Élèves »** de la barre : lien direct quand le colleur n'a qu'une classe, menu des
+  classes sinon.
+- **Exports de la page « Élèves »** : étiquettes « Exporter (élève) » et « Exporter (classe) »
+  au-dessus de chaque paire de boutons, comme les autres champs de la bande.
+
+Tests : `tests/test_eleves_colleur.py` (droit accordé, menu, exports, ordre des matières),
+`tests/test_notes_eleve.py` (ordre des matières), `tests/test_profil.py`
 (colonne « Voir la page Élèves », aucun droit de modification permis), `tests/test_mobile.py`
 (menu replié).
 
