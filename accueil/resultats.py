@@ -13,7 +13,9 @@ Règles conservées de l'ancien calcul :
 - rang : du meilleur au moins bon, les moyennes égales (à 1e-6 près) partagent le même rang.
 
 Résultats d'un élève dans toutes ses matières (page « Élèves » du professeur principal,
-colleur.views.eleves) : `resultats_eleve`, mêmes cases, moyennes et rangs.
+colleur.views.eleves) : `resultats_eleve`, mêmes cases, moyennes et rangs ; exports de cette page
+(`exporter_eleve` : l'élève affiché ; `exporter_synthese` : moyenne et rang de chaque élève de la
+classe dans chaque matière).
 """
 from dataclasses import dataclass, field
 from urllib.parse import urlencode
@@ -24,6 +26,7 @@ from unidecode import unidecode
 
 from accueil.exports import nom_de_fichier, reponse_csv, reponse_xlsx
 from accueil.models import Eleve, Matiere, Note, Semaine
+from accueil.models.matiere import afficher_nom
 from accueil.semaines import FormulairePeriode
 
 # Ordre des élèves, choisi par les en-têtes « Élève » et « Moyenne » du tableau (un clic, puis un
@@ -331,3 +334,73 @@ def exporter(format_, classe, matiere, semin, semax, tri=TRI_ALPHABETIQUE):
         return reponse_xlsx(nom, entetes, lignes, feuille="{} {}".format(classe.nom, matiere.nom_affiche),
                             titre=titre, colonnes_fixes=4, formats={3: "0.00"})
     return reponse_csv(nom, entetes, lignes)
+
+
+# ---------- exports de la page « Élèves » (colleur.views.elevesExport) ----------
+
+def libelles_matieres(matieres):
+    """Nom affiché de chaque matière (avec sa langue vivante), la durée précisée pour celles qui
+    portent le même nom (« Physique (20 min) », « Physique (30 min) ») : liste dans le même ordre."""
+    noms = ["{} LV{}".format(afficher_nom(m.nom), m.lv) if m.lv else afficher_nom(m.nom) for m in matieres]
+    return ["{} ({} min)".format(nom, m.temps) if noms.count(nom) > 1 else nom for m, nom in zip(matieres, noms)]
+
+
+def _periode_titre(semin, semax):
+    return ", semaines {} à {}".format(semin.numero, semax.numero) if semin and semax else ""
+
+
+def _periode_fichier(semin, semax):
+    return "S{}-S{}".format(semin.numero, semax.numero) if semin and semax else ""
+
+
+def exporter_eleve(format_, eleve, semin, semax):
+    """Fichier CSV ou Excel des résultats d'un élève (tableau de la page « Élèves ») : une ligne
+    par matière, avec rang, moyenne et notes de chaque semaine."""
+    resultats = resultats_eleve(eleve, semin, semax)
+    libelles = libelles_matieres([ligne.matiere for ligne in resultats.lignes])
+    entetes = ["Matière", "Rang", "Moyenne"] + ["S{}".format(s.numero) for s in resultats.semaines]
+    lignes = [[libelle, ligne.rang, ligne.moyenne] + [case.valeur_export for case in ligne.cases]
+              for libelle, ligne in zip(libelles, resultats.lignes)]
+    nom, prenom_ = nom_famille(eleve.user), prenom(eleve.user)
+    fichier = nom_de_fichier("resultats", nom, prenom_, _periode_fichier(semin, semax), extension=format_)
+    if format_ == "xlsx":
+        return reponse_xlsx(fichier, entetes, lignes, feuille="{} {}".format(nom, prenom_),
+                            titre="Résultats de {} {}{}".format(prenom_, nom, _periode_titre(semin, semax)),
+                            colonnes_fixes=3, formats={2: "0.00"})
+    return reponse_csv(fichier, entetes, lignes)
+
+
+def synthese_classe(classe, semin=None, semax=None):
+    """Moyenne et rang de chaque élève de la classe dans chaque matière où la classe a au moins une
+    note sur la période (mêmes calculs que la page des résultats, resultats_classe) :
+    (matières, lignes), une ligne par élève (ordre alphabétique) = (LigneResultat de la première
+    matière ou élève, [(moyenne, rang) par matière])."""
+    matieres = list(Matiere.objects.filter(
+        pk__in=_sur_periode(Note.objects.filter(eleve__classe=classe), semin, semax).values('matiere'))
+        .order_by('nom', 'lv', 'temps'))
+    par_eleve = {}
+    for i, matiere in enumerate(matieres):
+        for ligne in resultats_classe(matiere, classe, semin, semax).lignes:
+            par_eleve.setdefault(ligne.eleve.pk, (ligne, [(None, None)] * len(matieres)))[1][i] = (ligne.moyenne, ligne.rang)
+    if not matieres:  # aucune note : les élèves seuls
+        for eleve in Eleve.objects.filter(classe=classe).select_related('user'):
+            par_eleve[eleve.pk] = (LigneResultat(eleve, nom_famille(eleve.user), prenom(eleve.user), []), [])
+    lignes = sorted(par_eleve.values(), key=lambda x: x[0].cle_alphabetique)
+    return matieres, lignes
+
+
+def exporter_synthese(format_, classe, semin, semax):
+    """Fichier CSV ou Excel de synthèse de la classe : une ligne par élève, sa moyenne et son rang
+    dans chaque matière."""
+    matieres, lignes = synthese_classe(classe, semin, semax)
+    entetes = ["Nom", "Prénom"]
+    for libelle in libelles_matieres(matieres):
+        entetes += ["{} : moyenne".format(libelle), "{} : rang".format(libelle)]
+    donnees = [[ligne.nom, ligne.prenom] + [valeur for paire in valeurs for valeur in paire]
+               for ligne, valeurs in lignes]
+    fichier = nom_de_fichier("synthese", classe.nom, _periode_fichier(semin, semax), extension=format_)
+    if format_ == "xlsx":
+        return reponse_xlsx(fichier, entetes, donnees, feuille=classe.nom,
+                            titre="Synthèse des résultats de {}{}".format(classe.nom, _periode_titre(semin, semax)),
+                            colonnes_fixes=2, formats={2 + 2 * i: "0.00" for i in range(len(matieres))})
+    return reponse_csv(fichier, entetes, donnees)

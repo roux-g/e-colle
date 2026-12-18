@@ -201,7 +201,8 @@ Ces règles n'empêchent pas une refonte profonde : elles disent seulement *comm
   un colleur : ajout d'une colonne vide), `0039_colleprevue_fictifs` (nombre d'élèves fictifs d'une
   colle prévue : ajout d'une colonne à 0), `0040_user_palette` (choix de la palette : liste des
   valeurs permises seulement, aucun changement en base), `0041_matiere_nom_30` (nom des matières
-  porté à 30 caractères : colonne élargie) : aucune perte de données, appliquées par
+  porté à 30 caractères : colonne élargie), `0042_prof_voir_eleves` (droit de voir la page
+  « Élèves » accordé par le professeur principal : ajout d'une colonne à faux) : aucune perte de données, appliquées par
   `python3 manage.py migrate`.
 - Nom des matières (rien à faire sur le serveur) : un nom saisi avec des majuscules s'affiche
   désormais tel quel (« Histoire des Arts », « SII ») au lieu d'une majuscule à chaque mot

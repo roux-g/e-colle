@@ -1203,10 +1203,50 @@ sans la matière courante ou sans aucune matière), `tests/test_eleves_colleur.p
   formulaire de période (résultats, « Élèves », notes de l'élève, notes et récapitulatif du
   secrétariat).
 
+## 35. Petites améliorations : menu du colleur, page « Élèves », récapitulatif, logo
+
+Une migration (`0042_prof_voir_eleves`, ajout d'une colonne décochée par défaut), sans effet sur
+les données existantes.
+
+- **Menu du colleur** (`templates/partials/nav_colleur.html`) : barre complète Notes, Résultats,
+  **Décompte**, **Élèves**, Programmes, Planches, puis « Plus » (**Agenda**, **Colloscope**,
+  **Documents**, Trombinoscope, Groupes de colle, Crédits ECTS). Décompte et Élèves sortent de
+  « Plus » ; Agenda, Colloscope et Documents y entrent. Le menu replié (☰, moins de 1200 px)
+  répète les rubriques de « Plus » à la suite, dans le même ordre.
+- **Page « Élèves »** (colleur) :
+  - **droit accordé aux collègues** : sur « Mon compte », le tableau des droits du professeur
+    principal a une colonne « Voir la page Élèves » (une case par collègue, enregistrée aussitôt,
+    `DroitsClasseForm`), stockée dans `Prof.voir_eleves` sur toutes les rangées du collègue dans
+    la classe, comme les autres droits. Ce droit ne dépend pas de la configuration de
+    l'administrateur : la carte de la classe s'affiche donc même s'il n'autorise aucune
+    modification des groupes ni du colloscope. `Colleur.classes_eleves` (menu, accueil) et
+    `Colleur.peut_voir_eleves` (vues) remplacent le seul test « professeur principal » ; les
+    autres pages du professeur principal (ECTS…) ne changent pas, ni l'application mobile ;
+  - **exports** dans la bande d'options (`colleur/partials/eleves_exports.html`, vue
+    `elevesExport`, adresse `action/eleves/<classe>/export/<eleve|classe>/<csv|xlsx>`) :
+    « Élève » = le tableau affiché (une ligne par matière : rang, moyenne, notes par semaine,
+    `exporter_eleve`) ; « Classe » = synthèse, une ligne par élève avec sa moyenne et son rang
+    dans chaque matière où la classe a des notes (`synthese_classe`, `exporter_synthese`, mêmes
+    calculs que la page des résultats). Les liens reprennent la période (et l'élève) et reviennent
+    « hors bande » avec le tableau. Libellés des matières : `libelles_matieres` (durée précisée
+    pour deux matières de même nom), aussi utilisé par la page.
+- **Récapitulatif du secrétariat** : cadre ombré des tableaux à lignes alternées
+  (`ec-cadre-alterne`, sensible en thème clair seulement).
+- **Nom de l'établissement sous le logo** : le « y » de « Lycée » était rogné (ligne d'1 em et
+  `overflow: hidden` pour les points de suspension) ; marges intérieures haut et bas compensées par
+  des marges négatives, texte à la même place (`.ec-brand-etab`).
+- Demandé puis écarté par le propriétaire : ouvrir les menus de la barre au survol (ils restent au
+  clic).
+
+Tests : `tests/test_eleves_colleur.py` (droit accordé, menu, exports), `tests/test_profil.py`
+(colonne « Voir la page Élèves », aucun droit de modification permis), `tests/test_mobile.py`
+(menu replié).
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |
 |---|---|---|
+| `0042_prof_voir_eleves` | `Prof.voir_eleves` (droit de voir la page « Élèves » de la classe, accordé par le professeur principal) | aucune (ajout d'une colonne à faux) |
 | `0041_matiere_nom_30` | `Matiere.nom` : 30 caractères au lieu de 20 | aucune (colonne élargie ; SQLite recopie la table) |
 | `0040_user_palette` | `User.css` : choix palette + mode (`auto`, `clair`, `sombre` = Ardoise ; `classique-…`) | aucune (liste des choix seulement, pas de SQL) |
 | `0039_colleprevue_fictifs` | `CollePrevue.fictifs` (nombre d'élèves fictifs d'une colle prévue) | aucune (ajout d'une colonne à 0) |

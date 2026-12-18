@@ -94,11 +94,11 @@ class MobileColleurTests(TestAvecDonnees):
         contenu = self.client.get(reverse("action_colleur")).content.decode()
         # « Plus » seulement dans la barre complète ; ses rubriques, dans le menu replié (☰)
         self.assertIn('<li class="nav-item dropdown d-none d-xl-block">', contenu)
-        self.assertIn('<li class="nav-item d-xl-none"><a class="nav-link" href="{}">'.format(reverse("decompte_colleur")), contenu)
-        for rubrique in ("Trombinoscope", "Groupes de colle", "Élèves"):
-            self.assertIn('<i class="bi bi-{}"></i>{}</a>'.format(
-                {"Trombinoscope": "person-badge", "Groupes de colle": "diagram-3", "Élèves": "person-lines-fill"}[rubrique],
-                rubrique), contenu)
+        self.assertIn('<li class="nav-item d-xl-none"><a class="nav-link" href="{}">'.format(reverse("agenda_colleur")), contenu)
+        for rubrique, icone in (("Colloscope", "calendar3"), ("Documents", "folder2-open"),
+                                ("Trombinoscope", "person-badge"), ("Groupes de colle", "diagram-3")):
+            self.assertIn('<li class="nav-item dropdown d-xl-none">\n\t\t<a class="nav-link dropdown-toggle" href="#" role="button" '
+                          'data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-{}"></i>{}</a>'.format(icone, rubrique), contenu)
         self.assertIn(reverse("trombinoscope_colleur", args=(self.mpsi.pk,)), contenu)
         # boutons « Mon agenda » et « Décompte » de l'accueil masqués sur téléphone
         self.assertIn('<div class="ec-actions d-none d-md-flex">', contenu)

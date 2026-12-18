@@ -4,7 +4,8 @@
 Page « Élèves » du professeur principal (colleur.views.eleves) : résultats d'un élève de la classe
 dans toutes ses matières. Bande d'options en GET, comme les résultats d'une classe
 (partials/resultats/bande.html) : élève (liste filtrable, boutons précédent / suivant : ecolle.js
-section 7) et période ; chaque changement ne recharge que les résultats (#eleves-zone) par htmx.
+section 7), période et exports (élève ou classe) ; chaque changement ne recharge que les résultats
+(#eleves-zone) par htmx, avec les liens des exports « hors bande ».
 « Toute l'année » : periode.js (sans JavaScript : bouton annee=1). Options repliées sur téléphone
 (resultats.js, qui fixe aussi les premières colonnes du tableau quand il défile).
 {% endcomment %}
@@ -27,7 +28,7 @@ section 7) et période ; chaque changement ne recharge que les résultats (#elev
 	hx-trigger="change[!target.matches('.ec-calendrier-champ, .ec-liste > input')], submit">
 	{# bouton d'envoi par défaut (touche Entrée dans un champ) : sans nom, pour que la touche Entrée n'envoie pas annee=1 du bouton « Toute l'année » sans JavaScript (que htmx joindrait ensuite à toutes les requêtes) #}<button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>
 	<details class="ec-options" open data-ec-options>
-	<summary class="card-header ec-options-titre"><span><i class="bi bi-sliders"></i>Options d'affichage</span><span class="small text-body-secondary">élève, période</span></summary>
+	<summary class="card-header ec-options-titre"><span><i class="bi bi-sliders"></i>Options d'affichage</span><span class="small text-body-secondary">élève, période, exports</span></summary>
 	<div class="card-body">
 		{% if eleve %}
 		<div class="ec-bande-champ">
@@ -59,6 +60,7 @@ section 7) et période ; chaque changement ne recharge que les résultats (#elev
 			</div>
 		</fieldset>
 		<button type="submit" class="btn btn-primary btn-sm" data-ec-sans-js>Afficher</button>
+		{% include 'colleur/partials/eleves_exports.html' %}
 	</div>
 	</details>
 </form>

@@ -82,7 +82,8 @@ garder cette langue.
     Ramassée, confirmation, note par défaut) et calcul « colle ramassée » ;
     `test_resultats` : pages « Résultats » du colleur et du secrétariat (tri par les en-têtes,
     choix de la classe), exports CSV / Excel (noms piégés) ; `test_eleves_colleur` : page « Élèves »
-    du professeur principal (résultats d'un élève, choix de l'élève, droits) ; `test_mobile` : balisage de l'affichage sur téléphone (fiches, champs de
+    du professeur principal (résultats d'un élève, choix de l'élève, droits, dont celui accordé aux
+    collègues, menu du colleur, exports élève / classe) ; `test_mobile` : balisage de l'affichage sur téléphone (fiches, champs de
     note, résultats réduits) ; `test_exports` : format des autres exports CSV, aller-retour export / import
     du colloscope ; `test_matieres` : colleur de plusieurs matières (matière mémorisée, boutons
     de choix, décompte, colles individuelles hors 20 min) ;
@@ -128,7 +129,10 @@ Points clés du domaine :
   la connexion). Une matière de 20 min par élève se colle par groupes de trois ; toute autre durée
   élève par élève (`colleur.declaration.individuelle`, comme le colloscope qui y place un élève).
 - Les droits fins passent par des fonctions `is_*` + `@user_passes_test` dans chaque `views.py`,
-  et par le modèle `Prof` (colleur × classe × matière, avec droits de modification).
+  et par le modèle `Prof` (colleur × classe × matière, avec droits de modification et
+  `voir_eleves`), accordés par le professeur principal sur « Mon compte » (`DroitsClasseForm`) :
+  même valeur sur toutes les rangées du collègue dans la classe. Page « Élèves » :
+  `Colleur.peut_voir_eleves` / `classes_eleves`, pas `is_profprincipal`.
 - L'espace administrateur est filtré par adresse IP (`IP_FILTRE_ADMIN`, `IP_FILTRE_ADRESSES`).
 - Beaucoup de calculs passent par du SQL brut dans les managers (`accueil/models/colle.py`,
   `note.py`, `ramassage.py`…), qui doit rester compatible PostgreSQL, MySQL et SQLite.
@@ -359,7 +363,7 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
   `models.TextField`, même schéma en base) pour pouvoir désinstaller django-ckeditor.
 - Les migrations ajoutées ici (`0034_user_theme`, `0035_message_corps_20000`,
   `0036_colleprevue_decalagegroupes`, `0037_colleur_preferences`, `0038_colleur_derniere_matiere`,
-  `0039_colleprevue_fictifs`, `0040_user_palette`, `0041_matiere_nom_30`) n'existent pas dans le dépôt d'origine. Si celui-ci ajoute
+  `0039_colleprevue_fictifs`, `0040_user_palette`, `0041_matiere_nom_30`, `0042_prof_voir_eleves`) n'existent pas dans le dépôt d'origine. Si celui-ci ajoute
   un jour ses propres `0034_…`, il faudra une migration de fusion.
 - Sauvegardes (lot 5f) : tout passe par `accueil/sauvegardes.py` (page de l'administrateur et
   commandes `backup` / `restore`). La base est sauvegardée par `dumpdata` (toutes les applications

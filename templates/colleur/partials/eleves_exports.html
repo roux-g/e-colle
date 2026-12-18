@@ -1,0 +1,22 @@
+{% comment %}
+Exports de la page « Élèves » (colleur.views.elevesExport), sur le modèle des résultats d'une
+classe (partials/resultats/exports.html) : l'élève affiché (son tableau), ou la synthèse de la
+classe (moyenne et rang de chaque élève dans chaque matière), sur la période choisie. Revient
+« hors bande » avec les résultats, pour que les liens suivent l'élève et la période.
+{% endcomment %}<div id="eleves-exports" class="ec-bande-champ ms-auto"{% if oob %} hx-swap-oob="true"{% endif %}>
+	<span class="ec-bande-libelle">Exporter</span>
+	<div class="d-flex flex-wrap gap-3">
+		{% if eleve %}
+		<div class="btn-group btn-group-sm" role="group" aria-label="Exporter les résultats de l'élève affiché">
+			<span class="btn btn-sm btn-outline-secondary disabled ec-export-quoi" aria-hidden="true">Élève</span>
+			<a class="btn btn-sm btn-outline-success" href="{% url 'elevesexport_colleur' classe.pk 'eleve' 'xlsx' %}?{{ parametres_eleve }}" title="Résultats de l'élève affiché, au format Excel"><i class="bi bi-file-earmark-excel"></i>Excel</a>
+			<a class="btn btn-sm btn-outline-secondary" href="{% url 'elevesexport_colleur' classe.pk 'eleve' 'csv' %}?{{ parametres_eleve }}" title="Résultats de l'élève affiché, au format CSV"><i class="bi bi-filetype-csv"></i>CSV</a>
+		</div>
+		{% endif %}
+		<div class="btn-group btn-group-sm" role="group" aria-label="Exporter la synthèse de la classe (moyenne et rang de chaque élève dans chaque matière)">
+			<span class="btn btn-sm btn-outline-secondary disabled ec-export-quoi" aria-hidden="true">Classe</span>
+			<a class="btn btn-sm btn-outline-success" href="{% url 'elevesexport_colleur' classe.pk 'classe' 'xlsx' %}?{{ parametres_classe }}" title="Moyenne et rang de chaque élève dans chaque matière, au format Excel"><i class="bi bi-file-earmark-excel"></i>Excel</a>
+			<a class="btn btn-sm btn-outline-secondary" href="{% url 'elevesexport_colleur' classe.pk 'classe' 'csv' %}?{{ parametres_classe }}" title="Moyenne et rang de chaque élève dans chaque matière, au format CSV"><i class="bi bi-filetype-csv"></i>CSV</a>
+		</div>
+	</div>
+</div>

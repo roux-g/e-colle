@@ -20,7 +20,7 @@
 
 <h2 class="ec-section">Mes classes</h2>
 <div class="ec-grille">
-	{% get_ects as ects %}
+	{% get_ects as ects %}{% with classes_eleves=user.colleur.classes_eleves %}
 	{% for classe in user.colleur.classes.all %}
 	<section class="card ec-carte-classe">
 		<div class="card-header"><i class="bi bi-people"></i>{{ classe.nom }}{% if classe.profprincipal == user.colleur %}<span class="badge text-bg-primary ms-auto">Prof. principal</span>{% endif %}</div>
@@ -40,7 +40,7 @@
 			{% if user.colleur.modifgroupe and classe in user.colleur.classeGroupes %}
 			<a class="list-group-item list-group-item-action" href="{% url 'groupe_colleur' classe.pk %}"><i class="bi bi-diagram-3"></i>Groupes de colle</a>
 			{% endif %}
-			{% if classe.profprincipal == user.colleur %}
+			{% if classe in classes_eleves %}
 			<a class="list-group-item list-group-item-action" href="{% url 'eleves_colleur' classe.pk %}"><i class="bi bi-person-lines-fill"></i>Élèves</a>
 			{% endif %}
 			{% if ects and classe in user.colleur.ectsclasses %}
@@ -50,6 +50,6 @@
 	</section>
 	{% empty %}
 	<p class="text-body-secondary">Aucune classe ne vous est encore attribuée.</p>
-	{% endfor %}
+	{% endfor %}{% endwith %}
 </div>
 {% endblock %}

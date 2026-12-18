@@ -122,37 +122,44 @@ class RangsForm(forms.Form):
 
 class DroitsClasseForm(forms.Form):
     """Droits accordés par le professeur principal d'une classe aux autres professeurs actifs de
-    cette classe : modifier les groupes de colle, modifier le colloscope.
+    cette classe : modifier les groupes de colle, modifier le colloscope, voir la page « Élèves »
+    (résultats de chaque élève dans toutes les matières).
 
     Les droits sont stockés dans les rangées Prof (colleur × classe × matière) ; un colleur les a
     pour la classe dès qu'une de ses rangées les porte (colleur/views.py, modifgroupe et
-    modifcolloscope). On donne donc la même valeur à toutes les rangées du colleur dans la classe.
-    Les rangées du professeur principal (qui a tous les droits) et des comptes inactifs ne sont
-    pas modifiées. Un droit que l'administrateur n'autorise pas (Config.modif_prof_groupe,
-    modif_prof_col) n'est ni affiché ni modifié."""
+    modifcolloscope ; Colleur.peut_voir_eleves). On donne donc la même valeur à toutes les rangées
+    du colleur dans la classe. Les rangées du professeur principal (qui a tous les droits) et des
+    comptes inactifs ne sont pas modifiées. Un droit de modification que l'administrateur
+    n'autorise pas (Config.modif_prof_groupe, modif_prof_col) n'est ni affiché ni modifié ; celui
+    de voir la page « Élèves » ne dépend que du professeur principal."""
+    CHAMPS = {'groupe': 'modifgroupe', 'colloscope': 'modifcolloscope', 'eleves': 'voir_eleves'}
+    OBJETS = {'groupe': "modifier les groupes de colle", 'colloscope': "modifier le colloscope",
+              'eleves': "voir la page Élèves"}
     groupe = forms.ModelMultipleChoiceField(queryset=Colleur.objects.none(), required=False,
                                             widget=forms.CheckboxSelectMultiple)
     colloscope = forms.ModelMultipleChoiceField(queryset=Colleur.objects.none(), required=False,
                                                 widget=forms.CheckboxSelectMultiple)
+    eleves = forms.ModelMultipleChoiceField(queryset=Colleur.objects.none(), required=False,
+                                            widget=forms.CheckboxSelectMultiple)
 
     def __init__(self, classe, config, *args, **kwargs):
         kwargs.setdefault('auto_id', 'droits{}_%s'.format(classe.pk))
         super().__init__(*args, **kwargs)
         self.classe = classe
         self.droits = [nom for nom, permis in (('groupe', config.modif_prof_groupe),
-                                               ('colloscope', config.modif_prof_col)) if permis]
+                                               ('colloscope', config.modif_prof_col), ('eleves', True)) if permis]
         collegues = {}
         profs = (Prof.objects.filter(classe=classe, colleur__user__is_active=True)
                  .exclude(colleur=classe.profprincipal).select_related('colleur__user', 'matiere')
                  .order_by('colleur__user__last_name', 'colleur__user__first_name', 'matiere__nom'))
         for prof in profs:
             ligne = collegues.setdefault(prof.colleur_id, {'colleur': prof.colleur, 'matieres': [],
-                                                           'groupe': False, 'colloscope': False})
+                                                           **{nom: False for nom in self.CHAMPS}})
             ligne['matieres'].append(prof.matiere)
-            ligne['groupe'] |= prof.modifgroupe
-            ligne['colloscope'] |= prof.modifcolloscope
+            for nom, champ in self.CHAMPS.items():
+                ligne[nom] |= getattr(prof, champ)
         self.collegues = list(collegues.values())
-        for nom in ('groupe', 'colloscope'):
+        for nom in self.CHAMPS:
             self.fields[nom].queryset = Colleur.objects.filter(pk__in=list(collegues))
             self.fields[nom].initial = [ligne['colleur'].pk for ligne in self.collegues if ligne[nom]]
 
@@ -165,19 +172,17 @@ class DroitsClasseForm(forms.Form):
 
     def save(self):
         """Enregistre et renvoie la liste des changements, en clair (pour les notifications)."""
-        champs = {'groupe': 'modifgroupe', 'colloscope': 'modifcolloscope'}
-        objets = {'groupe': "les groupes de colle", 'colloscope': "le colloscope"}
         changements = []
         for ligne in self.collegues:
             colleur = ligne['colleur']
             valeurs = {nom: colleur in self.cleaned_data[nom] for nom in self.droits}
             if valeurs:
                 Prof.objects.filter(classe=self.classe, colleur=colleur).update(
-                    **{champs[nom]: valeur for nom, valeur in valeurs.items()})
+                    **{self.CHAMPS[nom]: valeur for nom, valeur in valeurs.items()})
             for nom, valeur in valeurs.items():
                 if valeur != ligne[nom]:
-                    changements.append("{} {} modifier {} de {}.".format(
-                        colleur, "peut désormais" if valeur else "ne peut plus", objets[nom], self.classe.nom))
+                    changements.append("{} {} {} de {}.".format(
+                        colleur, "peut désormais" if valeur else "ne peut plus", self.OBJETS[nom], self.classe.nom))
         return changements
 
 

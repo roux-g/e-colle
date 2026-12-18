@@ -22,7 +22,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.views.decorators.http import require_POST
 from accueil.htmx import rendre, rediriger, est_htmx, rafraichir
 from accueil.securite import rester_connecte
-from accueil.resultats import FiltreResultatsForm, TRI_ALPHABETIQUE, entetes_tri, resultats_classe, resultats_eleve, statistiques_colleurs, exporter
+from accueil.resultats import FiltreResultatsForm, TRI_ALPHABETIQUE, entetes_tri, resultats_classe, resultats_eleve, statistiques_colleurs, exporter, exporter_eleve, exporter_synthese, libelles_matieres
 from accueil.semaines import donnees_semaines, periode_par_defaut
 from colleur.declaration import FICTIF, Declaration, nom_eleve, semestre, texte_note
 from colleur.agenda import (creneaux as agenda_creneaux, creneau_par_cle as agenda_creneau, noter as agenda_noter,
@@ -1147,12 +1147,13 @@ def colloscopeCsv(request,id_classe,id_semin,id_semax):
 
 @user_passes_test(is_colleur, login_url='accueil')
 def eleves(request, id_classe):
-    """Page « Élèves » du professeur principal : résultats d'un élève de la classe dans toutes ses
+    """Page « Élèves » du professeur principal (et des collègues à qui il le permet, page « Mon
+    compte » : Prof.voir_eleves) : résultats d'un élève de la classe dans toutes ses
     matières (accueil.resultats.resultats_eleve : notes par semaine, moyenne, rang dans la classe),
     sur une période. Bande d'options en GET (élève, période) ; htmx : seuls les résultats sont
     rechargés. Sans élève dans l'adresse : le dernier consulté (session), sinon le premier."""
     classe = get_object_or_404(Classe, pk=id_classe)
-    if not is_profprincipal(request.user, classe):
+    if not request.user.colleur.peut_voir_eleves(classe):
         return HttpResponseForbidden("Accès non autorisé")
     filtres, premiere, derniere = periode_par_defaut(request.GET)
     form = FiltreElevesForm(classe, filtres)
@@ -1169,16 +1170,41 @@ def eleves(request, id_classe):
     if eleve:
         request.session['eleve'] = eleve.pk
         resultats = resultats_eleve(eleve, semin, semax)
-        noms = [nom_matiere(ligne.matiere) for ligne in resultats.lignes]
-        for ligne, nom in zip(resultats.lignes, noms):  # même nom (durées différentes) : durée précisée
-            ligne.libelle = "{} ({} min)".format(nom, ligne.matiere.temps) if noms.count(nom) > 1 else nom
+        # même nom (durées différentes) : durée précisée
+        for ligne, libelle in zip(resultats.lignes, libelles_matieres([l.matiere for l in resultats.lignes])):
+            ligne.libelle = libelle
+    periode = {'du': semin.numero if semin else '', 'au': semax.numero if semax else ''}
     contexte = {
         'classe': classe, 'form': form, 'eleve': eleve, 'resultats': resultats, 'semin': semin, 'semax': semax,
         'toute_annee': semin == premiere and semax == derniere,
         'semaines': donnees_semaines(),
         'url_page': reverse('eleves_colleur', args=[classe.pk]),
+        # exports (partials/eleves_exports.html) : l'élève affiché, ou la synthèse de la classe
+        'parametres_eleve': urlencode(dict(periode, eleve=eleve.pk)) if eleve else '',
+        'parametres_classe': urlencode(periode),
+        'partiel': est_htmx(request) and not request.headers.get('HX-History-Restore-Request'),
     }
     return rendre(request, 'colleur/eleves.html', contexte, fragment='colleur/partials/eleves_resultats.html')
+
+
+@user_passes_test(is_colleur, login_url='accueil')
+def elevesExport(request, id_classe, quoi, format_):
+    """Fichier CSV ou Excel de la page « Élèves » (mêmes droits) sur la période de l'adresse :
+    résultats de l'élève `eleve` (quoi = "eleve"), ou synthèse de la classe (quoi = "classe") :
+    moyenne et rang de chaque élève dans chaque matière."""
+    classe = get_object_or_404(Classe, pk=id_classe)
+    if not request.user.colleur.peut_voir_eleves(classe):
+        return HttpResponseForbidden("Accès non autorisé")
+    filtres, _, _ = periode_par_defaut(request.GET)
+    form = FiltreElevesForm(classe, filtres)
+    form.is_valid()  # période invalide : ignorée, comme sur la page
+    semin, semax = form.cleaned_data.get('semin') or None, form.cleaned_data.get('semax') or None
+    if quoi == 'classe':
+        return exporter_synthese(format_, classe, semin, semax)
+    eleve = form.cleaned_data.get('eleve')
+    if eleve is None:
+        raise Http404
+    return exporter_eleve(format_, eleve, semin, semax)
 
 @user_passes_test(is_colleur_modif_ects, login_url='accueil')
 def ectsmatieres(request,id_classe):

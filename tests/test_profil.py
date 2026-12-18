@@ -306,10 +306,31 @@ class DroitsTests(TestAvecDonnees):
         self.post_htmx(self.url, {"groupe": [self.bernard.pk], "colloscope": []})
         self.assertEqual(self.droits(self.bernard), {(True, True)})  # colloscope inchangé
 
-    def test_aucun_droit_autorise(self):
+    def test_aucun_droit_de_modification_autorise(self):
+        """Reste le droit de voir la page « Élèves », qui ne dépend que du professeur principal."""
         Config.objects.filter(pk=Config.objects.get_config().pk).update(modif_prof_col=False, modif_prof_groupe=False)
         self.connecter(COLLEUR)
-        self.assertIn("il n'y a aucun droit à accorder", self.client.get(PROFIL).content.decode())
+        contenu = self.client.get(PROFIL).content.decode()
+        self.assertIn("ne permet pas aux professeurs de modifier les groupes de colle ni le colloscope", contenu)
+        self.assertNotIn("Modifier les groupes", contenu)
+        self.assertIn("Voir la page Élèves", contenu)
+        self.post_htmx(self.url, {"eleves": [self.bernard.pk]})
+        self.assertEqual(set(Prof.objects.filter(colleur=self.bernard, classe=self.mpsi).values_list("voir_eleves", flat=True)), {True})
+
+    def test_voir_la_page_eleves(self):
+        Prof.objects.create(colleur=self.bernard, classe=self.mpsi, matiere=Matiere.objects.get(nom="anglais"),
+                            modifgroupe=False, modifcolloscope=False)
+        self.connecter(COLLEUR)
+        self.assertIn('name="eleves" value="{}"'.format(self.bernard.pk), self.client.get(PROFIL).content.decode())
+        reponse = self.post_htmx(self.url, {"eleves": [self.bernard.pk]})
+        self.assertNotification(reponse, "Sophie BERNARD peut désormais voir la page Élèves de MPSI.")
+        # toutes les rangées du collègue dans la classe, et rien d'autre
+        self.assertEqual(set(Prof.objects.filter(colleur=self.bernard, classe=self.mpsi)
+                             .values_list("voir_eleves", "modifgroupe", "modifcolloscope")), {(True, False, False)})
+        self.assertTrue(self.bernard.peut_voir_eleves(self.mpsi))
+        reponse = self.post_htmx(self.url, {})
+        self.assertNotification(reponse, "Sophie BERNARD ne peut plus voir la page Élèves de MPSI.")
+        self.assertFalse(self.bernard.peut_voir_eleves(self.mpsi))
 
     def test_classe_d_un_autre_professeur_principal(self):
         self.connecter(COLLEUR)

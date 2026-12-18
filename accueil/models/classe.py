@@ -91,6 +91,15 @@ class Colleur(models.Model):
                     return True
         return False
 
+    def classes_eleves(self):
+        """Classes dont le colleur peut voir la page « Élèves » : celles dont il est professeur
+        principal, et celles où le professeur principal le lui permet (Prof.voir_eleves)."""
+        return Classe.objects.filter(Q(profprincipal=self) | Q(classeprof__colleur=self, classeprof__voir_eleves=True)).distinct().order_by('nom')
+
+    def peut_voir_eleves(self, classe):
+        """Vrai si le colleur peut voir la page « Élèves » de la classe (voir classes_eleves)."""
+        return classe.profprincipal_id == self.pk or classe.classeprof.filter(colleur=self, voir_eleves=True).exists()
+
     def ectsclasses(self):
         return Classe.objects.filter(Q(profprincipal=self) | Q(classematiereECTS__profs=self)).distinct().order_by('nom')
 

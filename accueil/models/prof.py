@@ -39,4 +39,7 @@ class Prof(models.Model):
     modifgroupe = models.BooleanField(verbose_name="Droits de modification des groupes de colle")
     modifcolloscope = models.BooleanField(verbose_name="Droits de modification du colloscope")
     cacherang = models.BooleanField(verbose_name = "masquer les rangs des étudiants",default=False)
+    # accordé par le professeur principal (page « Mon compte ») : voir la page « Élèves » de la
+    # classe (résultats de chaque élève dans toutes les matières, colleur.views.eleves)
+    voir_eleves = models.BooleanField(verbose_name="Droit de voir la page Élèves de la classe", default=False)
     objects = ProfManager()

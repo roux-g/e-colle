@@ -306,7 +306,14 @@ a { text-underline-offset: .15em; }
 /* texte à côté du logo : remonté d'un cheveu (les minuscules le font paraître plus bas que le logo) */
 .ec-brand-texte { transform: translateY(-.15rem); }
 .ec-brand-nom { font-weight: 700; letter-spacing: -.01em; font-size: 1.1rem; }
-.ec-brand-etab { font-size: .72rem; color: var(--ec-texte-doux); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: .15rem; }
+/* nom de l'établissement, coupé par des points de suspension s'il est trop long : sa ligne fait
+   1 em (lh-1 du parent), et overflow: hidden rognerait les jambages (« y » de « Lycée ») et les
+   accents des majuscules (« É ») ; les marges intérieures les laissent visibles, les marges
+   négatives rendent la place prise (position du texte inchangée) */
+.ec-brand-etab {
+	font-size: .72rem; color: var(--ec-texte-doux); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+	padding-block: .25em; margin-top: calc(.15rem - .25em); margin-bottom: -.25em;
+}
 .ec-logo {
 	display: inline-grid; place-items: center;
 	width: 2.1rem; height: 2.1rem; border-radius: .6rem;
@@ -1089,6 +1096,9 @@ html:not(.ec-js) .ec-action-choix { display: flex; }
 .ec-bande-libelle { display: block; margin-bottom: .25rem; font-size: .8rem; font-weight: 500; color: var(--ec-texte-doux); }
 .ec-bande-filtres legend .ec-bouton-mini { margin-left: .25rem; }
 .ec-bouton-mini { --bs-btn-padding-y: 0; --bs-btn-padding-x: .45rem; --bs-btn-font-size: .75rem; line-height: 1.5; }
+/* exports de la page « Élèves » (colleur/partials/eleves_exports.html) : « Élève » / « Classe » en
+   tête de chaque groupe de boutons, simple étiquette (pas un bouton) */
+.ec-export-quoi { opacity: 1 !important; color: var(--ec-texte-doux) !important; background: var(--ec-surface-2); font-weight: 500; }
 .ec-tableau-recap th, .ec-tableau-recap td { white-space: nowrap; }
 .ec-tableau-recap thead th { vertical-align: bottom; }
 .ec-tableau-recap th[scope="rowgroup"] { vertical-align: top; }

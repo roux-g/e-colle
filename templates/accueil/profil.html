@@ -51,7 +51,7 @@ dans le menu du compte (base.html).
 		{% if forms_droits %}
 		<section id="compte-droits" class="ec-ancre" aria-labelledby="compte-droits-titre">
 			<h2 class="ec-section mt-0" id="compte-droits-titre">Droits des collègues</h2>
-			<p class="text-body-secondary small">En tant que professeur principal, vous choisissez quels professeurs de la classe peuvent modifier ses groupes de colle et son colloscope. Vous gardez vous-même tous les droits.</p>
+			<p class="text-body-secondary small">En tant que professeur principal, vous choisissez quels professeurs de la classe peuvent modifier ses groupes de colle et son colloscope, et voir sa page « Élèves » (résultats de chaque élève dans toutes les matières). Vous gardez vous-même tous les droits.</p>
 			<div class="d-grid gap-4">
 				{% for form_droits in forms_droits %}{% include 'accueil/partials/profil_droits.html' %}{% endfor %}
 			</div>

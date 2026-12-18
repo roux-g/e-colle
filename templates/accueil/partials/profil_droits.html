@@ -5,11 +5,9 @@ ignorée sauf la notification) ; sans JavaScript, bouton Enregistrer. Variable :
 {% endcomment %}{% with classe=form_droits.classe %}<section class="card ec-carte-classe" id="compte-droits-{{ classe.pk }}" aria-labelledby="compte-droits-{{ classe.pk }}-titre">
 	<div class="card-header">
 		<i class="bi bi-mortarboard"></i><h3 class="h6 mb-0 fw-semibold" id="compte-droits-{{ classe.pk }}-titre">{{ classe.nom }}</h3>
-		{% if form_droits.droits and form_droits.collegues %}<span class="small fw-normal text-body-secondary ms-auto" data-ec-js><i class="bi bi-cloud-check me-1"></i>Enregistrement automatique</span>{% endif %}
+		{% if form_droits.collegues %}<span class="small fw-normal text-body-secondary ms-auto" data-ec-js><i class="bi bi-cloud-check me-1"></i>Enregistrement automatique</span>{% endif %}
 	</div>
-	{% if not form_droits.droits %}
-	<div class="card-body text-body-secondary small">L'administrateur ne permet pas aux professeurs de modifier les groupes de colle ni le colloscope : il n'y a aucun droit à accorder.</div>
-	{% elif not form_droits.collegues %}
+	{% if not form_droits.collegues %}
 	<div class="card-body text-body-secondary small">Aucun autre professeur n'est rattaché à cette classe.</div>
 	{% else %}
 	<form method="post" action="{% url 'profil_droits' classe.pk %}"
@@ -23,6 +21,7 @@ ignorée sauf la notification) ; sans JavaScript, bouton Enregistrer. Variable :
 						<th scope="col">Professeur</th>
 						{% if 'groupe' in form_droits.droits %}<th scope="col" class="text-center ec-col-droit">Modifier les groupes</th>{% endif %}
 						{% if 'colloscope' in form_droits.droits %}<th scope="col" class="text-center ec-col-droit">Modifier le colloscope</th>{% endif %}
+						<th scope="col" class="text-center ec-col-droit">Voir la page Élèves</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -36,7 +35,7 @@ ignorée sauf la notification) ; sans JavaScript, bouton Enregistrer. Variable :
 						<td class="text-center">
 							<div class="d-inline-flex">
 								<input class="form-check-input ec-case-droit" type="checkbox" name="{{ nom }}" value="{{ ligne.colleur.pk }}" id="droits{{ classe.pk }}_{{ nom }}_{{ ligne.colleur.pk }}"{% if coche %} checked{% endif %}>
-								<label class="visually-hidden" for="droits{{ classe.pk }}_{{ nom }}_{{ ligne.colleur.pk }}">{% if nom == 'groupe' %}Modifier les groupes{% else %}Modifier le colloscope{% endif %} : {{ ligne.colleur }}</label>
+								<label class="visually-hidden" for="droits{{ classe.pk }}_{{ nom }}_{{ ligne.colleur.pk }}">{% if nom == 'groupe' %}Modifier les groupes{% elif nom == 'colloscope' %}Modifier le colloscope{% else %}Voir la page Élèves{% endif %} : {{ ligne.colleur }}</label>
 							</div>
 						</td>
 						{% endfor %}
@@ -45,8 +44,8 @@ ignorée sauf la notification) ; sans JavaScript, bouton Enregistrer. Variable :
 				</tbody>
 			</table>
 		</div>
-		{% if form_droits.droits|length < 2 %}
-		<p class="small text-body-secondary px-3 pt-2 mb-0">{% if 'groupe' in form_droits.droits %}L'administrateur ne permet pas aux professeurs de modifier le colloscope.{% else %}L'administrateur ne permet pas aux professeurs de modifier les groupes de colle.{% endif %}</p>
+		{% if 'groupe' not in form_droits.droits or 'colloscope' not in form_droits.droits %}
+		<p class="small text-body-secondary px-3 pt-2 mb-0">L'administrateur ne permet pas aux professeurs de modifier {% if 'groupe' in form_droits.droits %}le colloscope{% elif 'colloscope' in form_droits.droits %}les groupes de colle{% else %}les groupes de colle ni le colloscope{% endif %}.</p>
 		{% endif %}
 		<div class="card-body pt-3" data-ec-sans-js>
 			<button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i>Enregistrer les droits de {{ classe.nom }}</button>

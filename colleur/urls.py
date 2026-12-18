@@ -43,6 +43,7 @@ re_path(r'^action/groupe/placer/(\d+)$', views.groupePlacer, name="groupeplacer_
 re_path(r'^action/groupe/recopier/(\d+)$', views.groupeCopie, name="groupecopie_colleur"),
 re_path(r'^action/groupe/importer/(\d+)$', views.groupeImport, name="groupeimport_colleur"),
 re_path(r'^action/eleves/(\d+)$', views.eleves,name="eleves_colleur"),
+re_path(r'^action/eleves/(\d+)/export/(eleve|classe)/(csv|xlsx)$', views.elevesExport,name="elevesexport_colleur"),
 re_path(r'^action/colloscope/([0-1]{1})/(\d+)$', views.colloscope,name="colloscope_colleur"),
 re_path(r'^action/colloscope/([0-1]{1})/(\d+)/(\d+)/(\d+)$', views.colloscope2,name="colloscope2_colleur"),
 re_path(r'^action/colloscope/pdf/(\d+)/(\d+)/(\d+)$', views.colloscopePdf,name="colloscopepdf_colleur"),
