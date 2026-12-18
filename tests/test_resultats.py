@@ -202,9 +202,13 @@ class ResultatsTests(TestAvecDonnees):
         # p.martin ne colle pas en informatique en MP* : la page passe aux maths, retenues
         reponse = self.client.get(reverse("resultat_colleur", args=[self.mpstar.pk]))
         self.assertEqual(reponse.context["matiere"], self.maths)
-        self.assertContains(reponse, "Vous ne collez pas en Informatique en MP*")
+        # pas de message : le bouton de la matière clignote
+        self.assertNotContains(reponse, "Vous ne collez pas")
+        self.assertContains(reponse, "ec-clignote", count=1)
         self.assertEqual(self.client.session["matiere"], self.maths.pk)
         self.assertEqual(Colleur.objects.get(user__username=COLLEUR).derniere_matiere_id, self.maths.pk)
+        # la page suivante ne clignote plus
+        self.assertNotContains(self.client.get(reverse("resultat_colleur", args=[self.mpstar.pk])), "ec-clignote")
 
     def test_classe_sans_aucune_matiere(self):
         martin = Colleur.objects.get(user__username=COLLEUR)

@@ -138,6 +138,31 @@ class MatieresTests(TestAvecDonnees):
         self.assertEqual(contenu.count("ec-resultats-resume"), 1)
         self.assertIn('class="ec-resultats-resume small text-body-secondary d-md-none"', contenu)
 
+    def test_choix_de_la_classe_des_notes(self):
+        self.connecter(COLLEUR)
+        notes_mpstar = reverse("note_colleur", args=(self.mpstar.pk,))
+        # bouton de la classe, à gauche de celui de la matière : liens vers les notes des deux classes
+        contenu = self.client.get(self.notes_mpsi).content.decode()
+        self.assertIn('title="Classe : MPSI (changer)"', contenu)
+        self.assertIn('href="{}"'.format(notes_mpstar), contenu)
+        self.assertLess(contenu.index('title="Classe : MPSI'), contenu.index('form="ec-matiere-page"'))
+        self.assertNotIn("ec-clignote", contenu)
+        # informatique en MPSI, puis MP* (pas d'informatique) : passage aux maths, bouton qui clignote
+        self.client.post(CHANGER, {"matiere": self.info.pk})
+        reponse = self.client.get(notes_mpstar)
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.context["matiere"], self.maths)
+        self.assertContains(reponse, "ec-clignote", count=1)
+        self.assertNotContains(reponse, "Vous ne collez pas")
+        self.martin.refresh_from_db()
+        self.assertEqual((self.session_matiere(), self.martin.derniere_matiere_id), (self.maths.pk, self.maths.pk))
+        self.assertNotContains(self.client.get(notes_mpstar), "ec-clignote")
+        # une seule classe : simple étiquette
+        self.martin.classes.remove(self.mpstar)
+        contenu = self.client.get(self.notes_mpsi).content.decode()
+        self.assertIn('ec-choix-matiere-seule" title="Classe : MPSI"', contenu)
+        self.assertNotIn('href="{}"'.format(notes_mpstar), contenu)
+
     # ---------- décompte ----------
 
     def test_decompte(self):

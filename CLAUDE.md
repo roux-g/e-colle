@@ -86,10 +86,10 @@ garder cette langue.
     collègues, menu du colleur, exports élève / classe) ; `test_mobile` : balisage de l'affichage sur téléphone (fiches, champs de
     note, résultats réduits) ; `test_exports` : format des autres exports CSV, aller-retour export / import
     du colloscope ; `test_matieres` : colleur de plusieurs matières (matière mémorisée, boutons
-    de choix, décompte, colles individuelles hors 20 min) ;
+    de choix de la matière et de la classe des notes, décompte, colles individuelles hors 20 min) ;
     `test_admin_gestion` : pages « liste + marge » de l'administrateur (classes, matières,
     établissements, semaines et leur génération, photos), professeurs des classes, informations
-    d'accueil (lot 5) ; `test_admin_comptes` : listes des élèves et des colleurs (filtres,
+    d'accueil (lot 5), page « Configuration » ; `test_admin_comptes` : listes des élèves et des colleurs (filtres,
     actions sur la sélection, suppressions, RGPD) ; `test_admin_import` : ajout / modification des
     comptes, import CSV / Excel avec aperçu ; `test_secretariat` : récapitulatif des heures
     (totaux par catégorie, regroupements, exports), ramassages (fichiers, anciennes adresses,
@@ -126,7 +126,9 @@ Points clés du domaine :
   qui conditionne ses menus et ses vues. Elle se change par les boutons
   `partials/choix_matiere.html` (POST vers `colleur.views.changerMatiere`, retour à la même page) et
   toujours par `_memoriser_matiere`, qui la retient aussi sur `Colleur.derniere_matiere` (reprise à
-  la connexion). Une matière de 20 min par élève se colle par groupes de trois ; toute autre durée
+  la connexion). Pages Notes et Résultats : bouton de la classe (`partials/choix_classe.html`) ;
+  dans une classe sans la matière courante, `_matiere_dans_classe` passe à la matière de la classe
+  et fait clignoter le bouton de la matière (paramètre `clignoter`, classe `ec-clignote`), sans message. Une matière de 20 min par élève se colle par groupes de trois ; toute autre durée
   élève par élève (`colleur.declaration.individuelle`, comme le colloscope qui y place un élève).
 - Les droits fins passent par des fonctions `is_*` + `@user_passes_test` dans chaque `views.py`,
   et par le modèle `Prof` (colleur × classe × matière, avec droits de modification et

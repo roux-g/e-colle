@@ -14,8 +14,9 @@
 		<p class="ec-sous-titre" data-ec-js>Notes, semaines, élèves{% if avec_groupes %} et groupes{% endif %} se modifient directement dans le tableau.</p>
 	</div>
 	<div class="ec-actions">
-		{# matière : celles du colleur enseignées dans cette classe (colleur.views.changerMatiere) #}
-		{% include 'partials/choix_matiere.html' with matieres=matieres_classe formulaire='ec-matiere-page' %}
+		{# classe : celles où le colleur a une matière ; matière : celles du colleur enseignées dans cette classe (colleur.views.changerMatiere), qui clignote si elle vient d'être changée pour la classe #}
+		{% include 'partials/choix_classe.html' with classes=classes_colleur nom_url='note_colleur' %}
+		{% include 'partials/choix_matiere.html' with matieres=matieres_classe formulaire='ec-matiere-page' clignoter=matiere_changee %}
 		{% include 'partials/choix_matiere_formulaire.html' with formulaire='ec-matiere-page' %}
 		<div class="dropdown" data-ec-js>
 			<button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-sliders"></i>Paramètres</button>

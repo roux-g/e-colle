@@ -84,17 +84,18 @@ def action(request):
 
 @ip_filter
 def config(request):
-    """Renvoie la vue de la page de configuration de l'administrateur"""
+    """Configuration du site : enregistrement (POST), puis retour à la page avec une notification."""
     form = ConfigForm(request.POST or None,instance=Config.objects.get_config())
     if form.is_valid():
         form.save()
-        return redirect('configconfirm')
-    return render(request,'administrateur/config.html',{'form':form})
+        messages.success(request, "Configuration enregistrée.")
+        return redirect('config')
+    return render(request,'administrateur/config.html',{'form':form}, status=400 if form.is_bound else 200)
 
 @ip_filter
 def configconfirm(request):
-    """Renvoie la vue de la page de confirmation de modification de la configuration"""
-    return render(request,'administrateur/configconfirm.html')
+    """Ancienne page de confirmation : redirige vers la configuration."""
+    return redirect('config')
 
 @ip_filter
 def information(request):

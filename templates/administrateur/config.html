@@ -1,15 +1,87 @@
-{% extends 'administrateur/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
+{% load customfilter %}
+{% comment %}
+Configuration du site (administrateur.views.config) : un seul formulaire, en sections. Un réglage
+qui dépend d'une case (droit accordé d'office, détails des fiches ECTS) est masqué tant que la case
+n'est pas cochée, par CSS seul (ecolle.css 3.p : .ec-config-option et .ec-config-dependant) ; il
+reste envoyé avec le formulaire, comme avant.
+{% endcomment %}
+{% block title %}Configuration · e-colle{% endblock %}
 {% block body %}
-	<table class="accueil"><tr><td>Configuration du site</td></tr></table>
-	<form method="POST">
-		{% csrf_token %}
-	<table class="tableausimple">
-		{{form.as_table}}
-	<tr><td colspan="2"><input type="submit"/></td></tr>
-	</table>
-	</form>
-{% endblock %}
-{% block javascript %}
-<script type="text/javascript" src="{% static 'javascript/config.js' %}"></script>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_admin' %}">Administration</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Configuration</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Configuration</h1>
+	</div>
+</div>
+
+<form method="post" action="{% url 'config' %}" class="ec-config">
+	{% csrf_token %}
+	{% include "partials/formulaire/erreurs.html" with errors=form.non_field_errors %}
+
+	<section class="card ec-carte-formulaire">
+		<div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-building me-2"></i>Établissement</h2></div>
+		<div class="card-body">
+			{# libellé et champ sur une même ligne (passent l'un sous l'autre si la place manque) #}
+			{% with field=form.nom_etablissement %}
+			<div class="ec-config-ligne">
+				<label for="{{ field.id_for_label }}">{{ field.label }}&nbsp;:</label>
+				{{ field|widget_bootstrap }}
+			</div>
+			{% include "partials/formulaire/aide_erreurs.html" %}
+			{% endwith %}
+		</div>
+	</section>
+
+	<section class="card ec-carte-formulaire">
+		<div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-person-check me-2"></i>Colloscope et groupes de colle</h2></div>
+		<div class="card-body">
+			<h3 class="ec-config-titre">Enseignants</h3>
+			<div class="ec-config-option">
+				{{ form.modif_prof_col.as_field_group }}
+				<div class="ec-config-dependant">{{ form.default_modif_col.as_field_group }}</div>
+			</div>
+			<div class="ec-config-option">
+				{{ form.modif_prof_groupe.as_field_group }}
+				<div class="ec-config-dependant">{{ form.default_modif_groupe.as_field_group }}</div>
+			</div>
+			<h3 class="ec-config-titre">Secrétariat</h3>
+			{{ form.modif_secret_col.as_field_group }}
+			{{ form.modif_secret_groupe.as_field_group }}
+		</div>
+	</section>
+
+	<section class="card ec-carte-formulaire">
+		<div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-toggles me-2"></i>Options</h2></div>
+		<div class="card-body">
+			{{ form.message_eleves.as_field_group }}
+			{{ form.mathjax.as_field_group }}
+			{{ form.app_mobile.as_field_group }}
+		</div>
+	</section>
+
+	<section class="card ec-carte-formulaire">
+		<div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-award me-2"></i>Fiches de crédits ECTS</h2></div>
+		<div class="card-body ec-config-option">
+			{{ form.ects.as_field_group }}
+			<div class="ec-config-dependant">
+				{{ form.ects_modif.as_field_group }}
+				{{ form.nom_adresse_etablissement.as_field_group }}
+				<div class="row g-3">
+					<div class="col-sm-6">{{ form.ville.as_field_group }}</div>
+					<div class="col-sm-6">{{ form.academie.as_field_group }}</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<div class="ec-config-envoi">
+		<button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i>Enregistrer</button>
+	</div>
+</form>
 {% endblock %}

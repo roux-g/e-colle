@@ -20,10 +20,36 @@ from PIL import Image as PILImage
 
 
 class ConfigForm(forms.ModelForm):
+    """Configuration du site (page « Configuration » de l'administrateur). Libellés et aides
+    précisés ici, pas dans le modèle : sans migration."""
     class Meta:
         model = Config
         fields=['nom_etablissement','app_mobile','modif_secret_col','modif_secret_groupe','modif_prof_col','default_modif_col',\
         'modif_prof_groupe','default_modif_groupe','message_eleves','mathjax','ects','ects_modif','nom_adresse_etablissement','ville','academie']
+        labels = {
+            "modif_prof_col": "Les enseignants peuvent modifier le colloscope",
+            "default_modif_col": "Droit accordé d'office à chaque nouvel enseignant d'une classe",
+            "modif_prof_groupe": "Les enseignants peuvent modifier les groupes de colle",
+            "default_modif_groupe": "Droit accordé d'office à chaque nouvel enseignant d'une classe",
+            "modif_secret_col": "Le secrétariat peut modifier le colloscope",
+            "modif_secret_groupe": "Le secrétariat peut modifier les groupes de colle",
+            "message_eleves": "Les élèves peuvent écrire aux colleurs (pas seulement leur répondre)",
+            "mathjax": "Mise en forme des formules mathématiques (LaTeX)",
+            "app_mobile": "Autoriser l'application mobile",
+            "ects": "Gestion des fiches de crédits ECTS",
+            "ects_modif": "Modification des matières et coefficients ECTS",
+            "nom_adresse_etablissement": "Nom complet et adresse de l'établissement",
+        }
+        help_texts = {
+            "nom_etablissement": "Nom court, repris en tête des documents PDF et dans l'application mobile.",
+            "default_modif_col": "Sinon, le droit se donne enseignant par enseignant (page « Professeurs »).",
+            "default_modif_groupe": "Sinon, le droit se donne enseignant par enseignant (page « Professeurs »).",
+            "mathjax": "Formules écrites entre $ … $ dans les programmes, les commentaires des notes et les devoirs.",
+            "nom_adresse_etablissement": "Sur plusieurs lignes, tel qu'il doit figurer sur les fiches.",
+            "ville": "Pour la mention « Fait à … » des attestations.",
+            "academie": "Pour la signature du recteur sur les attestations.",
+        }
+        widgets = {"nom_adresse_etablissement": forms.Textarea(attrs={"rows": 3})}
 
 
 class InformationForm(forms.ModelForm):

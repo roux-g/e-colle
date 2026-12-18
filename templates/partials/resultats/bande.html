@@ -26,7 +26,7 @@ au-delà, où le titre est masqué).
 		<div class="ec-bande-champ">
 			<span class="ec-bande-libelle">Matière</span>
 			{% if matieres_classe %}
-			{% include 'partials/choix_matiere.html' with matieres=matieres_classe formulaire='ec-matiere-page' classe_bouton='btn-sm btn-outline-secondary' %}
+			{% include 'partials/choix_matiere.html' with matieres=matieres_classe formulaire='ec-matiere-page' classe_bouton='btn-sm btn-outline-secondary' clignoter=matiere_changee %}
 			{% else %}
 			<span class="btn btn-sm btn-outline-secondary disabled">Aucune</span>
 			{% endif %}

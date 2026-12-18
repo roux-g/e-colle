@@ -175,10 +175,11 @@ def _classe_et_matiere(request, id_classe):
 
 # ---------- tableau des notes (lot 1b : colleur/notes.py) ----------
 
-def _contexte_notes(request, classe, matiere, preferences=None, saisies=None, anciennes=None):
+def _contexte_notes(request, classe, matiere, preferences=None, saisies=None, anciennes=None, matiere_changee=False):
     """`saisies` : {(pk d'une colle prévue, clé de la place): note tapée, pas encore enregistrée}, à
     remettre dans le tableau. `anciennes` : {pk d'une note qui vient d'être créée : place qu'elle
-    occupait dans la colle prévue} (data-ec-ancienne, ecolle.js section 13)."""
+    occupait dans la colle prévue} (data-ec-ancienne, ecolle.js section 13). `matiere_changee` :
+    le bouton de la matière clignote (_matiere_dans_classe)."""
     colleur = request.user.colleur
     lignes, avec_groupes, avec_programmes = tableau_notes(colleur, classe, matiere,
                                                           avec_ramassage=colleur.afficher_ramassage)
@@ -192,7 +193,8 @@ def _contexte_notes(request, classe, matiere, preferences=None, saisies=None, an
             'avec_programmes': avec_programmes, 'semaine_cible': semaine_cible(colleur, classe, matiere),
             'decalage': decalage_groupes(colleur, classe, matiere), 'colleur': colleur,
             'preferences': preferences or PreferencesNotesForm(instance=colleur),
-            'matieres_classe': _matieres_classe(colleur, classe)}
+            'matieres_classe': _matieres_classe(colleur, classe), 'matiere_changee': matiere_changee,
+            'classes_colleur': _classes_colleur(colleur)}
 
 
 def _matieres_classe(colleur, classe):
@@ -200,9 +202,32 @@ def _matieres_classe(colleur, classe):
     return list(classe.matieres.filter(colleur=colleur).order_by('nom', 'lv', 'temps'))
 
 
-def _tableau(request, classe, matiere, status=None, preferences=None, saisies=None, anciennes=None):
+def _matiere_dans_classe(request, classe):
+    """Matières du colleur dans la classe et matière de la page (pages Notes et Résultats) : la
+    matière courante si le colleur l'a dans la classe ; sinon sa matière dans la classe (la
+    dernière utilisée si possible), qui devient la matière courante, comme par le bouton de
+    matière. Renvoie (matières, matière ou None, changée) : `changee` fait clignoter le bouton de
+    la matière (classe ec-clignote) pour signaler le changement."""
+    colleur = request.user.colleur
+    matieres = _matieres_classe(colleur, classe)
+    matiere = next((m for m in matieres if m.pk == request.session.get('matiere')), None)
+    changee = False
+    if matiere is None and matieres:
+        changee = Matiere.objects.filter(pk=request.session.get('matiere')).exists()
+        matiere = next((m for m in matieres if m.pk == colleur.derniere_matiere_id), matieres[0])
+        _memoriser_matiere(request, matiere.pk)
+    return matieres, matiere, changee
+
+
+def _classes_colleur(colleur):
+    """Classes du choix « Classe » (pages Notes et Résultats) : celles où le colleur a au moins une
+    matière, toutes matières confondues."""
+    return colleur.classes.filter(matieres__in=colleur.matieres.all()).distinct().order_by('nom')
+
+
+def _tableau(request, classe, matiere, status=None, preferences=None, saisies=None, anciennes=None, matiere_changee=False):
     """Page des notes, ou seulement le tableau pour une requête htmx."""
-    return rendre(request, 'colleur/note.html', _contexte_notes(request, classe, matiere, preferences, saisies, anciennes),
+    return rendre(request, 'colleur/note.html', _contexte_notes(request, classe, matiere, preferences, saisies, anciennes, matiere_changee),
                   fragment='colleur/partials/notes_tableau.html', status=status)
 
 
@@ -222,9 +247,14 @@ def _apres_modification(request, note):
 
 @user_passes_test(is_colleur, login_url='accueil')
 def note(request, id_classe):
-    """Tableau des notes données par le colleur dans la classe, modifiable sur place."""
-    classe, matiere = _classe_et_matiere(request, id_classe)
-    return _tableau(request, classe, matiere)
+    """Tableau des notes données par le colleur dans la classe, modifiable sur place. Dans une
+    classe où le colleur n'a pas sa matière courante (bouton de la classe), celle-ci passe à sa
+    matière dans la classe (_matiere_dans_classe) et le bouton de la matière clignote."""
+    classe = get_object_or_404(request.user.colleur.classes.all(), pk=id_classe)
+    _, matiere, changee = _matiere_dans_classe(request, classe)
+    if matiere is None:
+        raise Http404
+    return _tableau(request, classe, matiere, matiere_changee=changee)
 
 
 @user_passes_test(is_colleur, login_url='accueil')
@@ -647,12 +677,6 @@ def _resultats_classe_matiere(request, id_classe):
     return classe, matiere
 
 
-def _classes_resultats(colleur):
-    """Classes du choix « Classe » de la page des résultats : celles où le colleur a au moins une
-    matière, toutes matières confondues."""
-    return colleur.classes.filter(matieres__in=colleur.matieres.all()).distinct().order_by('nom')
-
-
 def _filtres_resultats(request):
     """Formulaire des filtres (période, tri) lu dans l'adresse ; un filtre invalide est ignoré."""
     filtres, premiere, derniere = periode_par_defaut(request.GET)
@@ -673,7 +697,7 @@ def resultat(request, id_classe):
     colleurs et exports CSV / Excel.
     Choix d'une autre classe (paramètre `classe`) : redirection vers sa page, mêmes période et
     ordre. Dans une classe où le colleur n'a pas sa matière courante, celle-ci passe à sa matière
-    dans la classe (la dernière utilisée si possible), comme par le bouton de matière."""
+    dans la classe (_matiere_dans_classe), et le bouton de la matière clignote."""
     colleur = request.user.colleur
     classe = get_object_or_404(colleur.classes.all(), pk=id_classe)
     autre = request.GET.get('classe', '')
@@ -681,15 +705,7 @@ def resultat(request, id_classe):
         parametres = request.GET.copy()
         del parametres['classe']
         return redirect(reverse('resultat_colleur', args=[autre]) + ('?' + parametres.urlencode() if parametres else ''))
-    matieres = _matieres_classe(colleur, classe)
-    matiere = next((m for m in matieres if m.pk == request.session.get('matiere')), None)
-    if matiere is None and matieres:
-        ancienne = Matiere.objects.filter(pk=request.session.get('matiere')).first()
-        matiere = next((m for m in matieres if m.pk == colleur.derniere_matiere_id), matieres[0])
-        _memoriser_matiere(request, matiere.pk)
-        if ancienne:
-            messages.info(request, "Vous ne collez pas en {} en {} : matière {}.".format(
-                nom_matiere(ancienne), classe.nom, nom_matiere(matiere)))
+    matieres, matiere, matiere_changee = _matiere_dans_classe(request, classe)
     form, semin, semax, tri, premiere, derniere = _filtres_resultats(request)
     isprof = matiere is not None and is_prof(request.user, matiere, classe)
     periode = {'du': semin.numero if semin else '', 'au': semax.numero if semax else ''}
@@ -706,7 +722,8 @@ def resultat(request, id_classe):
         'partiel': est_htmx(request) and not request.headers.get('HX-History-Restore-Request'),
         'stats': None,
         'matieres_classe': matieres,
-        'classes_colleur': _classes_resultats(colleur),
+        'matiere_changee': matiere_changee,
+        'classes_colleur': _classes_colleur(colleur),
     }
     if isprof:
         contexte['stat_global'], contexte['stats'] = statistiques_colleurs(matiere, classe, semin, semax)

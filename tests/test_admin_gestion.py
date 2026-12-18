@@ -480,3 +480,54 @@ class InformationsTests(TestAvecDonnees):
         self.assertEqual(self.client.get(reverse("informationmodif_secret", args=(info.pk,))).status_code, 404)
         self.client.post(reverse("informationsuppr_secret", args=(info.pk,)))
         self.assertTrue(Information.objects.filter(pk=info.pk).exists())
+
+
+class ConfigurationTests(TestAvecDonnees):
+    """Page « Configuration » (fin du lot 5) : sections, réglages dépendants, enregistrement."""
+
+    def setUp(self):
+        self.connecter(ADMIN)
+
+    def donnees(self, **changements):
+        """Données POST de la configuration actuelle, avec les `changements`."""
+        config = Config.objects.get_config()
+        donnees = {"nom_etablissement": config.nom_etablissement, "ects_modif": config.ects_modif,
+                   "nom_adresse_etablissement": config.nom_adresse_etablissement, "ville": config.ville,
+                   "academie": config.academie}
+        for case in ("app_mobile", "modif_secret_col", "modif_secret_groupe", "modif_prof_col", "default_modif_col",
+                     "modif_prof_groupe", "default_modif_groupe", "message_eleves", "mathjax", "ects"):
+            if getattr(config, case):
+                donnees[case] = "on"
+        donnees.update(changements)
+        return {cle: valeur for cle, valeur in donnees.items() if valeur is not None}
+
+    def test_affichage(self):
+        contenu = self.client.get(reverse("config")).content.decode()
+        for ancien in ("tableausimple", 'class="accueil"', "config.js"):
+            self.assertNotIn(ancien, contenu)
+        for texte in ("Établissement", "Colloscope et groupes de colle", "Options", "Fiches de crédits ECTS",
+                      'class="ec-config-dependant"', "Lycée de démonstration", "Enregistrer"):
+            self.assertIn(texte, contenu)
+        self.assertEqual(contenu.count('ec-config-option"'), 3)
+
+    def test_enregistrement(self):
+        reponse = self.client.post(reverse("config"), self.donnees(nom_etablissement="Lycée du Parc", ects="on",
+                                                                     ville="Lyon", message_eleves=None))
+        self.assertRedirects(reponse, reverse("config"), fetch_redirect_response=False)
+        config = Config.objects.get_config()
+        self.assertEqual((config.nom_etablissement, config.ects, config.ville, config.message_eleves),
+                         ("Lycée du Parc", True, "Lyon", False))
+        self.assertContains(self.client.get(reverse("config")), "Configuration enregistrée.")
+
+    def test_refus(self):
+        avant = Config.objects.get_config().nom_etablissement
+        reponse = self.client.post(reverse("config"), self.donnees(nom_etablissement="x" * 31, ects_modif=9))
+        self.assertEqual(reponse.status_code, 400)
+        self.assertContains(reponse, "is-invalid", status_code=400)
+        self.assertEqual(Config.objects.get_config().nom_etablissement, avant)
+
+    def test_ancienne_adresse_et_droits(self):
+        self.assertRedirects(self.client.get(reverse("configconfirm")), reverse("config"))
+        self.client.logout()
+        self.connecter(COLLEUR)
+        self.assertNotEqual(self.client.get(reverse("config")).status_code, 200)

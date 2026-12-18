@@ -37,9 +37,10 @@ Elle complète [CLAUDE.md](../CLAUDE.md) (règles du projet, à lire en premier)
 | — | Retouches (hors lots) | fait | « Retouches : avatar, logo, ordre des matières, détail du récapitulatif » ; choix « Détailler par » du récapitulatif (classe détaillée par matière), voir [modernisation.md](modernisation.md), section 33 |
 | — | Résultats et Élèves (colleur, hors lots) | fait | « Résultats et Élèves : bande d'options, tri par les en-têtes » ; bande horizontale comme le récapitulatif (aussi pour le secrétariat), choix de la classe, page « Élèves » du professeur principal réécrite (`resultats_eleve`), voir [modernisation.md](modernisation.md), section 34 ; puis retouches (dates des semaines cliquables pour le calendrier, aussi dans « Nouvelle colle », alignement, touche Entrée corrigée) |
 | — | Petites améliorations (hors lots) | fait | « Menu du colleur, exports et droit de la page Élèves… » ; Décompte et Élèves dans la barre, Agenda / Colloscope / Documents dans « Plus », droit « Voir la page Élèves » accordé aux collègues (migration `0042`), exports élève et classe, voir [modernisation.md](modernisation.md), section 35 ; puis ordre alphabétique des matières (`cle_matiere`), lien « Élèves » direct pour une seule classe |
+| — | Choix de la classe des notes (colleur, hors lots) | fait | « Configuration réécrite, choix de la classe des notes… » ; bouton de la classe sur la page Notes (`partials/choix_classe.html`, commun avec Résultats), matière changée automatiquement signalée par un clignotement au lieu d'un message (`_matiere_dans_classe`), voir [modernisation.md](modernisation.md), section 36 |
 | 4a | Colloscope — consultation | à faire | |
 | 4b | Colloscope — modification | à faire | |
-| 5 | Gestion par l'administrateur | fait (sauf configuration) | 5a « Lot 5a : pages « liste + marge »… » ; 5b « Lot 5b : listes des élèves et des colleurs » ; 5c « Lot 5c : ajout, modification et import… » ; 5d « Lot 5d : professeurs des classes et informations d'accueil ». Restes : voir la section du lot 5 |
+| 5 | Gestion par l'administrateur | fait | 5a « Lot 5a : pages « liste + marge »… » ; 5b « Lot 5b : listes des élèves et des colleurs » ; 5c « Lot 5c : ajout, modification et import… » ; 5d « Lot 5d : professeurs des classes et informations d'accueil » ; configuration en dernier (« Configuration réécrite, choix de la classe des notes… », voir [modernisation.md](modernisation.md), section 36) |
 | 5f | Sauvegardes et restauration (administrateur) | fait | « Lot 5f : sauvegardes et restauration réparées » ; logique commune `accueil/sauvegardes.py` (page et commandes `backup` / `restore`), page `administrateur/sauvegardes.py` |
 | 5g | Nouvelle année (administrateur) | fait | « Lot 5g : nouvelle année sûre et étapes de la rentrée » ; logique commune `accueil/nouvelle_annee.py` (page et commande `nouvelle_annee`), page `administrateur/nouvelle_annee.py` |
 | 6 | Balayage des pages restantes et nettoyage | à faire | |
@@ -303,9 +304,9 @@ puis retouches demandées par le propriétaire (nom affiché des matières, clas
 d'une classe existante, durée précisée pour les matières homonymes, avertissement avant
 d'enregistrer des mots de passe générés non téléchargés).
 
-**Reste à faire**, mis de côté à la demande du propriétaire :
-- **Configuration** (`config.html`, `config.js`) : jugée suffisante telle quelle, encore en
-  `form.as_table` dans un tableau hérité.
+Mis de côté d'abord à la demande du propriétaire, puis faits :
+- ~~Configuration~~ : réécrite en décembre 2026 (cartes par thème, réglages dépendants masqués par
+  CSS, `config.js` supprimé ; détail dans [modernisation.md](modernisation.md), section 36).
 - ~~Sauvegardes~~ : fait au lot **5f** (décembre 2026, détail dans
   [modernisation.md](modernisation.md), section 26).
 - ~~Nouvelle année~~ : fait au lot **5g** (décembre 2026, détail dans

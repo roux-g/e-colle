@@ -598,8 +598,8 @@ l'agenda), `tests/test_prevues.py` (élèves fictifs).
 
 ## 23. Gestion par l'administrateur (lot 5, commits « Lot 5a » à « Lot 5d »)
 
-Reste héritée, à la demande du propriétaire : la configuration. Les sauvegardes ont été reprises au
-lot 5f (section 26), la nouvelle année au lot 5g (section 28).
+Les sauvegardes ont été reprises au lot 5f (section 26), la nouvelle année au lot 5g (section 28),
+la configuration en dernier (section 36).
 
 - **Pages « liste + marge »** (5a) : classes, matières, établissements, semaines de colle, jours
   fériés. Tableau ajusté à droite, carte d'ajout dans une marge à gauche ; le crayon d'une ligne
@@ -1152,10 +1152,11 @@ toute la largeur de la page (les tableaux gardent la largeur de leur contenu, ce
     L'ordre est un champ caché de la bande (`partials/resultats/tri.html`), renvoyé « hors bande »
     avec les résultats : la période peut changer sans perdre l'ordre, et les exports le suivent.
   - **Choix de la classe** (colleur) : liste de ses classes où il a au moins une matière
-    (`_classes_resultats`). En choisir une autre redirige vers sa page (mêmes période et ordre ;
+    (`_classes_colleur`). En choisir une autre redirige vers sa page (mêmes période et ordre ;
     htmx : `HX-Redirect`). Dans une classe où il n'a pas sa matière courante, la page passe à sa
     matière dans la classe (la dernière utilisée si possible), la retient comme matière courante
-    (`_memoriser_matiere`) et le signale. L'adresse mise dans l'historique ne garde pas le
+    (`_memoriser_matiere`) et le signale (depuis la section 36 : le bouton de la matière clignote,
+    sans message). L'adresse mise dans l'historique ne garde pas le
     paramètre `classe` (`HX-Push-Url`).
 - **Page « Élèves »** du professeur principal (`colleur.views.eleves`, `templates/colleur/eleves.html`,
   fragment `colleur/partials/eleves_resultats.html`), qui était encore la page d'origine (deux
@@ -1254,6 +1255,35 @@ Tests : `tests/test_eleves_colleur.py` (droit accordé, menu, exports, ordre des
 `tests/test_notes_eleve.py` (ordre des matières), `tests/test_profil.py`
 (colonne « Voir la page Élèves », aucun droit de modification permis), `tests/test_mobile.py`
 (menu replié).
+
+## 36. Choix de la classe des notes, matière qui clignote, configuration
+
+- **Matière changée automatiquement** (pages Notes et Résultats du colleur) : en arrivant sur la
+  page d'une classe où le colleur n'a pas sa matière courante, la page passe à sa matière dans la
+  classe, comme avant, mais sans le message « Vous ne collez pas en … » en haut de page : le
+  bouton de la matière clignote trois fois (classe `ec-clignote`, `ecolle.css` 3.d ; un seul
+  changement de teinte si le système demande moins d'animations) et son infobulle précise
+  « choisie automatiquement pour cette classe ». Logique commune : `_matiere_dans_classe`
+  (`colleur/views.py`), paramètre `clignoter` de `partials/choix_matiere.html`. Le message reste
+  pour un changement de matière demandé depuis une classe qui n'a pas cette matière (retour à
+  l'accueil).
+- **Bouton de la classe** sur la page Notes, à gauche de celui de la matière : mêmes classes que
+  sur la page Résultats (`_classes_colleur`), liens vers le tableau des notes de chaque classe ;
+  une seule classe : simple étiquette. Gabarit commun aux deux pages : `partials/choix_classe.html`
+  (`partials/resultats/choix_classe.html` l'enveloppe dans la bande d'options). Auparavant, le
+  tableau d'une classe sans la matière courante répondait « page introuvable » ; il passe
+  désormais à la matière de la classe.
+- **Configuration** de l'administrateur (fin du lot 5) : page réécrite (`config.html`), un seul
+  formulaire en cartes (Établissement ; Colloscope et groupes de colle, enseignants puis
+  secrétariat ; Options ; Fiches de crédits ECTS), libellés et aides précisés dans `ConfigForm`
+  (sans migration). Un réglage qui dépend d'une case (droit accordé d'office, détails des fiches
+  ECTS) est décalé sous elle et masqué tant qu'elle n'est pas cochée, par CSS seul (`:has`,
+  `.ec-config-option` / `.ec-config-dependant`, `ecolle.css` 3.p) : `config.js` est supprimé (il
+  oubliait de masquer l'académie). Enregistrement : notification « Configuration enregistrée. »
+  sur la même page ; l'ancienne page de confirmation (`configconfirm`) y redirige.
+
+Tests : `tests/test_resultats.py` et `tests/test_matieres.py` (clignotement, bouton de la classe des
+notes), `tests/test_admin_gestion.py` (`ConfigurationTests`).
 
 ## Migrations ajoutées
 
