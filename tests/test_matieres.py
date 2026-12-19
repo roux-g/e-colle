@@ -168,11 +168,11 @@ class MatieresTests(TestAvecDonnees):
     def test_decompte(self):
         self.connecter(COLLEUR)
         contenu = self.client.get(reverse("decompte_colleur")).content.decode()
-        debut = contenu.index("Informatique (heures")
-        informatique = contenu[debut:contenu.index("Mathématiques (heures")]
+        debut = contenu.index("<h2>Informatique</h2>")
+        informatique = contenu[debut:contenu.index("<h2>Mathématiques</h2>")]
         self.assertIn("MPSI", informatique)
         self.assertNotIn("MP*", informatique)  # pas d'informatique en MP*
-        self.assertIn("MP*", contenu[contenu.index("Mathématiques (heures"):])
+        self.assertIn("MP*", contenu[contenu.index("<h2>Mathématiques</h2>"):])
 
     # ---------- colles individuelles (informatique, 60 min) ----------
 

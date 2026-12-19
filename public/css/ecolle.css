@@ -557,10 +557,9 @@ html:not(.ec-js) .ec-dates-bouton { pointer-events: none; }
 	box-shadow: var(--ec-ombre); margin-bottom: 1.5rem;
 }
 @media (max-width: 991.98px) { .ec-notes-cadre { overflow-x: auto; } }
-/* tableaux à lignes alternées (notes, résultats ; anciens tableaux <table class="tableausimple
-   ec-alterne"> enveloppés dans .ec-table) : cadre ombré qui les détache du fond, en clair seulement */
-.ec-notes-cadre.ec-cadre-alterne,
-.ec-table:has(> table.ec-alterne) { border-color: var(--ec-cadre-alterne-bordure); box-shadow: var(--ec-cadre-alterne-ombre); }
+/* tableaux à lignes alternées (notes, résultats) : cadre ombré qui les détache du fond, en clair
+   seulement */
+.ec-notes-cadre.ec-cadre-alterne { border-color: var(--ec-cadre-alterne-bordure); box-shadow: var(--ec-cadre-alterne-ombre); }
 /* cadre ajusté à son tableau et centré, au lieu d'occuper toute la largeur (notes et agenda du
    colleur) ; cellules un peu plus aérées */
 .ec-cadre-ajuste { width: fit-content; max-width: 100%; margin-inline: auto; }
@@ -1126,6 +1125,41 @@ html:not(.ec-js) .ec-action-choix { display: flex; }
 .ec-tableau-recap .ec-recap-total-general > :first-child { border-bottom-left-radius: .75rem; }
 .ec-tableau-recap .ec-recap-total-general > :last-child { border-bottom-right-radius: .75rem; }
 .ec-recap-heures { font-variant-numeric: tabular-nums; min-width: 5.5rem; }
+
+/* heures de colle du colleur (colleur/decompte.html) : un tableau par matière, tous de la même
+   largeur (colonnes fixes, d'après le nombre de mois) pour que les mois soient alignés ; trop de
+   mois pour l'écran : défilement, la colonne des classes restant visible. Heures ramassées plus
+   discrètes */
+.ec-heures { width: calc(13.5rem + var(--ec-nb-mois) * 7.25rem); min-width: min(100%, 30rem); max-width: 100%; margin-inline: auto; }
+.ec-heures h2 { font-size: 1.1rem; font-weight: 600; margin: 0 0 .5rem; }
+.ec-heures .ec-notes-cadre { width: 100%; overflow-x: auto; }
+.ec-tableau-heures { table-layout: fixed; width: 100%; min-width: calc(12rem + var(--ec-nb-mois) * 6rem); }
+.ec-notes-cadre > .ec-tableau-heures.ec-tableau-notes > * > * > .text-center { padding-inline: .3rem; }
+.ec-tableau-heures th:first-child { width: 5.5rem; position: sticky; left: 0; }
+.ec-tableau-heures th:last-child { width: 7rem; }
+.ec-tableau-heures td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ec-tableau-heures > tbody > tr > th { --bs-table-bg: var(--ec-surface); overflow-wrap: anywhere; }
+.ec-tableau-heures > tbody > tr.ec-semaine-paire > th { --bs-table-bg: var(--ec-surface-2); }
+.ec-tableau-heures > tbody > tr:last-child > * { border-bottom: 0; }
+.ec-tableau-heures > tbody > tr:last-child > :first-child { border-bottom-left-radius: .75rem; }
+.ec-tableau-heures > tbody > tr:last-child > :last-child { border-bottom-right-radius: .75rem; }
+.ec-tableau-heures .ec-heures-total { font-weight: 600; }
+.ec-heures-ramassees { font-size: .85em; font-weight: 400; color: var(--ec-texte-doux); }
+.ec-liste-ramassages { display: flex; flex-wrap: wrap; gap: .5rem; }
+/* téléphone : une fiche par classe (nom et total, puis les mois) */
+@media (max-width: 767.98px) {
+	.ec-heures { width: auto; }
+	.ec-tableau-heures, .ec-tableau-heures > tbody { display: block; min-width: 0; }
+	.ec-tableau-heures > thead { display: none; }
+	.ec-tableau-heures > tbody > tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem .75rem; padding: .7rem .9rem; }
+	.ec-tableau-heures > tbody > tr + tr { border-top: 1px solid var(--ec-bordure); }
+	.ec-notes-cadre > .ec-tableau-heures.ec-tableau-notes > tbody > tr > * { position: static; display: block; width: auto; padding: 0; border: 0; text-align: left !important; background: none; box-shadow: none; }
+	.ec-tableau-heures > tbody > tr > th { grid-column: 1 / 3; font-size: 1rem; }
+	.ec-tableau-heures > tbody > tr > .ec-heures-total { order: -1; font-size: 1rem; }
+	.ec-tableau-heures > tbody > tr > th { order: -2; }
+	.ec-notes-cadre > .ec-tableau-heures.ec-tableau-notes > tbody > tr > td:empty { display: none; }
+	.ec-tableau-heures td[data-ec-etiquette]::before { content: attr(data-ec-etiquette); display: block; font-size: .75rem; font-weight: 400; color: var(--ec-texte-doux); }
+}
 
 .ec-bande-aide { flex: 1 1 18rem; margin: 0; font-size: .8rem; color: var(--ec-texte-doux); align-self: center; }
 .ec-options-fichiers { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; }

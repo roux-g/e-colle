@@ -31,7 +31,7 @@
 		<td>S{{planche.semaine.numero}}</td>
 		<td>{{jours|lookup:planche.jour}}</td>
 		<td>{{planche.colleur}}</td>
-		<td>{{planche.heure|heurecolle}}</td>
+		<td>{{planche.heure|heure}}</td>
 		<td>{% if planche.eleve == None %}Aucun{% else %}{{planche.eleve}}{% endif %}</td>
 		<td>{% for classe in planche.classes.all %}{% if forloop.first %}{{classe}}{% else %}/{{classe}}{% endif %}{% endfor %}</td>
 		<td>{% if planche.salle %}{{planche.salle}}{% endif %}</td>

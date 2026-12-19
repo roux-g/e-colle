@@ -129,7 +129,7 @@ class GestionTests(TestAvecDonnees):
         self.assertIn("Maths MP", contenu)
         self.assertNotIn("Maths Mp", contenu)
         contenu = self.client.get(reverse("decompte_colleur")).content.decode()
-        self.assertIn("Maths MP (heures", contenu)
+        self.assertIn("<h2>Maths MP</h2>", contenu)
         premiere, derniere = Semaine.objects.order_by('lundi').first(), Semaine.objects.order_by('lundi').last()
         recap = heures.recapitulatif(premiere.lundi, derniere.lundi + timedelta(days=6))
         self.assertIn("Maths MP", [g.libelle for g in recap.groupes])

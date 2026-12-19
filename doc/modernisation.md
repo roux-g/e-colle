@@ -1285,6 +1285,29 @@ Tests : `tests/test_eleves_colleur.py` (droit accordé, menu, exports, ordre des
 Tests : `tests/test_resultats.py` et `tests/test_matieres.py` (clignotement, bouton de la classe des
 notes), `tests/test_admin_gestion.py` (`ConfigurationTests`).
 
+## 37. Mes heures de colle (page « Décompte » du colleur), écriture des durées
+
+- **Page réécrite** (`colleur/decompte.html`, même adresse, menu « Décompte » inchangé) : titre « Mes
+  heures de colle » et sous-titre explicatif, un tableau par matière (une ligne par classe, une
+  colonne par mois, total de l'année). Les mois sont nommés sans l'année et sont les mêmes dans
+  tous les tableaux, de colonnes égales, pour se lire d'une matière à l'autre.
+- **Heures ramassées** entre parenthèses, plus petites et grisées (« 7h30 (3h) »), rien si aucune
+  heure n'a été ramassée ; case vide pour un mois sans colle.
+- Pas de total entre classes (décision du propriétaire) : leurs heures peuvent être payées à des
+  taux différents, comme dans le récapitulatif du secrétariat.
+- **Ramassages** : un bouton PDF par ramassage (« Jusqu'au 31 octobre »).
+- **Téléphone** : une fiche par classe (nom, total, puis les mois où il y a des heures). Écran moyen
+  en fin d'année : le tableau défile, la colonne des classes reste visible.
+- **Calcul** dans `colleur/heures.py` (nombre fixe de requêtes, au lieu de plusieurs par case). Les
+  heures d'une classe ou d'une matière retirée depuis au colleur restent affichées (elles
+  disparaissaient de la page). Ramassages et données inchangés.
+- **Écriture des durées** sur tout le site (filtre `heurecolle`) : « 3h », « 3h15 », minutes écrites
+  seulement s'il y en a ; aussi au récapitulatif et aux notes par colleur du secrétariat et dans les
+  pages de résultats. L'heure d'une planche passe au filtre `heure` (« 14h00 », inchangé) ; les
+  fichiers exportés ne changent pas.
+
+Tests : `tests/test_heures.py`.
+
 ## Migrations ajoutées
 
 | Migration | Effet | Effet sur les données |

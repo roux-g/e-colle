@@ -2,13 +2,12 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login
 from colleur.forms import PreferencesNotesForm, ColleurConnexionForm, ProgrammeForm, FiltreElevesForm, MatiereECTSForm, SelectEleveForm, NoteEleveForm, NoteGlobaleEleveForm, NoteEleveFormSet, NoteGlobaleEleveFormSet, ECTSForm, DevoirForm, CopieForm, CopiesForm, TDForm, CoursForm, DocumentForm, PlancheForm, MultiPlancheForm, SelectPlancheForm, PlancheProfForm
-from accueil.models import Config, Colleur, Matiere, Prof, Classe, Note, Eleve, Semaine, Programme, Groupe, Creneau, Colle, MatiereECTS, NoteECTS, NoteGlobaleECTS, Devoir, DevoirCorrige, DevoirRendu, Ramassage, Decompte, TD, Cours, Document, Planche
+from accueil.models import Config, Colleur, Matiere, Prof, Classe, Note, Eleve, Semaine, Programme, Groupe, Creneau, Colle, MatiereECTS, NoteECTS, NoteGlobaleECTS, Devoir, DevoirCorrige, DevoirRendu, Ramassage, TD, Cours, Document, Planche
 from mixte import groupes
 from mixte.mixte import mixtecolloscope, mixtecolloscopemodif, mixtecreneaudupli, mixtecreneausuppr, mixteajaxcompat, mixteajaxcolloscope, mixteajaxcolloscopeeleve, mixteajaxmajcolleur, mixteajaxcolloscopeeffacer, mixteajaxcolloscopemulti, mixteajaxcolloscopemulticonfirm, mixteRamassagePdfParColleur, mixteCSV, mixteColloscopeImport
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
 from django.db.models import Avg, Min, Max, StdDev, Sum, Count, F
-from django.db.models.functions import Lower
 from datetime import date
 from django.http import Http404, HttpResponse, HttpResponseForbidden, FileResponse
 from django.forms.formsets import formset_factory
@@ -32,7 +31,7 @@ from colleur.prevues import (dupliquer as dupliquer_semaine, semaine_cible, deca
                               memoriser_annulation, annuler_saisie)
 from colleur.declaration import groupes_par_semestre
 from accueil.models import CollePrevue
-from accueil.models.matiere import afficheur_noms
+from colleur.heures import decompte as decompte_heures
 from colleur.notes import (tableau as tableau_notes, changer_valeur, changer_eleve, changer_eleve_prevue, changer_groupe, changer_semaine,
                            choix_eleves, groupe_de, groupes_de_la_semaine)
 from pdf.pdf import Pdf, creditsects, attestationects, trombinoscopePdf, publipostage
@@ -1107,35 +1106,11 @@ def colleNoteEleve(request,id_colle):
     
 @user_passes_test(is_colleur, login_url='accueil')
 def decompte(request):
-    """Renvoie la vue de la page du décompte des colles"""
-    colleur=request.user.colleur
-    matieres=colleur.matieres.annotate(inom = Lower('nom')).order_by('inom').values_list('inom',flat=True).distinct()
-    classes=colleur.classes.all()
-    listematieres=[]
-    nom_decompte = afficheur_noms()  # regroupement sur le nom en minuscules, affiché tel que saisi
-    lastpkramassage = Ramassage.objects.aggregate(pkmax = Max('pk'))['pkmax']
-    if lastpkramassage is None:
-        lastpkramassage = 0
-    for matiere in matieres:
-        listemois = Note.objects.filter(colleur=colleur,matiere__nom__iexact=matiere).dates('date_colle','month').distinct()
-        listeclasses=[]
-        for classe in classes:
-            # classe où le colleur n'a pas cette matière : ligne masquée, sauf s'il y a des heures
-            # (notes d'une matière retirée depuis de la classe)
-            enseignee = classe.matieres.filter(nom__iexact=matiere).exists()
-            nbcolles=[]
-            for mois in listemois:
-                nbcolles.append((Note.objects.filter(colleur=colleur,matiere__nom__iexact=matiere,classe=classe,date_colle__month=mois.month,date_colle__year=mois.year).aggregate(temps=Sum('matiere__temps'))['temps'],
-                Decompte.objects.filter(ramassage = lastpkramassage, colleur = colleur, matiere__nom__iexact=matiere, classe = classe, mois = mois.year*12 + mois.month - 1).aggregate(temps=Sum('temps'))['temps']))
-            total=Note.objects.filter(colleur=colleur,matiere__nom__iexact=matiere,classe=classe).aggregate(temps=Sum('matiere__temps'))
-            totalramassage = Decompte.objects.filter(ramassage = lastpkramassage, colleur = colleur, matiere__nom__iexact = matiere, classe = classe).aggregate(temps=Sum('temps'))
-            if enseignee or total['temps'] or totalramassage['temps']:
-                listeclasses.append((classe,nbcolles,total,totalramassage))
-        if listeclasses:
-            listematieres.append((nom_decompte(matiere),listeclasses,listemois))
-        listematieres.sort(key=lambda x:x[0].lower())
-    ramassages = Ramassage.objects.values('pk','moisFin')
-    return render(request,"colleur/decompte.html",{'listematieres':listematieres, 'ramassages':ramassages})
+    """Renvoie la vue de la page « Mes heures de colle » (menu « Décompte ») : heures effectuées et
+    ramassées, par matière, classe et mois (calcul : colleur/heures.py), et PDF des ramassages"""
+    mois, matieres = decompte_heures(request.user.colleur)
+    return render(request, "colleur/decompte.html",
+                  {'mois': mois, 'matieres': matieres, 'ramassages': Ramassage.objects.order_by('moisFin')})
 
 @user_passes_test(is_colleur, login_url='accueil')
 def ramassage(request,id_ramassage):

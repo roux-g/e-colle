@@ -1,38 +1,65 @@
-{% extends 'colleur/action.html' %}
-{% load static %}
+{% extends 'base.html' %}
 {% load customfilter %}
+{% comment %}
+Page « Mes heures de colle » du colleur (colleur.views.decompte, calcul : colleur/heures.py) : un
+tableau par matière, une ligne par classe, une colonne par mois ; heures ramassées entre
+parenthèses (partials/heures.html). Pas de total entre classes (taux de paiement différents).
+Sur téléphone, chaque ligne devient une fiche (ecolle.css 3.q).
+{% endcomment %}
+{% block title %}Mes heures de colle · e-colle{% endblock %}
 {% block body %}
-<table class="accueil"><tr><td>Décompte</td></tr></table>
-{% for matiere,listeclasses,listemois in listematieres %}
-<table class="accueil"><tr><td>{{matiere}} (heures effectuées/heures ramassées)</td></tr></table>
-<table class="tableausimple ec-alterne">{# lignes alternées : cadre ombré (ecolle.css 3.j) #}
-	<tr class="entete">
-		<td>Classe</td>
-	{% for mois in listemois %}
-		<td>{{mois|date:"E Y"}}</td>
+<nav aria-label="Fil d'Ariane">
+	<ol class="breadcrumb small mb-2">
+		<li class="breadcrumb-item"><a href="{% url 'action_colleur' %}">Accueil</a></li>
+		<li class="breadcrumb-item active" aria-current="page">Décompte</li>
+	</ol>
+</nav>
+<div class="ec-titre">
+	<div>
+		<h1>Mes heures de colle</h1>
+		<p class="ec-sous-titre">Les heures de colle que vous avez effectuées. Les heures ramassées par le secrétariat sont indiquées entre parenthèses.</p>
+	</div>
+</div>
+
+<div class="ec-heures" style="--ec-nb-mois: {{ mois|length }}">
+	{% if mois %}
+	{% for matiere, lignes in matieres %}
+	<section>
+		<h2>{{ matiere }}</h2>
+		<div class="ec-notes-cadre ec-cadre-ajuste ec-cadre-alterne">
+			<table class="table table-sm align-middle mb-0 ec-tableau-notes ec-tableau-heures">
+				<thead>
+					<tr>
+						<th scope="col">Classe</th>
+						{% for m in mois %}<th scope="col" class="text-center">{{ m|date:"E" }}</th>{% endfor %}
+						<th scope="col" class="text-center">Total</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for ligne in lignes %}
+					<tr{% if forloop.counter|divisibleby:2 %} class="ec-semaine-paire"{% endif %}>
+						<th scope="row">{{ ligne.classe.nom }}</th>
+						{% for heures in ligne.mois %}<td class="text-center" data-ec-etiquette="{% with m=mois|lookup:forloop.counter0 %}{{ m|date:"E" }}{% endwith %}">{% if heures %}{% include 'colleur/partials/heures.html' %}{% endif %}</td>{% endfor %}
+						<td class="text-center ec-heures-total" data-ec-etiquette="Total">{% include 'colleur/partials/heures.html' with heures=ligne.total %}</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</section>
 	{% endfor %}
-		<td>Total</td>
-	</tr>
-	{% for classe,nbcolles,total,totalramassage in listeclasses %}
-	<tr {% cycle '' 'class="plusclair"'%}>
-		<td>{{classe}}</td>
-		{% for nb in nbcolles %}
-		<td>{{nb.0|heurecolle}} / {{nb.1|heurecolle}}</td>
-		{% endfor %}
-		<td>{{total.temps|heurecolle}} / {{totalramassage.temps|heurecolle}}</td>
-	</tr>
-	{% endfor %}
-</table>
-{% endfor %}
-{% if ramassages %}
-<table class="accueil"><tr><td>Ramassages</td></tr></table>
-<table class="tableausimple">
-	<tr class="entete">
-{% for ramassage in ramassages %}
-<td>{{ramassage.moisFin|date:"E Y"}}</br>
-<a href="{% url 'ramassage_colleur' ramassage.pk %}"><img src="{% static 'images/iconePDF.png' %}"></a></td>
-{% endfor %}
-	</tr>
-</table>
-{% endif %}
+	{% else %}
+	<p class="text-body-secondary">Aucune colle notée pour l'instant.</p>
+	{% endif %}
+	{% if ramassages %}
+	<section>
+		<h2>Ramassages</h2>
+		<div class="ec-liste-ramassages">
+			{% for ramassage in ramassages %}
+			<a class="btn btn-outline-secondary btn-sm" href="{% url 'ramassage_colleur' ramassage.pk %}" title="Mes heures comptées à ce ramassage (PDF)"><i class="bi bi-filetype-pdf"></i>Jusqu'au {{ ramassage.moisFin|date:"j F" }}</a>
+			{% endfor %}
+		</div>
+	</section>
+	{% endif %}
+</div>
 {% endblock %}

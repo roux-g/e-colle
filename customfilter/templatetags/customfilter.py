@@ -55,8 +55,10 @@ def addtime(temps, ajout):
 
 @register.filter
 def heurecolle(temps):
+	"""Durée en minutes : « 3h », « 3h15 » (minutes écrites seulement s'il y en a). Pour l'heure d'un
+	rendez-vous (« 14h00 »), utiliser le filtre `heure`."""
 	temps = temps or 0 # car une somme sur un ensemble vide peut renvoyer None
-	return "{}h{:02d}".format(temps//60,temps%60)
+	return "{}h{:02d}".format(temps//60,temps%60) if temps%60 else "{}h".format(temps//60)
 
 @register.filter
 def heure(heure):

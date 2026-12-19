@@ -98,7 +98,8 @@ garder cette langue.
     noms et import) ; `test_sauvegardes` : sauvegarde, import, conservation et restauration
     (dossiers temporaires, encodage ASCII simulé, échec sans perte, ancien format) ;
     `test_nouvelle_annee` : remise à zéro (modèles tous classés, annulation, sauvegarde, groupes,
-    commande) ; `test_sans_groupe` : classe sans groupes de colle (commande `demo_bio1`, parcours du
+    commande) ; `test_heures` : page « Mes heures de colle » du colleur (heures effectuées et
+    ramassées, écriture des durées) ; `test_sans_groupe` : classe sans groupes de colle (commande `demo_bio1`, parcours du
     colleur et d'un élève, déclaration d'une colle, choix des élèves d'une colle prévue).
   Lancer les tests avant chaque commit ; pour une page modifiée, compléter par une visite dans le
   navigateur (le rendu et le JavaScript ne sont pas testés).
@@ -190,7 +191,7 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
 - **Page** : étendre `base.html` ; titre `.ec-titre` ; grille Bootstrap ; par exemple fil d'Ariane
   (`.breadcrumb`) si la page est sous une autre, contenu en `.card` ; `<table class="table">`
   seulement pour des données. Un tableau de peu de colonnes ne doit pas s'étirer sur toute la
-  largeur : cadre `.ec-notes-cadre.ec-cadre-ajuste` (largeur du tableau, centré) ; tableau à lignes alternées : ajouter `.ec-cadre-alterne` au cadre (`ec-alterne` sur un ancien `tableausimple`), qui l'ombre en clair. Icône seule dans un bouton : `<i class="bi … me-0">` + texte en
+  largeur : cadre `.ec-notes-cadre.ec-cadre-ajuste` (largeur du tableau, centré) ; tableau à lignes alternées : ajouter `.ec-cadre-alterne` au cadre, qui l'ombre en clair. Icône seule dans un bouton : `<i class="bi … me-0">` + texte en
   `.visually-hidden`.
 - **Formulaire** : `{{ form }}` suffit (rendu Bootstrap de `templates/partials/formulaire/`,
   réglage `FORM_RENDERER`, `accueil/formulaires.py`) ; les boutons restent dans la page. Petit
@@ -394,6 +395,9 @@ l'administrateur (classes, matières, établissements, semaines, jours fériés 
 - Heures de colle du secrétariat (récapitulatif `secretariat/heures.py`, ramassages
   `secretariat/ramassages.py`) : elles sont réparties par catégorie de classe (année et effectif),
   payées différemment ; ne jamais les additionner d'une catégorie à l'autre.
+- Durées et heures de rendez-vous : `|heurecolle` écrit une **durée** (« 3h », « 3h15 », minutes
+  seulement s'il y en a), `|heure` l'heure d'une colle ou d'une planche (« 14h00 »). Page « Mes heures
+  de colle » du colleur (menu « Décompte ») : `colleur/heures.py`, sans total entre classes.
 - « Colle ramassée » n'est stocké nulle part : `colleur.notes.ramassages_des_notes` le déduit des
   `Ramassage` / `Decompte` et de `Note.date_enreg`. Les préférences du colleur valables pour toutes
   ses classes sont des champs de `Colleur` (menu « Paramètres » du tableau des notes) ; celles
